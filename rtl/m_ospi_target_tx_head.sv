@@ -1,0 +1,83 @@
+/*
+ * Project      : OSPI_Controller
+ * Author       : Nguyen Quan (user)
+ * AI Flow      : VLSIT RTL Generator AI Automation Flow
+ * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
+ * Date         : 2026-11-02
+ * Description  : APB target TX head for first-bit setup and tokenized sample-domain acknowledgement
+ *                (DEC-017, DEC-018). Payload stays stable until the full word is sampled.
+ */
+`timescale 1ns/1ps
+
+module m_ospi_target_tx_head (
+  // APB source clock and reset
+  input  wire         i_clk_apb,
+  input  wire         i_rst_n_apb,
+
+  // APB write and status
+  input  wire         i_head_push,
+  input  wire  [31:0] i_head_data,
+  output logic        o_head_full,
+  output logic [31:0] o_head_data,
+  output logic        o_head_token,
+
+  // Target sample-edge clock and reset
+  input  wire         i_clk_tgt_sample,
+  input  wire         i_rst_n_tgt_sample,
+
+  // Target consumption event
+  input  wire         i_head_pop
+);
+
+  // APB-owned payload and valid state; payload remains stable during the bundled-data transfer.
+  logic [31:0] reg_head_data_apb;
+  logic reg_head_full_apb;
+  logic reg_head_token_apb;
+  logic reg_ack_tgl_tgt;
+  logic w_ack_sync;
+  logic reg_ack_seen_apb;
+
+  // Target acknowledgement synchronization and APB head-slot update.
+  always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_head_apb
+    if (!i_rst_n_apb) begin
+      reg_head_data_apb <= 32'd0;
+      reg_head_full_apb <= 1'b0;
+      reg_head_token_apb <= 1'b0;
+      reg_ack_seen_apb <= 1'b0;
+    end else begin
+      if (w_ack_sync != reg_ack_seen_apb) begin
+        reg_ack_seen_apb <= w_ack_sync;
+        reg_head_full_apb <= 1'b0;
+      end else if (i_head_push && !reg_head_full_apb) begin
+        reg_head_data_apb <= i_head_data;
+        reg_head_full_apb <= 1'b1;
+        reg_head_token_apb <= ~reg_head_token_apb;
+      end
+    end
+  end
+
+  // Target acknowledges a head token once, after its full word has been sampled.
+  // The target acknowledge toggle crosses through a library synchronizer cell (BUG-033).
+  VLSIT_CELL_SYNC_2FF_RN u_dont_touch_ack_sync (
+    .CK (i_clk_apb),
+    .RN (i_rst_n_apb),
+    .D  (reg_ack_tgl_tgt),
+    .Q  (w_ack_sync)
+  );
+
+  always_ff @(posedge i_clk_tgt_sample, negedge i_rst_n_tgt_sample) begin : p_ff_head_tgt
+    if (!i_rst_n_tgt_sample)
+      reg_ack_tgl_tgt <= 1'b0;
+    else if (i_head_pop)
+      reg_ack_tgl_tgt <= o_head_token;
+  end
+
+  // Bundled-data outputs are stable while full; the target consumes the head before the APB slot
+  // is released by the synchronized acknowledgement.
+  always_comb begin : p_com_head_out
+    o_head_full = reg_head_full_apb;
+    o_head_data = reg_head_data_apb;
+    o_head_token = reg_head_token_apb;
+  end
+
+endmodule

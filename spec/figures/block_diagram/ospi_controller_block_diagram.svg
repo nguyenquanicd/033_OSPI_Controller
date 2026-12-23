@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1950" height="1180" viewBox="120 120 1950 1180" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="120" y="120" width="1950" height="1180" fill="#FFFFFF"/>
+<rect x="390" y="250" width="1420" height="920" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<rect x="1370" y="910" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1470" y="936" text-anchor="middle">Controller core</text>
+<text x="1470" y="958" text-anchor="middle">(m_ospi_ctrl_core)</text>
+<rect x="600" y="510" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="700" y="536" text-anchor="middle">APB decode</text>
+<text x="700" y="558" text-anchor="middle">(m_ospi_apb_decode)</text>
+<rect x="970" y="510" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1070" y="536" text-anchor="middle">CSR bank</text>
+<text x="1070" y="558" text-anchor="middle">(m_vlsit_csr_ospi)</text>
+<rect x="1370" y="510" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1470" y="536" text-anchor="middle">AXI4 XIP</text>
+<text x="1470" y="558" text-anchor="middle">(m_ospi_axi_xip)</text>
+<rect x="600" y="710" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="700" y="736" text-anchor="middle">Controller FIFOs</text>
+<text x="700" y="758" text-anchor="middle">(m_ospi_async_fifo)</text>
+<rect x="970" y="710" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1070" y="736" text-anchor="middle">Indirect command</text>
+<text x="1070" y="758" text-anchor="middle">(m_ospi_indirect)</text>
+<rect x="1330" y="710" width="280" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1470" y="736" text-anchor="middle">CDC and arbiter</text>
+<text x="1470" y="758" text-anchor="middle">(m_ospi_cdc, m_ospi_arbiter)</text>
+<rect x="590" y="910" width="220" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="700" y="936" text-anchor="middle">Target engine</text>
+<text x="700" y="958" text-anchor="middle">(m_ospi_target_engine)</text>
+<rect x="970" y="910" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1070" y="936" text-anchor="middle">Pin mux</text>
+<text x="1070" y="958" text-anchor="middle">(m_ospi_pin_mux)</text>
+<text x="1470" y="1241" text-anchor="middle">DQS</text>
+<text x="1470" y="1263" text-anchor="middle">i_spi_dqs</text>
+<text x="1950" y="936" text-anchor="middle">SCKC</text>
+<text x="1950" y="958" text-anchor="middle">SCLK, CS outputs</text>
+<text x="1070" y="171" text-anchor="middle">IRQ</text>
+<text x="1070" y="193" text-anchor="middle">o_int_ospi</text>
+<text x="290" y="536" text-anchor="middle">APB</text>
+<text x="290" y="558" text-anchor="middle">APB4 bus</text>
+<text x="1070" y="1241" text-anchor="middle">IO</text>
+<text x="1070" y="1263" text-anchor="middle">IO[7:0]</text>
+<text x="245" y="936" text-anchor="middle">SCKT</text>
+<text x="245" y="958" text-anchor="middle">external SCLK, CS</text>
+<text x="1940" y="536" text-anchor="middle">AXI</text>
+<text x="1940" y="558" text-anchor="middle">AXI4 read host</text>
+<text x="1788" y="291" text-anchor="end">OSPI controller and target</text>
+<text x="1788" y="313" text-anchor="end">(m_ospi)</text>
+<text x="840" y="526" text-anchor="middle">APBC</text>
+<text x="738" y="602" text-anchor="middle">FWIN</text>
+<text x="1103" y="602" text-anchor="middle">CMD</text>
+<text x="1210" y="726" text-anchor="middle">INDQ</text>
+<text x="1508" y="602" text-anchor="middle">XIPQ</text>
+<text x="1508" y="802" text-anchor="middle">GRNT</text>
+<text x="1210" y="926" text-anchor="middle">CPIN</text>
+<text x="850" y="926" text-anchor="middle">TPIN</text>
+<path d="M 1470 1220 L 1470 970" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1470,970 1476,982 1464,982" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1570 940 L 1860 940" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1860,940 1848,946 1848,934" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1070 510 L 1070 200" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1070,200 1076,212 1064,212" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 340 540 L 600 540" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="600,540 588,546 588,534" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1070 970 L 1070 1220" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1070,1220 1064,1208 1076,1208" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 340 940 L 590 940" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="590,940 578,946 578,934" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1860 540 L 1570 540" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1570,540 1582,534 1582,546" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 800 540 L 970 540" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="970,540 958,546 958,534" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 700 570 L 700 710" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="700,710 694,698 706,698" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1070 570 L 1070 710" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1070,710 1064,698 1076,698" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1170 740 L 1330 740" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1330,740 1318,746 1318,734" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1470 570 L 1470 710" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1470,710 1464,698 1476,698" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1470 770 L 1470 910" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1470,910 1464,898 1476,898" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1370 940 L 1170 940" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1170,940 1182,934 1182,946" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 810 940 L 970 940" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="970,940 958,946 958,934" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

@@ -1,0 +1,1089 @@
+---
+document_type: asic_ip_design_specification
+document_id: "VLSIT-OSPI-SPEC"
+title: "OSPI Controller and Target IP Design Specification"
+ip_name: "OSPI Controller and Target IP"
+version: "1.0"
+status: "Draft"
+language: "SystemVerilog IEEE 1800-2017"
+rtl_rules: "VLSIT_RTL_Design_Rule.md"
+csr_spec: "VLSIT_CSR_Specification_Template.xlsx"
+---
+
+# OSPI Controller and Target IP Design Specification
+
+> **Purpose:** Normative design contract for architecture, RTL, verification, DFT, and physical integration of this IP.
+>
+> A value that this IP cannot fix is marked with its owner (SoC integrator or product owner) and the decision ID in [Assumptions, dependencies, and decisions](#20-assumptions-dependencies-and-decisions), where its impact is recorded.
+>
+> Requirement terms: **shall** = mandatory and testable; **should** = recommended; **may** = optional. Give every mandatory requirement a stable REQ-<AREA>-<NNN> identifier and a verification method.
+
+## Revision history
+
+| Version | Date | Update |
+|---|---|---|
+| 1.0 | 2026-12-24 | First version. Derived from the QSPI controller specification 0.13 of `017_QSPI_Controller`. Added: `PARA_SPI_MODE`, eight-lane SDR formats, 8D-8D-8D with data strobe, 16-bit opcodes, registers `ospi_opext` and `ospi_cap`, the strobe clock domain, TEST-017 to TEST-020. |
+
+The numbers BUG-001 to BUG-050 in this document refer to the bug report of `017_QSPI_Controller`; the fixes are part of the inherited RTL. Decisions dated 2026-11 and 2026-12-22/23 were made for that IP and are kept unless DEC-022 or DEC-023 changes them.
+
+## Document map
+
+1. [Purpose, scope, and product context](#1-purpose-scope-and-product-context)
+2. [Normative references and precedence](#2-normative-references-and-precedence)
+3. [Requirements and traceability](#3-requirements-and-traceability)
+4. [Features and configurations](#4-features-and-configurations)
+5. [Architecture](#5-architecture)
+6. [External interfaces and ports](#6-external-interfaces-and-ports)
+7. [Clock, reset, and power](#7-clock-reset-and-power)
+8. [Parameters and elaboration configurations](#8-parameters-and-elaboration-configurations)
+9. [Data representation and arithmetic](#9-data-representation-and-arithmetic)
+10. [Detailed functional behavior](#10-detailed-functional-behavior)
+11. [Register and programming model (CSR from workbook)](#11-register-and-programming-model)
+12. [Error handling and recovery](#12-error-handling-and-recovery)
+13. [Performance, power, and area](#13-performance-power-and-area)
+14. [RTL implementation contract](#14-rtl-implementation-contract)
+15. [Verification specification](#15-verification-specification)
+16. [DFT and testability](#16-dft-and-testability)
+17. [Physical design and timing integration](#17-physical-design-and-timing-integration)
+18. [Security, safety, and reliability](#18-security-safety-and-reliability)
+19. [Requirement-to-verification traceability](#19-requirement-to-verification-traceability)
+20. [Assumptions, dependencies, and decisions](#20-assumptions-dependencies-and-decisions)
+21. [Glossary](#21-glossary)
+22. [References used to shape this template](#22-references-used-to-shape-this-template)
+
+## 1. Purpose, scope, and product context
+
+### 1.1 Purpose and scope
+
+This IP provides a reconfigurable serial interface for an SoC to exchange data with external peripherals and flash devices. It shall support Standard SPI in both controller and target roles, and Dual-SPI, Quad-SPI and Octal-SPI in controller role only. Controller transaction formats shall include 1-1-2, 1-2-2, 1-1-4, 1-4-4, QPI 4-4-4, 1-1-8, 1-8-8, 8-8-8 and 8D-8D-8D, selected by configuration registers. The parameter `PARA_SPI_MODE` sets the largest profile that is built: 0 = SPI (one lane), 1 = QSPI (up to four lanes), 2 = OSPI (up to eight lanes and double data rate). Separate controller and Standard SPI target timing engines shall share the external serial IO pad interface. The engines are mutually exclusive: only one role may be active at a time. The controller engine uses `i_clk_serial`. In target mode, independent sample and shift clock selectors derive `i_clk_tgt_sample` and `i_clk_tgt_shift` from `i_clk_spi_tgt` or its inverted phase. Their phase and frame settings can change only while target CS is inactive and are held in APB flops through the frame; target FIFO side effects are disabled while CS is inactive. Both target clocks use reset release synchronized to APB because external SCLK may stop while idle. Role changes require the controller engine to be idle and target CS to be inactive. The SoC shall configure the IP through APB4 CSR and access the flash XIP window through an AXI4 subordinate (slave) interface. In XIP operation, the OSPI IP is the SPI controller toward the external flash.
+
+The SoC-side interfaces are APB4 for control/status and indirect flash operations, plus AXI4 subordinate for memory-mapped XIP reads. XIP is read-only; flash program/erase uses the APB/FIFO path. The IP is flash-agnostic: indirect commands describe a serial command/data phase, and `done` means that phase has completed. Firmware owns write-enable setup, busy/status polling, retry policy, and device-specific QPI entry/exit.
+
+**Included:** Standard SPI controller and target roles; Dual-SPI, Quad-SPI and Octal-SPI controller operation in the formats above; 8D-8D-8D reads sampled with the data strobe `i_spi_dqs`; optional 16-bit opcodes in 8-8-8 and 8D-8D-8D; APB4 CSR and indirect flash program/erase through FIFO; read-only AXI4 subordinate XIP path; separate role-specific timing engines sharing one external pad interface, with mutually exclusive roles.
+
+**Excluded:** Dual-SPI, Quad-SPI or Octal-SPI target operation; simultaneous controller and target transactions; DMA master interface; AXI writes to the XIP window; automatic flash write-enable, busy polling, retry, and vendor-specific recovery sequences. DDR on fewer than eight lanes, mixed-rate formats (such as 1S-8D-8D), HyperBus and PSRAM writes with a data mask, a strobe preamble, prefetch and continuous-read (command-skipping) operation are not implemented (sections 1.4 and 6.7). XIP is read-only. Firmware controls QPI entry/exit through indirect commands; the IP does not assume vendor-specific opcodes or flash status semantics.
+
+### 1.2 Deployment assumptions
+
+| Item | Specification |
+|---|---|
+| Target SoC / product class | ASIC-integrated SPI controller/target peripheral with APB4 CSR and AXI4 subordinate XIP connection; the SoC is chosen by the integrator (DEC-007) |
+| Technology / library assumptions | Standard-cell implementation; process, library, voltage and corners belong to the integrator (DEC-007); estimates in section 13 use FreePDK45 |
+| Operating modes and workload | Separate controller and target engines; Standard SPI controller or target; Dual/Quad/Octal controller only; typical work is boot-image XIP reads, firmware update and register-style SPI traffic |
+| Security / privilege context | The IP makes no access decision: `PPROT`, `ARPROT` and `AWPROT` are ignored. The SoC must restrict access (section 18, DEC-007) |
+| External dependencies | External SPI target device(s), system bus/CSR interface, clock/reset source, and SoC pad cells; the flash device profile is programmed by firmware |
+
+### 1.3 Feature summary
+
+| Feature ID | Feature | Required / optional | Configuration condition | Requirements |
+|---|---|---|---|---|
+| FEAT-001 | Standard SPI controller role | Required | Selected when the controller engine is idle; CPOL/CPHA modes 0–3; 4–32-bit words; MSB/LSB order | REQ-MODE-001, REQ-MODE-006, REQ-MODE-007 |
+| FEAT-002 | Standard SPI target role | Required | Selected when the target engine is idle and target CS is inactive; independent sample/shift clocks derived from external SCLK; CPOL/CPHA modes 0–3; 4–32-bit words; MSB/LSB order | REQ-MODE-002, REQ-MODE-006, REQ-MODE-007, REQ-MODE-011 |
+| FEAT-003 | Dual-SPI controller role | Required | Selected when the controller engine is idle | REQ-MODE-003 |
+| FEAT-004 | Quad-SPI controller role, including QPI 4-4-4 | Required | Selected by configuration registers when the controller engine is idle | REQ-MODE-004, REQ-MODE-005 |
+| FEAT-005 | Separate role timing engines and shared pad interface | Required | Controller and target roles are mutually exclusive; target RX sample and TX shift timing use separately selected SCLK phases | REQ-ARCH-001, REQ-ARCH-002, REQ-MODE-011 |
+| FEAT-006 | APB4 control/status register interface | Required | SoC software configures and monitors the IP | REQ-IF-001 |
+| FEAT-007 | AXI4 subordinate memory-mapped XIP interface | Required | Parameterized bus widths; default 32-bit address/data, ID width 1, INCR reads up to 16 beats; writes return SLVERR without flash activity | REQ-IF-002 |
+| FEAT-008 | Indirect flash program/erase path with FIFO | Required | Software configures/starts operations through APB4; FIFO data uses a custom APB window | REQ-IF-003 |
+| FEAT-009 | Build-time profile SPI, QSPI or OSPI | Required | `PARA_SPI_MODE` 0, 1 or 2; `ospi_cap` reports the build | REQ-CFG-001 |
+| FEAT-010 | Octal SDR controller formats 1-1-8, 1-8-8, 8-8-8 | Required | `PARA_SPI_MODE = 2` | REQ-MODE-012, REQ-MODE-013 |
+| FEAT-011 | Octal DDR controller format 8D-8D-8D with data strobe | Required | `PARA_SPI_MODE = 2` | REQ-MODE-014, REQ-MODE-015, REQ-MODE-016 |
+
+### 1.4 Real-world application and numeric need
+
+The SoC starts from its internal Boot ROM. After boot, ROM or firmware configures the optional OSPI IP for the attached NOR flash; OSPI is therefore not a prerequisite for first-stage boot. The application is to support flash access and optional XIP across multiple NOR-device command profiles without requiring a different SoC image for each flash family. Ten formats are supported: Standard `1-1-1`, Dual `1-1-2` and `1-2-2`, Quad `1-1-4` and `1-4-4`, QPI `4-4-4`, and Octal `1-1-8`, `1-8-8`, `8-8-8` and `8D-8D-8D`. Firmware-controlled indirect commands handle device-specific mode entry/exit, while configuration registers select controller framing. The clock target is 600 MHz for `i_clk_apb`, `i_clk_axi` and `i_clk_serial`, which gives a 300 MHz SCLK for SDR and 150 MHz for 8D-8D-8D at the IP boundary; the flash and the board normally set a lower limit. No bandwidth or latency target has been supplied, so section 13 gives measured values instead. The flash capacity is limited by 3- or 4-byte addressing and by `PARA_XIP_SIZE_BYTES` (at most 4 GiB minus one byte).
+
+**Position against commercial controllers (compared 2026-12-22).** The IP covers SDR transfers on up to eight lanes and 8D-8D-8D, one XIP burst at a time, with software-driven indirect transfers. The market position has not been decided; it is a product-owner decision (DEC-021). These functions of comparable products are absent:
+
+| Function | Found in (public product pages) | Effect of its absence here | Adding it later changes |
+|---|---|---|---|
+| HyperBus, PSRAM data mask, DDR on one to four lanes | Not checked per product | Only NOR flash with 8D-8D-8D or SDR commands can be used at full rate | DDR engine, strobe output, CSR |
+| Prefetch or continuous read | Not checked per product | Every XIP burst repeats opcode, address and dummy cycles (section 13) | AXI adapter, buffer area, CSR |
+| DMA | Synopsys DWC_ssi, Arasan OSPI | The CPU moves every FIFO word | New master or request port, CSR, interrupts |
+| RX sample delay | Not checked per product | High SDR SCLK rates need short flash and board delays (DEC-005); 8D-8D-8D uses the strobe instead | Input path, CSR, SDC |
+
+| Feature ID | Application | Need | Typical values / numeric target | Consequence if absent | Requirements | Source |
+|---|---|---|---|---|---|---|
+| FEAT-001 | Embedded SoC firmware controls a one-lane sensor, companion MCU, or serial NOR after ROM boot. | A standard controller mode is needed for widely compatible low-speed command/status traffic. | 1 lane; CPOL/CPHA modes 0–3; word lengths 4–32 bits; MSB/LSB. | Firmware cannot communicate with standard SPI peripherals through this IP. | REQ-MODE-001, REQ-MODE-006, REQ-MODE-007 | User-confirmed scope; REF-001 implementation profile. |
+| FEAT-002 | A companion processor or test host controls the SoC as a one-lane SPI target. | The SoC must accept standard external-controller transactions using a dedicated target timing engine with independent sample-edge RX and shift-edge TX clocks derived from external SCLK. | 1 lane; CPOL/CPHA modes 0–3; word lengths 4–32 bits. | The SoC cannot act as an SPI target through this IP. | REQ-MODE-002, REQ-MODE-006, REQ-MODE-007, REQ-MODE-011 | User-confirmed scope; REF-007 qualified target reference. |
+| FEAT-003 | An embedded SoC accesses NOR flash supporting dual-I/O read/program commands, for example the device class illustrated by REF-011. | Two data lanes can reduce transfer clocks for payload phases while retaining serial command/address phases. | Formats 1-1-2 and 1-2-2; 2 data lanes. | Dual-I/O NOR features cannot be used; transfers must use another supported mode. | REQ-MODE-003, REQ-MODE-005 | User-confirmed format set; REF-001 and REF-011. |
+| FEAT-004 | An embedded SoC accesses Quad-I/O NOR flash for image storage and optional post-ROM XIP. | Four data lanes support common Quad read/program profiles while preserving one-lane command phases. | Formats 1-1-4 and 1-4-4; 4 data lanes. | Quad-I/O flash profiles cannot be used, limiting image-read options. | REQ-MODE-004, REQ-MODE-005 | User-confirmed format set; REF-001 and REF-011. |
+| FEAT-005 | A resource-constrained SoC shares one serial pin group between controller and target use cases. | Shared pads support controller and target use cases; separate timing engines avoid switching the controller and target state machines onto one clock domain. Role handoff is allowed only when idle. | 2 role-specific timing engines and 1 shared pad interface; at most 1 role active. | A design without sharing would need more area/pads, or could corrupt traffic if ownership overlaps. | REQ-ARCH-001, REQ-ARCH-002 | User-confirmed pad sharing and mutual exclusion; separate timing engines approved under DEC-014. |
+| FEAT-006 | Boot ROM and runtime firmware configure the controller for the attached flash and monitor program/erase completion. | APB4 provides a compact software control/status path. | APB4; one APB transaction at a time per APB protocol. | Firmware cannot select the flash profile or observe software-visible operation state. | REQ-IF-001 | User-confirmed SoC interface; REF-009. |
+| FEAT-007 | After ROM boot, the CPU may read a memory-mapped external NOR image through the SoC fabric. | XIP allows optional direct CPU reads without copying the entire image into SRAM first. | AXI4 full subordinate; XIP reads only; measured latency and bandwidth in section 13, no target set (DEC-005). | CPU cannot access flash through a memory-mapped path; software must use indirect transfers/copying. | REQ-IF-002, REQ-FUNC-001 | User-confirmed XIP role; REF-010. |
+| FEAT-008 | Firmware updates or erases external NOR after ROM has configured the device. | APB-controlled, flash-agnostic indirect serial command/data phases and FIFO data move payload without making XIP writable. Firmware performs write-enable, busy polling, retry and device-specific state management. | Program/erase command and data phases through APB4/FIFO; 32-bit FIFO entries and parameterized depth (default 16). | The SoC has no software-controlled flash update/erase path through this IP. | REQ-IF-003, REQ-FUNC-002 | User-confirmed operation and flash-agnostic firmware responsibility. |
+
+## 2. Normative references and precedence
+
+### 2.1 Normative references
+
+Record exact title, revision, document ID, controlled location/URL, and applicable clauses. Do not cite an unspecified “latest” revision. SPI is a de-facto interface rather than a single formal protocol standard; the supplied Synopsys databook is an implementation reference, not a vendor-neutral standard.
+
+| Ref ID | Document and revision | Applicable clauses | Authority / notes |
+|---|---|---|---|
+| REF-001 | Synopsys IP DW_apb_ssi Databook, Version 4.05a, February 2025; user-provided document; no copy is in this repository because redistribution is forbidden. Obtain it from the vendor under license | §§2.8.4–2.8.5, 3.5, 4.2, 5.1.1, 5.1.27, Appendix B.2 | Proprietary implementation reference only; not a formal SPI standard; redistribution forbidden |
+| REF-002 | User design request and confirmed scope, 2026-11-02 | Standard SPI controller + target with CPOL/CPHA modes 0–3, 4–32-bit configurable words, selectable MSB/LSB order; Dual/Quad controller-only; separate controller/target timing engines share pads and operate mutually exclusively; APB4 CSR/FIFO indirect program/erase; read-only CPU XIP through AXI4 subordinate; QPI 4-4-4 and 1-1-2, 1-2-2, 1-1-4, 1-4-4 selected; OSPI spelling confirmed | Product behavior; remaining interface/transfer details require user decisions |
+| REF-012 | User decision for this IP, 2026-12-23 | OSPI derived from the QSPI IP, with a parameter to select OSPI, QSPI or SPI; octal SDR and DDR with a data strobe | Product scope of `PARA_SPI_MODE`, REQ-CFG-001 and REQ-MODE-012 to REQ-MODE-016 |
+| REF-006 | lowRISC OpenTitan `spi_host`, commit `41049e9deb40e0602cd5272c40398be380ae2637` | [`HWIP specification`](https://opentitan.org/book/hw/ip/spi_host/index.html), [`DV document`](https://opentitan.org/book/hw/ip/spi_host/dv/index.html), pinned source `hw/ip/spi_host/` | Qualified controller-side architecture/verification reference; Apache-2.0; upstream reports Earl Grey 1.0.0 tapeout |
+| REF-007 | lowRISC OpenTitan `spi_device`, commit `41049e9deb40e0602cd5272c40398be380ae2637` | [`HWIP specification`](https://opentitan.org/book/hw/ip/spi_device/index.html), [`DV document`](https://opentitan.org/book/hw/ip/spi_device/dv/index.html), pinned source `hw/ip/spi_device/` | Qualified Standard target reference only; not full Dual/Quad-I/O target; Apache-2.0; upstream reports Earl Grey 1.0.0 tapeout |
+| REF-008 | Reference-IP research log of the earlier OSPI package | Candidate evidence, exclusions, Chinese-language source review | Not in this repository, and nothing in this specification depends on it. Kept only so that the ID is not reused |
+| REF-009 | AMBA APB Protocol Specification APB4 (Issue C, v2.0), included in Arm IHI 0024 Issue D, ID041221. Published by Arm at developer.arm.com | §§2.1, 3.1–3.5, Appendix B.1 | Protocol authority for the selected APB4 CSR interface; APB5-only signals are excluded; cite by document ID and clause, no copy belongs to this IP |
+| REF-010 | AMBA AXI and ACE Protocol Specification, Arm IHI 0022 Issue H.c (ID012621). Published by Arm at developer.arm.com | Part A, Chapters A1–A7 (A7 for exclusive access); Appendix G7 for revisions | Protocol authority for the selected full AXI4 subordinate interface. Cite by document ID and clause; no copy belongs to this IP. |
+| REF-011 | Macronix MX25U51245G/54 Serial NOR Flash datasheet, Rev. 1.2 (July 2020), public manufacturer document | §§7-2, 8, 10-15, 10-18 | Non-normative device example for distinction between 1-1-4 and QPI 4-4-4 and vendor-specific QPI entry/exit; not the selected target flash. [Manufacturer PDF](https://www.macronix.com/Lists/Datasheet/Attachments/8736/MX25U51245G%2054%2C%201.8V%2C%20512Mb%2C%20v1.2.pdf) |
+| REF-003 | VLSIT RTL Design Rules v2, `VLSIT_RTL_Design_Rule.md`; VLSIT house rule, distributed with the VLSIT RTL skills, not part of this repository | All applicable rules | Mandatory RTL coding, hierarchy, reset, CDC, and naming baseline |
+| REF-004 | IEEE 1800-2017 SystemVerilog | Synthesizable subset | Subject to REF-003 and selected frontend support |
+| REF-005 | VLSIT CSR workbook of this IP, [`ospi_CSR_Specification_RTL.xlsx`](ospi_CSR_Specification_RTL.xlsx), in the format of `VLSIT_CSR_Specification_Template.xlsx` | Configuration and register definition sheets for this IP | Sole authority for the register interface, register map, fields, access types, and reset values (Section 11) |
+
+### 2.2 Source-of-truth and conflict handling
+
+1. The selected external protocol revision defines protocol behavior for the declared interface profile.
+2. Approved product requirements and decisions define product-specific behavior.
+3. This specification defines the IP contract and shall remain consistent with the selected protocol and the VLSIT RTL Design Rules v2.
+4. REF-003 is the mandatory RTL coding, hierarchy, reset, CDC, and naming baseline. If a proposed requirement conflicts with it, revise the specification requirement or choose a compliant implementation; do not create a local RTL exception.
+5. REF-005 is the only place where CSRs are specified. Do not declare registers, fields, offsets, access types, or reset values in this specification.
+6. Record the exact protocol revision, role, and optional-signal configuration. Do not include protocol signals absent from the selected revision/profile.
+7. Resolve conflicts through an explicit product decision; do not guess or weaken a requirement.
+8. Reference IPs inform architecture and verification choices only; their feature sets do not silently expand or reduce the requirements in REF-002.
+
+**Naming rule:** VLSIT default naming rule from `VLSIT_RTL_Design_Rule.md`, section 2, version 2 (REF-003; user confirmed 2026-11-01). Top module name: `m_ospi`.
+
+### 2.3 Compliance declaration
+
+| Standard | Revision / profile | Role implemented | Options | Deviations |
+|---|---|---|---|---|
+| Standard SPI | No single formal SPI revision; REF-001 is an implementation reference and the endpoint profile is product-defined | Controller and target | CPOL/CPHA modes 0–3; 4–32-bit words; selectable MSB/LSB order; separate controller and target engines share the external IO pads; target frame groups complete configured words | Peripheral-specific timing remains device-defined; target partial-word and TX-underflow behavior is specified in Sections 10.1 and 10.2 |
+| Dual-SPI | Enhanced SPI in REF-001 | Controller only | 1-1-2 and 1-2-2 transaction formats; software selects mode through configuration registers | Opcode/phase support depends on selected flash profile |
+| Quad-SPI | Enhanced SPI in REF-001 | Controller only | 1-1-4 and 1-4-4 transaction formats; software selects mode through configuration registers | Opcode/phase support depends on selected flash profile |
+| QPI | Device-specific Quad Peripheral Interface defined by the selected flash datasheet; REF-001 is only an implementation reference for configurable multi-I/O instruction/address/data phases | Controller only | 4-4-4 command/address/data format; firmware issues device-specific entry/exit/reset commands through flash-agnostic indirect phases; software-visible configuration selects controller framing only | IP does not infer flash state or status; firmware selects commands from the target datasheet (DEC-008) |
+| Octal-SPI | Device-specific octal modes defined by the selected flash datasheet; no xSPI (JESD251) compliance is claimed | Controller only | 1-1-8, 1-8-8, 8-8-8 SDR; 8D-8D-8D with 4-byte address, 16-bit opcode and data strobe | The limits of section 6.7 apply; timing against a real device must be checked by the integrator |
+| AMBA APB | APB4 Issue C, v2.0 within REF-009 | Subordinate (Completer) | Generated CSR bank is 32-bit data/16-bit byte address with four strobes; PPROT is ignored; partial-strobe and misaligned accesses return PSLVERR | APB5-only signals not used |
+| AMBA AXI | AXI4 full, Arm IHI 0022 Issue H.c (REF-010) | Subordinate | XIP subordinate; parameterized address/data/ID widths; default 32-bit address/data, ID width 1; INCR read bursts 1–16 beats; one outstanding burst; writes return SLVERR | Not AXI4-Lite; FIXED/WRAP/unsupported-size reads return SLVERR; reads while disabled or in target mode return SLVERR; round-robin XIP/indirect arbitration; XIP writes never issue flash commands. Exclusive reads (`ARLOCK = 1`) return SLVERR on every beat without a flash command, where AXI expects a subordinate without exclusive support to answer OKAY. This is an intended deviation: the window is read-only, so an exclusive sequence can never complete, and an error shows the software fault at the first access instead of a loop that never gets EXOKAY |
+
+## 3. Requirements and traceability
+
+
+| ID | Requirement using shall/should/may | Source | Applies to | Verification method |
+|---|---|---|---|---|
+| REQ-MODE-001 | The IP shall provide one-lane Standard SPI operation in controller role. | REF-002 §scope | CFG-STD-CTRL | Directed simulation with SPI target BFM; protocol assertions |
+| REQ-MODE-002 | The IP shall provide one-lane Standard SPI operation in target role. | REF-002 §scope | CFG-STD-TGT | Directed simulation with SPI controller BFM; protocol assertions |
+| REQ-MODE-003 | The IP shall provide two-lane Dual-SPI controller operation in 1-1-2 and 1-2-2 formats, using the selected MSB/LSB lane mapping in Section 6.3. | REF-002 §scope; user-confirmed lane mapping | CFG-DUAL-CTRL | Directed simulation with Dual-SPI target BFM; lane and phase checks |
+| REQ-MODE-004 | The IP shall provide four-lane Quad-SPI controller operation in 1-1-4 and 1-4-4 formats, using the selected MSB/LSB lane mapping in Section 6.3. | REF-002 §scope; user-confirmed lane mapping | CFG-QUAD-CTRL | Directed simulation with Quad-SPI target BFM; lane and phase checks |
+| REQ-MODE-005 | The IP shall provide configurable controller transactions in 1-1-2, 1-2-2, 1-1-4, 1-4-4 and QPI 4-4-4 formats, with software-visible format selection and the selected MSB/LSB lane mapping. | REF-002 §mode selection; user-confirmed lane mapping | CFG-DUAL-CTRL, CFG-QUAD-CTRL | Directed BFM tests for each phase/lane configuration and bit order; CSR mode-selection tests |
+| REQ-MODE-006 | Standard SPI controller and target operation shall support all four CPOL/CPHA combinations, modes 0 through 3, selected by software-visible configuration fields. | REF-002 §SPI profile | CFG-STD-CTRL, CFG-STD-TGT | Controller/target BFM tests across all mode combinations and clock-edge assertions |
+| REQ-MODE-007 | Standard SPI target operation and indirect Standard SPI (1-1-1) controller operation shall support software-configurable word lengths from 4 through 32 bits and selectable MSB-first or LSB-first bit order. Every other controller transfer, including XIP, shall be byte-counted (section 9). | REF-002 §SPI profile; word mode BUG-010 | CFG-STD-CTRL, CFG-STD-TGT | Directed tests at minimum, maximum and representative word lengths in both bit orders |
+| REQ-MODE-008 | The active command shall use a configuration snapshot captured at acceptance; CSR writes while busy affect only later commands. A `start` request while busy shall be ignored, cleared in the CSR, and set sticky `fl_err`. | User-confirmed decision 2026-11-02 | Controller/target commands | TEST-013, WF-015 verify stable active settings and rejected busy start |
+| REQ-MODE-009 | In SPI target mode, if the RX FIFO is full when a complete word arrives, the IP shall drop that newest word, set sticky `rx_err`, and continue sampling until target CS deasserts. | User-confirmed decision 2026-11-02 | CFG-STD-TGT | TEST-014, WF-016 verify no FIFO write for lost word and continued sampling |
+| REQ-MODE-010 | The target shall provide an APB-written one-word TX head holding register so the first MISO word is available before the first external SCLK edge; the bundled payload and request token remain stable until the target acknowledges consumption. Firmware shall preload this head while CS is inactive; remaining words use the target TX FIFO. The target shall acknowledge each head token at most once, after the corresponding complete word has been sampled. | User-confirmed decision 2026-11-02 | APB TX_HEAD window / CFG-STD-TGT | Verify CPHA 0 first bit before first SCLK edge, CPHA 1 first shift, head full/empty and single acknowledgement per token |
+| REQ-MODE-011 | Target RX shall sample IO0 on the configured sample edge and commit each completed word, including the final CPHA=1 sample, on the sample-edge clock. Target TX shall change MISO on the opposite shift edge. `sample_edge_rise = (CPOL == CPHA)` and `shift_edge_rise = (CPOL != CPHA)`; each selected clock shall be SCLK when its edge is rising and inverted SCLK otherwise. CPHA, bit order and word length shall be captured while CS is inactive and held through the CS-active frame; target FIFO side effects shall remain disabled while CS is inactive. | User-confirmed DEC-018 | CFG-STD-TGT | TEST-016, WF-018 cover all mode edge selection, first MISO bit and final CPHA=1 sample |
+| REQ-IF-005 | AXI XIP requests shall be naturally aligned to their transfer size; a misaligned read shall return SLVERR without issuing a flash command. | User-confirmed decision 2026-11-02 | XIP configuration | TEST-015, WF-017 verify error response and idle serial pins |
+| REQ-ARCH-001 | The IP shall provide separate controller timing and Standard SPI target timing engines that share the external serial IO pad interface and are mutually exclusive. The target engine shall use separate sample-edge and shift-edge clocks derived from external `i_clk_spi_tgt`. | User-approved DEC-014, DEC-018 | All configurations | RTL hierarchy review; target-edge checks in all CPOL/CPHA modes |
+| REQ-ARCH-002 | Controller/target roles shall be mutually exclusive. A `ospi_ctrl` write that changes `role` shall change it only when `ospi_sts.busy` is 0 and target CS is inactive, both as seen in the APB domain. Otherwise the IP shall keep the role, apply the other written fields, set sticky `fl_err`, and complete the APB write without PSLVERR (section 5.5). | User-approved architecture; BUG-008 | All configurations | Directed role-switch tests while idle, while controller busy, and while target CS is active |
+| REQ-ARCH-003 | XIP and indirect flash operations shall use the controller timing engine; requests while target role is selected shall not start controller traffic. | REF-002 §shared-engine architecture | Controller/target mode transitions | XIP read returns SLVERR; indirect start sets sticky `fl_err`; neither emits controller traffic |
+| REQ-IF-001 | The IP shall expose an APB4 subordinate interface for software-visible control and status registers. | REF-002 §SoC interface | All configurations | APB protocol assertions; CSR read/write tests |
+| REQ-IF-002 | The IP shall expose a parameterized AXI4 subordinate XIP interface with default 32-bit address/data, ID width 1, INCR reads of 1–16 beats and one outstanding burst. It shall accept byte, halfword and word transfers only at naturally aligned addresses, reject FIXED/WRAP, exclusive accesses and bursts crossing 4 KiB, return SLVERR for unsupported, disabled, misaligned or out-of-window reads, and return flash data through AXI R. | User selections 2026-11-02; unsupported exclusive access handling in RTL review 2026-11-03 | XIP configuration | AXI protocol assertions; alignment, burst-limit, 4 KiB boundary and error tests |
+| REQ-IF-003 | The IP shall provide a software-controlled indirect flash program/erase path through APB4 and a FIFO data path. | REF-002 §flash operations | Controller configurations | Directed program/erase tests against a flash model; FIFO boundary and error checks |
+| REQ-IF-004 | AXI4 write transactions targeting the read-only XIP window shall complete with BRESP=SLVERR and shall cause no flash-side effect. | REF-002 §XIP read-only decision | XIP configuration | AXI write-channel assertions and flash-pin monitor prove SLVERR response and no serial program/erase command |
+| REQ-FUNC-001 | The IP shall translate accepted AXI4 XIP reads into serial-flash read operations and return the corresponding bytes through AXI R responses. | REF-002 §XIP behavior | Controller/XIP configurations | Flash-model comparison of returned bytes; AXI protocol assertions |
+| REQ-FUNC-002 | The IP shall execute software-started flash program and erase operations through the APB4/FIFO indirect path. | REF-002 §indirect operations | Controller configurations | Flash-model program/erase checks; operation completion and error checks |
+| REQ-CFG-001 | `PARA_SPI_MODE` shall select the build: 0 = 1-1-1 only with two IO pads, 1 = adds the Dual, Quad and QPI formats with four pads, 2 = adds the octal formats and 8D-8D-8D with eight pads. `ospi_cap` shall report the build. A command or XIP profile that the build does not support shall be refused without pin activity. | REF-012 | All configurations | TEST-020 in each of the three builds; TC_TOP_PARAM |
+| REQ-MODE-012 | The IP shall provide eight-lane SDR controller operation in 1-1-8, 1-8-8 and 8-8-8 formats in SPI modes 0 to 3 and both bit orders. | REF-012 | CFG-OCTAL-CTRL | TEST-017 with a generic device and a flash model |
+| REQ-MODE-013 | In 8-8-8 and 8D-8D-8D the IP shall send a second opcode byte when `ospi_opext` enables it. An enabled extension with any other format shall be refused. | REF-012 | CFG-OCTAL-CTRL, CFG-ODDR-CTRL | TEST-017, TEST-018, TEST-020 |
+| REQ-MODE-014 | The IP shall provide 8D-8D-8D reads and writes: opcode, address and data move on both SCLK edges. Output bytes shall be stable for half a byte slot, within one `i_clk_serial` cycle, on both sides of each SCLK edge. | REF-012 | CFG-ODDR-CTRL | TEST-018 checks data and output eye |
+| REQ-MODE-015 | 8D-8D-8D read data shall be captured only with `i_spi_dqs`. Neither FIFO nor AXI backpressure shall lose a captured byte: SCLK shall pause low instead for XIP reads, and an indirect read shall end with `rx_err` when the RX FIFO is full. | REF-012 | CFG-ODDR-CTRL | TEST-018, TEST-019, TEST-020 |
+| REQ-MODE-016 | An 8D-8D-8D read whose strobe stays away shall end by itself with an error (`rx_err`, or SLVERR for XIP), and the next command shall work. | REF-012 | CFG-ODDR-CTRL | TEST-020 |
+
+## 4. Features and configurations
+
+| Configuration ID | Enabled features | Disabled features | Interfaces / widths | Intended use | Verification target |
+|---|---|---|---|---|---|
+| CFG-STD-CTRL | Standard SPI; controller role; 1-1-1; modes 0–3; 4–32-bit words; MSB/LSB | Target role, Dual/Quad/QPI | APB4 CSR/FIFO and AXI4 XIP; widths per section 8 | Connect the SoC to a one-lane peripheral or flash | SPI modes/transactions and selected device profile |
+| CFG-STD-TGT | Standard SPI; target role; 1-1-1; modes 0–3; 4–32-bit words; MSB/LSB | Controller role, Dual/Quad/QPI and XIP | APB4 CSR; AXI4 XIP disabled while target role is selected | Accept one-lane transactions from an external controller | External-clock sampling, CS framing, TX/RX response |
+| CFG-DUAL-CTRL | Dual-SPI controller; 1-1-2 and 1-2-2 | Target role, Quad/QPI | APB4 CSR/FIFO and AXI4 XIP; widths per section 8 | Two-lane flash/peripheral transfers | Instruction/address/data phases, lane direction and timing |
+| CFG-QUAD-CTRL | Quad-SPI controller; 1-1-4 and 1-4-4 | Target role, Dual/QPI | APB4 CSR/FIFO and AXI4 XIP; widths per section 8 | Four-lane flash/peripheral transfers with serial command | Instruction/address/data phases, lane direction and timing |
+| CFG-QPI-CTRL | QPI controller; 4-4-4 | Target role, Standard/Dual/other Quad phase formats | APB4 CSR/FIFO and AXI4 XIP; firmware enters/exits flash QPI with indirect commands | Four-lane command, address and data transfers | Firmware command entry/exit, device-specific reset recovery, phase alignment and XIP reads |
+| CFG-OCTAL-CTRL | Octal SDR controller; 1-1-8, 1-8-8, 8-8-8; `PARA_SPI_MODE = 2` | Target role | APB4 CSR/FIFO and AXI4 XIP; eight IO pads | Eight-lane flash transfers | TEST-017 |
+| CFG-ODDR-CTRL | Octal DDR controller; 8D-8D-8D with strobe; `PARA_SPI_MODE = 2` | Target role | As CFG-OCTAL-CTRL plus `i_spi_dqs` | High-rate octal flash transfers | TEST-018, TEST-019, TEST-020 |
+
+
+## 5. Architecture
+
+### 5.1 Overview and block responsibilities
+
+
+| Block | Responsibility | Inputs / outputs | Clock/reset domain | State or storage |
+|---|---|---|---|---|
+| APB decode and custom FIFO window | Decodes generated CSRs, role-routed TX/RX FIFO windows and the target TX head window. | APB4 pins; FIFO/head requests and responses; role/target-active status | `i_clk_apb`; reset release synchronized to APB | Address decode and APB response state |
+| Generated APB4 CSR and control | Holds role, CPOL/CPHA, frame, format, XIP profile, indirect command, status and interrupt state; workbook is authoritative. | APB4 CSR requests; control/status to both engines and adapters | `i_clk_apb`; control/status cross through CDC | Generated CSR state |
+| AXI4 XIP subordinate | Accepts memory-mapped reads, validates the XIP profile and converts reads to flash work; writes return SLVERR without flash activity. | Five AXI4 channels; request/completion to controller path | `i_clk_axi`; asynchronous to APB and `i_clk_serial` | Address, ID, beat-count and response state |
+| Indirect command controller | Executes software-programmed flash read/program/erase command phases using the controller TX/RX queues. | APB CSR/FIFO requests; controller-engine request/completion | APB control in `i_clk_apb`; engine in `i_clk_serial` | Command/address/length and operation state |
+| Controller request arbiter | Round-robin grants the controller engine to one XIP burst or indirect command; no controller grant while target role is active. | XIP and indirect requests, role status; controller-engine grant | `i_clk_serial`; request/response CDC to AXI and APB | Owner/grant state |
+| Controller core | Routes each granted command to the SDR engine (one to eight lanes) or, with `PARA_SPI_MODE = 2`, to the 8D engine, and joins their pad and FIFO signals. Only one engine is active at a time. | Granted work, controller TX/RX FIFO, IO pads, `i_spi_dqs` | `i_clk_serial` / `i_rst_n_serial`; strobe capture in the `i_spi_dqs` domain | Shift, phase, divider and frame state; 16-entry capture buffer |
+| Target timing engine | Captures Standard SPI target frames on the selected sample edge and changes TX on the opposite shift edge; drives the first word from an APB-preloaded TX head, then from the target TX queue. | External target clock/CS, held frame settings, TX head, target TX/RX FIFO and shared IO pads | RX state and FIFO write pointer use `i_clk_tgt_sample`; TX state and FIFO read pointer use `i_clk_tgt_shift`. CPHA, bit order and word length are held stable for a CS-active frame. Reset release is synchronized to APB so stopped SCLK does not lose initial edges. | Target shift, phase, word and frame state |
+| Role-specific TX/RX FIFOs | Isolates APB data for controller and target roles; APB FIFO windows select the active role pair. Each queue is 32 bits, depth `PARA_FIFO_DEPTH` (default 16, power of two, minimum 2). A separate APB-held target TX head supplies the first target word. | APB FIFO/head windows and the corresponding engine | Four dual-clock queues: APB↔controller and APB↔target | FIFO pointers, head payload and storage |
+| Serial pin mux | Selects controller or target IO drive/enable; samples common IO inputs. Controller SCLK/CS outputs and target SCLK/CS inputs remain separate top-level signals for SoC pad mapping. | Role select, both engine IO drives/enables and external IO input | Role is APB-controlled; engine data is clock-domain local | Output-enable and lane-direction state |
+| Reset/CDC support | Synchronizes reset release and transfers commands, status and events across asynchronous domains; AFIFO carries payload data. | APB, AXI, controller, target clocks and reset | Each destination clock domain | Synchronizers, mailboxes and async FIFO pointers |
+
+### 5.2 Block diagram
+
+The SoC connects APB4 to an address decoder that selects generated CSRs or role-routed TX/RX FIFO-data windows, including a one-word target TX head window. AXI4 XIP reads and APB indirect commands use the controller timing engine; AXI4 XIP writes return SLVERR without flash-pin activity. The AXI XIP interface (`i_clk_axi`), controller engine (`i_clk_serial`) and target edge clocks (`i_clk_tgt_sample`, `i_clk_tgt_shift`) are separate asynchronous clock domains; with `PARA_SPI_MODE = 2` the data strobe `i_spi_dqs` is one more. The target selectors derive the sample and shift phases from external `i_clk_spi_tgt`; RX state and FIFO writes use the sample clock, and TX state and FIFO reads use the shift clock. The edge select is an APB flop that changes only while the target is disabled (`en = 0` or controller role). `sample_edge_rise = (CPOL == CPHA)` and `shift_edge_rise = (CPOL != CPHA)`. The APB-preloaded TX head drives the first MISO word before the first target SCLK edge. Target reset release is synchronized to APB because external SCLK may stop while idle; the SoC must keep CS inactive until reset release is complete. The two engines share the serial IO pad interface and are mutually exclusive. Controller CS count is parameterized; target mode has one external active-low CS input.
+
+![OSPI controller block diagram](figures/block_diagram/ospi_controller_block_diagram.svg)
+
+### 5.3 Transaction and dataflow
+
+**XIP read:** The AXI4 subordinate accepts one outstanding INCR read burst, checks the configured profile and range, and translates it to one flash command that starts at byte address `ARADDR - PARA_XIP_BASE_ADDR`. Default bus settings are 32-bit address/data, ID width 1 and at most 16 beats; widths and the burst limit are parameters. Byte, halfword and word reads are supported on a 32-bit data bus. The accept decision is made once per burst, from its start address, length, size and type and the XIP profile. A burst with a FIXED/WRAP type, an unsupported size or profile, XIP disabled, or any byte outside the window is rejected as a whole: every beat returns RRESP=SLVERR and no flash command is issued, also for the bytes that are inside the window. For an accepted burst, the engine sends the configured opcode, address, optional mode bits and dummy cycles once, then samples the data of all beats in the selected lane format. R data, ID, RRESP and RLAST obey AXI backpressure. Firmware configures the device-specific read profile; flash busy/status remains firmware-managed.
+
+**Indirect command/data phase:** Firmware configures opcode, address length/value, lane format, dummy cycles, direction and transfer count through APB4 CSRs; it writes TX payload through the TX FIFO-data window and reads RX payload through the RX FIFO-data window. Byte offsets are `0x1000` (TX push) and `0x1004` (RX pop). The serial engine executes only the requested command/data phase. `done` indicates completion of that phase, not completion of the flash's internal program/erase cycle. Firmware must separately issue write-enable, poll flash status/busy, perform retries and manage device-specific QPI entry/exit. The IP does not interpret vendor status bits or claim that a flash program/erase operation succeeded.
+
+**Standard SPI target:** APB flops in `m_ospi` hold CPHA, bit order and word length for the frame, and `m_ospi_tgt_fifo_clock` selects separate sample and shift clocks from external `i_clk_spi_tgt` or its inverted phase. `m_ospi_target_engine` samples RX and commits complete words on the selected sample edge, including the final CPHA=1 sample; TX changes on the opposite shift edge. The APB-written target TX head is preloaded before CS assertion and supplies the first MISO word without waiting for a target clock; a request token ensures that this word is acknowledged at most once after the complete word has been sampled. Subsequent words come from the target TX FIFO, whose read pointer is clocked on the selected shift edge. Firmware must not write the head while target CS is active. Target reset is released through the APB clock domain before CS assertion. An incomplete final RX word is discarded with sticky `rx_err`, and TX underflow transmits ones with sticky `tx_err`. A full RX FIFO drops the newest completed word, sets sticky `rx_err`, and continues sampling until CS deasserts. XIP and indirect controller operations are blocked while target role is selected or target CS is active.
+
+### 5.4 Invariants
+
+1. The controller and target engines have independent state and clocks but share a pin mux; only one role can own the external IO pads at a time.
+2. Controller/target role changes are accepted only when the IP is idle and `i_spi_cs_tgt_n` is inactive (REQ-ARCH-002, section 5.5).
+3. XIP and indirect operations use only the controller engine. Requests while target role is selected or target CS is active are rejected without controller pin activity.
+4. XIP supports one outstanding burst; accepted bursts are atomic under round-robin arbitration with indirect work.
+5. Each role has separate TX/RX queues. The APB FIFO data window accesses only the queue pair selected by `ospi_ctrl.role`.
+
+### 5.5 Idle and role change
+
+The IP is **idle** when `ospi_sts.busy` reads 0. Section 11.3 lists what sets `busy`: an indirect command from its `start` until its result is back in APB, the serial engine or its arbiter, an open XIP burst, or an active target CS in target role.
+
+| `ospi_ctrl` write | Condition in the APB domain | Result |
+|---|---|---|
+| `role` unchanged | Any | All fields are written. A running command keeps its snapshot |
+| `role` changed | `busy = 0` and target CS inactive | All fields are written; the new role applies |
+| `role` changed | `busy = 1` or target CS active | `role` keeps its value, the other fields are written, sticky `fl_err` is set, PSLVERR stays 0 |
+
+`en = 0` is always accepted and does not stop a command that the engine has started. A request that is still queued when the controller is disabled is flushed: an indirect command ends with `fl_err` and without `done`, an XIP burst ends with SLVERR on every beat, and neither activates CS (BUG-007).
+
+`busy` follows events of other clock domains through synchronizers. An XIP read that arrives within a few `i_clk_apb` cycles of an accepted role change therefore completes with SLVERR by the flush rule. Software stops XIP masters, waits for `busy = 0`, writes the role, and reads it back.
+
+## 6. External interfaces and ports
+
+### 6.1 Interface inventory
+
+| Interface ID | Type and revision | Role | Direction at IP boundary | Clock domain | Required / optional | Configurations |
+|---|---|---|---|---|---|---|
+| IF-001 | AMBA APB4 (APB Issue C, v2.0; Arm IHI 0024D) | Subordinate (slave/Completer) | Receives CSR and custom FIFO-window accesses; returns read data/response | `i_clk_apb`; asynchronous to AXI and controller engine | Required | All |
+| IF-002 | AMBA AXI4 full memory-mapped XIP (Arm IHI 0022H.c) | Subordinate (slave) | Accepts XIP reads and responds SLVERR to writes; default 32-bit address/data, ID width 1, INCR bursts up to 16 beats | `i_clk_axi`; separate asynchronous domain from controller engine | Required | XIP configurations |
+| IF-003 | Standard/Dual/Quad/Octal SPI serial pin interface; de-facto profile | Controller or target, selected by mode | Shared bidirectional IO, 2, 4 or 8 lanes by `PARA_SPI_MODE`; controller SCLK output or target external SCLK input; parameterized controller CS count and one target CS input; data strobe input | Controller engine clock `i_clk_serial`; target SCLK and `i_spi_dqs` are external asynchronous clock domains | Required | All, with Dual/Quad/Octal controller-only |
+
+### 6.2 Complete port list
+
+`LPARA_IO_W` is 2, 4 or 8 for `PARA_SPI_MODE` 0, 1 or 2. It is derived, not a parameter.
+
+| Port | Direction | Width | Meaning (function) | Clock domain | Signal type | Reset / idle value | Timing / sampling | Configurations |
+|---|---|---:|---|---|---|---|---|---|
+| `i_clk_apb` | Input | 1 | APB4 and generated CSR clock | CLK-APB | clock | Stopped/unspecified during reset | Rising-edge APB sampling | All |
+| `i_rst_n_apb` | Input | 1 | Active-low reset for APB decode, CSR and APB-side FIFO interface | CLK-APB reset domain | reset | Asserted LOW | Asynchronous assertion; synchronous release to `i_clk_apb` | All |
+| `i_clk_axi` | Input | 1 | AXI4 XIP interface clock, separate from controller-engine clock | CLK-AXI | clock | Stopped/unspecified during reset | Rising-edge AXI sampling | XIP |
+| `i_rst_n_axi` | Input | 1 | Active-low reset for AXI XIP adapter | CLK-AXI reset domain | reset | Asserted LOW | Asynchronous assertion; synchronous release to `i_clk_axi` | XIP |
+| `i_clk_serial` | Input | 1 | Controller serial-engine reference clock | CLK-SERIAL | clock | Stopped/unspecified during reset | Rising-edge internal engine sampling | Controller modes |
+| `i_rst_n_serial` | Input | 1 | Active-low controller reset source | CLK-SERIAL reset domain; source for APB-synchronized target reset copies | reset | Asserted LOW | Controller release synchronized to `i_clk_serial`; target reset copies release synchronized to `i_clk_apb` before CS assertion | All serial modes |
+| `i_scan_mode` | Input | 1 | Scan mode select: 1 = every flop is clocked and reset from pins (section 16) | Static; no clock domain | test control | Tie to 0 in functional use | Changes only while every reset is asserted and the clocks are stopped | All |
+| `i_clk_scan` | Input | 1 | Scan clock of the flops that use a target clock in functional mode | Scan | clock | Any value when `i_scan_mode = 0` | Rising edge in scan mode; ignored in functional mode | All |
+| `i_rst_n_scan` | Input | 1 | Active-low reset of all domains and of the target frame state in scan mode | Scan | reset | Any value when `i_scan_mode = 0` | Asynchronous in scan mode; ignored in functional mode | All |
+| `i_apb_psel` | Input | 1 | APB4 select | CLK-APB | level | 0 | Sample with PENABLE/PREADY at rising edge | All |
+| `i_apb_penable` | Input | 1 | APB4 access phase | CLK-APB | level | 0 | Rising-edge APB handshake | All |
+| `i_apb_paddr` | Input | 16 | Byte address for CSR and FIFO windows | CLK-APB | data | 0 | Stable through ACCESS completion | All |
+| `i_apb_pwrite` | Input | 1 | APB4 write direction | CLK-APB | level | 0 | Stable through ACCESS completion | All |
+| `i_apb_pwdata` | Input | 32 | APB4 write data | CLK-APB | data | 0 | Sample on completed write | All |
+| `i_apb_pstrb` | Input | 4 | APB4 byte write strobes | CLK-APB | data | 0 | CSR partial-strobe writes and FIFO writes without all four strobes return PSLVERR | All |
+| `i_apb_pprot` | Input | 3 | APB4 protection attributes; not used for access control | CLK-APB | data | 0 | Ignored; CSR generator protection check is disabled (`i_protect_en=0`) | All |
+| `o_apb_pready` | Output | 1 | APB4 transfer completion / wait-state control | CLK-APB | level | 0 | Asserted during ACCESS when selected target completes | All |
+| `o_apb_prdata` | Output | 32 | APB4 read data for CSR or FIFO window | CLK-APB | data | 0 | Valid when PREADY completes a read | All |
+| `o_apb_pslverr` | Output | 1 | APB4 error response | CLK-APB | level | 0 | Meaningful with PREADY in ACCESS | All |
+| `i_axi_awaddr` | Input | `PARA_AXI_ADDR_W` (32 default) | AXI write address; writes to XIP are rejected | CLK-AXI | data | 0 | AXI AW handshake | XIP |
+| `i_axi_awid` | Input | `PARA_AXI_ID_W` (1 default) | AXI write transaction ID | CLK-AXI | data | 0 | Captured on AW handshake | XIP |
+| `i_axi_awlen` | Input | 8 | AXI write burst length, beats minus one | CLK-AXI | data | 0 | AXI4 fixed-width sideband | XIP |
+| `i_axi_awsize` | Input | 3 | AXI write beat size | CLK-AXI | data | 0 | Captured on AW handshake | XIP |
+| `i_axi_awburst` | Input | 2 | AXI write burst type | CLK-AXI | data | 0 | Captured on AW handshake | XIP |
+| `i_axi_awlock` | Input | 1 | AXI write lock attribute | CLK-AXI | level | 0 | Captured on AW handshake | XIP |
+| `i_axi_awcache` | Input | 4 | AXI write cache attributes | CLK-AXI | data | 0 | Captured on AW handshake | XIP |
+| `i_axi_awprot` | Input | 3 | AXI write protection attributes | CLK-AXI | data | 0 | Captured on AW handshake | XIP |
+| `i_axi_awqos` | Input | 4 | AXI write QoS attribute | CLK-AXI | data | 0 | Captured on AW handshake | XIP |
+| `i_axi_awregion` | Input | 4 | AXI write region attribute | CLK-AXI | data | 0 | Captured on AW handshake | XIP |
+| `i_axi_awvalid` | Input | 1 | AXI write-address valid | CLK-AXI | level | 0 | Held until AWREADY | XIP |
+| `o_axi_awready` | Output | 1 | AXI write-address ready | CLK-AXI | level | 0 | Handshake when AWVALID and AWREADY are HIGH | XIP |
+| `i_axi_wdata` | Input | `PARA_AXI_DATA_W` (32 default) | AXI write data; no flash side effect | CLK-AXI | data | 0 | Captured on W handshake | XIP |
+| `i_axi_wstrb` | Input | `PARA_AXI_DATA_W/8` | AXI write byte strobes | CLK-AXI | data | 0 | Captured on W handshake | XIP |
+| `i_axi_wlast` | Input | 1 | AXI final write-data beat marker | CLK-AXI | level | 0 | Captured on W handshake | XIP |
+| `i_axi_wvalid` | Input | 1 | AXI write-data valid | CLK-AXI | level | 0 | Held until WREADY | XIP |
+| `o_axi_wready` | Output | 1 | AXI write-data ready | CLK-AXI | level | 0 | Handshake when WVALID and WREADY are HIGH | XIP |
+| `o_axi_bid` | Output | `PARA_AXI_ID_W` (1 default) | AXI write response ID | CLK-AXI | data | 0 | Stable while BVALID and not BREADY | XIP |
+| `o_axi_bresp` | Output | 2 | AXI write response; SLVERR for any write to read-only XIP | CLK-AXI | data | 0 | Stable while BVALID and not BREADY | XIP |
+| `o_axi_bvalid` | Output | 1 | AXI write response valid | CLK-AXI | level | 0 | Held until BREADY | XIP |
+| `i_axi_bready` | Input | 1 | AXI write response ready | CLK-AXI | level | 0 | Sampled on rising edge | XIP |
+| `i_axi_araddr` | Input | `PARA_AXI_ADDR_W` (32 default) | AXI read address into XIP window | CLK-AXI | data | 0 | AXI AR handshake | XIP |
+| `i_axi_arid` | Input | `PARA_AXI_ID_W` (1 default) | AXI read transaction ID | CLK-AXI | data | 0 | Captured on AR handshake | XIP |
+| `i_axi_arlen` | Input | 8 | AXI read burst length, beats minus one; default acceptance max is 16 beats | CLK-AXI | data | 0 | Captured on AR handshake | XIP |
+| `i_axi_arsize` | Input | 3 | AXI read beat size | CLK-AXI | data | 0 | Captured on AR handshake | XIP |
+| `i_axi_arburst` | Input | 2 | AXI read burst type; INCR supported by default profile | CLK-AXI | data | 0 | Captured on AR handshake | XIP |
+| `i_axi_arlock` | Input | 1 | AXI read lock attribute | CLK-AXI | level | 0 | Captured on AR handshake | XIP |
+| `i_axi_arcache` | Input | 4 | AXI read cache attributes | CLK-AXI | data | 0 | Captured on AR handshake | XIP |
+| `i_axi_arprot` | Input | 3 | AXI read protection attributes | CLK-AXI | data | 0 | Captured on AR handshake | XIP |
+| `i_axi_arqos` | Input | 4 | AXI read QoS attribute | CLK-AXI | data | 0 | Captured on AR handshake | XIP |
+| `i_axi_arregion` | Input | 4 | AXI read region attribute | CLK-AXI | data | 0 | Captured on AR handshake | XIP |
+| `i_axi_arvalid` | Input | 1 | AXI read-address valid | CLK-AXI | level | 0 | Held until ARREADY | XIP |
+| `o_axi_arready` | Output | 1 | AXI read-address ready | CLK-AXI | level | 0 | Handshake when ARVALID and ARREADY are HIGH | XIP |
+| `o_axi_rid` | Output | `PARA_AXI_ID_W` (1 default) | AXI read response ID | CLK-AXI | data | 0 | Stable while RVALID and not RREADY | XIP |
+| `o_axi_rdata` | Output | `PARA_AXI_DATA_W` (32 default) | AXI XIP read data | CLK-AXI | data | 0 | Stable while RVALID and not RREADY | XIP |
+| `o_axi_rresp` | Output | 2 | AXI read response; SLVERR for unsupported read profile or unavailable XIP | CLK-AXI | data | 0 | Stable with RVALID | XIP |
+| `o_axi_rlast` | Output | 1 | AXI final read-beat marker | CLK-AXI | level | 0 | Asserted on final beat of accepted burst | XIP |
+| `o_axi_rvalid` | Output | 1 | AXI read response valid | CLK-AXI | level | 0 | Held with payload until RREADY | XIP |
+| `i_axi_rready` | Input | 1 | AXI read response ready | CLK-AXI | level | 0 | Sampled on rising edge | XIP |
+| `o_clk_spi_ctrl` | Output | 1 | Controller-generated serial clock | Divider from CLK-SERIAL; `f_sclk = f_ref / (2 x (divisor + 1))`, for 8D-8D-8D with divisor at least 1 | clock | Idle level selected by `ospi_ctrl.cpol`; reset values of `cpol` and `divisor` are in the CSR workbook | Divider-defined active edges | Controller modes |
+| `i_clk_spi_tgt` | Input | 1 | External SCLK input for Standard SPI target mode and source of selected sample/shift clocks | CLK-TARGET | clock | External idle level follows CPOL | Phase selectors produce sample and shift clocks; phase/frame settings are held while CS is active; reset release is APB-synchronized before CS assertion | Standard target |
+| `i_spi_cs_tgt_n` | Input | 1 | Active-low external target select | Target SCLK domain | level | Inactive HIGH | Frame boundary: resets the frame state asynchronously and is synchronized into APB and AXI; minimum times in section 6.6 | Standard target |
+| `i_spi_io_i` | Input | `LPARA_IO_W` (8 default) | Samples the external IO lanes | Selected controller/target sampling domain | data | 0 | Lane/edge selected by transfer phase | All serial modes |
+| `o_spi_io_o` | Output | `LPARA_IO_W` (8 default) | Drives the external IO lanes | Selected controller/target domain | data | 0 | Valid with matching output enable | All serial modes |
+| `o_spi_io_oe` | Output | `LPARA_IO_W` (8 default) | Per-lane output enable; deassert to release flash-driven lanes | Selected controller/target domain | level | 0 (all lanes released) | Controller: changes only on a shift edge of SCLK at a phase end, and all lanes are released in dummy cycles and read data. Target: IO1 follows CS (section 6.6) | All serial modes |
+| `i_spi_dqs` | Input | 1 | Read data strobe of 8D-8D-8D; the SoC delivers it centred in the data eye | External strobe domain | clock | LOW between reads (pad pull-down) | Rising edge samples the first byte of a pair, falling edge the second; ignored outside an 8D read and in builds with `PARA_SPI_MODE` 0 or 1 (tie to 0) | CFG-ODDR-CTRL |
+| `o_spi_cs_ctrl_n` | Output | `PARA_NUM_CS` (default 1) | Active-low controller chip-select outputs | CLK-SERIAL | level | All HIGH | Setup, hold and high time in `i_clk_serial` cycles, section 6.6 | Controller modes |
+| `o_int_ospi` | Output | 1 | Combined OSPI interrupt output for enabled pending CSR event causes | `i_clk_apb` domain | level | 0 | Level asserted while any enabled sticky event is pending; sources and W1C clear behavior follow `ospi_irq_raw`, `ospi_irq_en`, and `ospi_irq_sts` in the CSR workbook | All |
+
+### 6.3 Protocol behavior
+
+**APB4 CSR and indirect path — REF-009, APB4 Issue C v2.0:** APB signals are sampled on rising edges of `i_clk_apb`; a transfer completes when PSEL, PENABLE and PREADY are HIGH. The generated CSR uses 32-bit data, 16-bit byte addresses and four PSTRB bits. The decoder selects the CSR aperture `0x0000–0x0FFF`, TX push at `0x1000`, RX pop at `0x1004`, or target TX head at `0x1008`. The head window accepts writes only in target role, while CS is inactive, and while the one-word slot is empty; a read returns its full/valid status in bit 0. `PPROT` is ignored (`i_protect_en=0`) and `i_slverr_en=1`. Misaligned accesses, partial writes, TX-full writes, RX-empty reads, head-full writes, and writes to the head while CS is active return PSLVERR without changing queue/head state. A head write that completes inside the CS synchroniser window (CS fell, APB not yet aware) is accepted but is neither sent nor acknowledged in that frame: the head state is frozen at CS fall, and the word is sent in the next frame (BUG-028). A CTRL write that changes `role` while `ospi_sts.busy` is set or target CS is active keeps the current role, applies the other fields and sets sticky `fl_err` (REQ-ARCH-002, BUG-008). Aligned unmapped offsets inside the CSR aperture read zero and ignore writes. FIFO data is little-endian for byte-counted controller transfers (indirect with `word_len_m1 = 7`, and XIP): TX sends `[7:0]`, `[15:8]`, `[23:16]`, `[31:24]`; RX stores the first received byte in `[7:0]`. Target words and controller word-mode words are serial vectors: one FIFO entry holds one word right-aligned in `[W-1:0]`, sent in the selected MSB/LSB order (BUG-031). CSR state is APB-clocked; command/status crossings use explicit CDC.
+
+**AXI4 XIP subordinate — REF-010, Part A, Chapters A1–A7:** The interface uses independent AW, W, B, AR and R channels clocked by `i_clk_axi`. A transfer occurs when VALID and READY are HIGH at a rising edge; sources hold VALID and payload stable until handshake. Defaults are 32-bit address/data, ID width 1 and maximum 16-beat INCR reads; widths and maximum beats are overridable parameters. Only one XIP burst may be outstanding. The profile accepts byte, halfword and word transfers only at naturally aligned addresses. FIXED/WRAP bursts, bursts crossing a 4 KiB boundary, sizes greater than 4 bytes, misaligned addresses, disabled XIP, target-role selection, target CS active (BUG-025), and bursts with any byte outside the configured XIP window are rejected as a whole: every beat returns SLVERR and no flash command is issued. Flash address is `ARADDR - PARA_XIP_BASE_ADDR`. XIP and indirect requests use round-robin arbitration when the controller engine becomes idle; a granted burst is atomic. Every XIP write completes with BRESP=SLVERR and causes no flash-side effect. The XIP profile (CTRL, CLKDIV, CS_CFG, XIP_CFG, XIP_MODE) crosses from APB to AXI as one bundle through a mailbox that is re-sent whenever a field changes; a change applies to bursts accepted after the crossing, so firmware programs the profile and waits a few AXI cycles before the next read that needs it (BUG-015). When the XIP response queue is almost full the controller holds SCLK at its idle level before the next word and continues when space returns, so RREADY backpressure never aborts a burst (BUG-020). XIP reads raise no sticky interrupt cause; their result is the AXI response (BUG-013). REF-010 requires response VALID signals LOW during reset and prohibits combinational paths between interface inputs and outputs.
+
+**SPI-family serial interface — REF-001 plus the selected endpoint datasheet:** Standard SPI supports CPOL/CPHA modes 0–3 and 4–32-bit words with selectable bit order. Controller formats are 1-1-1, 1-1-2, 1-2-2, 1-1-4, 1-4-4, QPI 4-4-4, 1-1-8, 1-8-8, 8-8-8 and 8D-8D-8D; section 6.7 defines the octal formats. In each simultaneous multi-lane group, MSB-first maps the next highest-order bit to the highest active IO lane and then descends (IO1→IO0 for two lanes; IO3→IO0 for four; IO7→IO0 for eight); LSB-first maps the next lowest-order bit to IO0 and then ascends. This rule also applies within each byte. The CSR command fields select opcode, address-byte count, lane format, dummy cycles, direction and payload byte count. An accepted command snapshots configuration; CSR writes while busy stage values for later commands. A busy `start` is ignored and hardware-cleared so it cannot launch later, and sets sticky `fl_err`. Indirect commands take their word length from `ospi_frame.word_len_m1`: 7 gives byte-counted transfers; any other value from 3 to 31 selects controller word mode, legal with the 1-1-1 format only, in which `ospi_len.byte_count` counts words and each FIFO entry carries one word (BUG-010). In CPHA=1 every phase ends on a shift edge, so IO and OE never change on a sample edge, and SCLK is back at its idle level before the CS hold starts (BUG-009, BUG-021). Controller CS, like SCLK, is driven directly from a flop and changes once per transition, so it never pulses between phases or between commands (BUG-032). SCLK idles at `ospi_ctrl.cpol` between commands; a new command first sets SCLK to its CPOL with CS still high, then asserts CS (BUG-023). Controller TX underflow is detected at the word boundary where a new word is needed (no extra bit is driven); RX overflow is detected when a completed word cannot be stored. Both stop the transfer at the next shift edge, apply CS hold, deassert CS and set the matching sticky error without setting `done` (BUG-011, BUG-012). In target mode, a full RX FIFO drops the newest completed word, sets sticky `rx_err`, and continues sampling until `i_spi_cs_tgt_n` deasserts. The IP executes only configured phases; it does not perform implicit WREN, busy polling, retry or flash-status interpretation. Firmware controls QPI state through explicit indirect commands. Device electrical timing remains subject to the selected endpoint datasheet.
+
+| Case | Legal behavior | Illegal / unsupported case | IP response | Requirement IDs |
+|---|---|---|---|---|
+| APB4 CSR access | APB4 SETUP/ACCESS handshake; complete when PREADY is HIGH in ACCESS | Misaligned address, partial-strobe write, or address outside implemented windows | PSLVERR; `PPROT` ignored; aligned unmapped CSR offsets inside `0x0000–0x0FFF` read zero/write ignored | REQ-IF-001 |
+| APB4 indirect flash data | Software configures operations and uses TX/RX FIFO windows at byte offsets `0x1000`/`0x1004` | TX FIFO full on write, RX FIFO empty on read, partial write strobe | PSLVERR with no pointer movement; successful TX writes enqueue one 32-bit word and RX reads pop one word | REQ-IF-003 |
+| APB4 target TX head | Software preloads the first target word at byte offset `0x1008` before CS assertion | Head slot full, wrong role, active CS or partial write | PSLVERR; successful write holds one 32-bit word until target acknowledges its consumption; read returns full/valid at bit 0 | REQ-MODE-010 |
+| AXI4 XIP read | INCR burst (default maximum 16 beats); byte/halfword/word at naturally aligned address; R backpressure supported | FIXED/WRAP, >4-byte size, misaligned address, 4 KiB crossing, disabled/out-of-window XIP, or target role selected | Whole burst rejected: RRESP=SLVERR on every beat and no flash command | REQ-IF-002, REQ-IF-005, REQ-ARCH-003 |
+| AXI4 write to XIP | No flash program/erase through AXI XIP path | Any write request to the XIP region | Complete the AXI write response with BRESP=SLVERR and no flash-side effect | REQ-IF-004 |
+| Standard SPI transaction | Controller or target role, CPOL/CPHA mode 0–3, 4–32-bit word, selectable bit order | Controller/target overlap, reserved/invalid mode encoding, or target CPOL/CPHA change while enabled (applies only after `en=0`) | Snapshot configuration at acceptance; CSR writes while busy stage for later commands; busy `start` is ignored and cleared and sets sticky `fl_err` | REQ-MODE-001, REQ-MODE-002, REQ-MODE-006, REQ-MODE-007, REQ-MODE-008 |
+| Multi-lane controller transaction | `format`, `octal` and `ddr` select the lane pattern; firmware enters/exits QPI and octal modes through indirect commands | Multi-lane target operation, a format the build does not have, an octal rule of section 6.7, reserved mode/format, a mode-bit count that is not a multiple of the mode-phase lane count, or controller word mode with a non-1-1-1 format (BUG-030) | Reject invalid format before CS/SCLK and set sticky `fl_err`; external flash QPI state is firmware-owned; lane ordering follows Section 6.3 | REQ-MODE-003, REQ-MODE-004, REQ-MODE-005, REQ-CFG-001, REQ-MODE-012 to REQ-MODE-016 |
+
+### 6.4 Internal block-level connections
+
+These are the wires of `m_ospi.sv` behind each connection of the architecture diagram. `*` stands for the rest of a common name. Register and field details stay in the CSR workbook.
+
+| Diagram interface | Source → destination | Signal names in `m_ospi.sv` | Clock domain / CDC |
+|---|---|---|---|
+| APBC | `u_apb_decode` ↔ `u_csr_ospi` | `w_csr_psel`, `w_csr_penable`, `w_csr_paddr`, `w_csr_pwrite`, `w_csr_pwdata`, `w_csr_pstrb`, `w_csr_pprot`, `w_csr_pready`, `w_csr_prdata`, `w_csr_pslverr` | `i_clk_apb` |
+| APBF | `u_apb_decode` → TX FIFO of the selected role, target TX head | `w_apb_tx_push`, `w_apb_tx_data`, `w_apb_tx_full`, `reg_ctrl_tx_push`, `reg_tgt_tx_push`, `reg_tx_push_data`; head: `w_apb_tgt_head_push`, `w_apb_tgt_head_data`, `w_tgt_head_full` | `i_clk_apb` |
+| APBR | RX FIFO of the selected role → `u_apb_decode` | `w_apb_rx_pop`, `w_apb_rx_data`, `w_apb_rx_empty`, `reg_ctrl_rx_pop`, `reg_tgt_rx_pop` | `i_clk_apb` |
+| CFG | `u_csr_ospi` → XIP adapter, serial engine | `w_cfg_csr_bus` → `w_cfg_axi_bus`; `w_cfg_serial_bus` → `w_cfg_serial_bus_sync` | APB to AXI and APB to `i_clk_serial`, one mailbox each |
+| TCFG | `u_csr_ospi` → target engine | `reg_tgt_shift_rise_apb`, `reg_tgt_cpha_apb`, `reg_tgt_en_apb`, `reg_tgt_lsb_first_apb`, `reg_tgt_word_bits_apb` | Quasi-static APB flops (CDC-005) |
+| XIPQ | `u_axi_xip` → `u_cdc` → `u_xip_serial` | `w_xip_req_valid_axi`, `w_xip_req_ready_axi`, `w_xip_req_bundle_axi` → `w_xip_req_valid_serial`, `w_xip_req_ready_serial`, `w_xip_req_bundle_serial` | `i_clk_axi` to `i_clk_serial`, mailbox |
+| XIPR | `u_xip_serial` → `u_cdc` → `u_xip_rsp_pack` → `u_axi_xip` | `w_xip_rsp_push_serial`, `w_xip_rsp_data_serial`, `w_xip_rsp_full_serial`, `w_xip_rsp_afull_serial` → `w_xip_rsp_fifo_pop_axi`, `w_xip_rsp_fifo_data_axi`, `w_xip_rsp_empty_axi` → `w_xip_rsp_valid_axi`, `w_xip_rsp_ready_axi`, `w_xip_rsp_data_axi`, `w_xip_rsp_resp_axi`, `w_xip_rsp_last_axi` | `i_clk_serial` to `i_clk_axi`, dual-clock FIFO |
+| INDQ | `u_indirect` ↔ `u_cdc` ↔ `u_arb` | `w_ind_cmd_valid_*`, `w_ind_cmd_ready_*`, `w_ind_cmd_data_*`, `w_ind_rsp_valid_*`, `w_ind_rsp_ready_*`, `w_ind_rsp_data_*` with suffix `apb` or `serial` | APB ↔ `i_clk_serial`, one mailbox per direction |
+| ARBR | `u_xip_serial` → `u_arb` | `w_arb_xip_valid`, `w_arb_xip_ready`, `w_arb_xip_data` | `i_clk_serial` |
+| GRNT | `u_arb` ↔ `u_ctrl_core` | `w_arb_cmd_valid`, `w_arb_cmd_ready`, `w_arb_cmd_data`, `w_arb_owner_xip`, `w_eng_busy`, `w_eng_done`, `w_eng_fl_err`, `w_eng_tx_err`, `w_eng_rx_err` | `i_clk_serial` |
+| DQSC | `u_ctrl_core/gen_ddr.u_dqs_capture` → `u_ctrl_core/gen_ddr.u_ddr_engine` | `w_cap_en`, `w_pair_pop`, `w_pair_avail`, `w_pair_data` in `m_ospi_ctrl_core.sv` | `i_spi_dqs` to `i_clk_serial`, Gray write pointer (CDC-006) |
+| TX | TX FIFOs → engines | `w_ctrl_tx_data`, `w_ctrl_tx_empty`, `w_ctrl_tx_pop`; `w_tgt_tx_data`, `w_tgt_tx_empty`, `w_tgt_tx_pop` | `i_clk_serial`; `w_clk_tgt_shift` |
+| RX | Engines → RX FIFOs | `w_ctrl_rx_push`, `w_ctrl_rx_push_data`, `w_ctrl_rx_full`; `w_tgt_rx_push`, `w_tgt_rx_push_data`, `w_tgt_rx_full` | `i_clk_serial`; `w_clk_tgt_sample` |
+| CLKS | `u_tgt_fifo_clk` → target engine and FIFOs | `w_clk_tgt_sample`, `w_clk_tgt_shift` (ports `i_clk_tgt_sample`, `i_clk_tgt_shift` of the target engine) | Selected phases of external SCLK |
+| PINS | Engines ↔ `u_pin_mux` | `w_ctrl_io_o`, `w_ctrl_io_oe`, `w_tgt_io_o`, `w_tgt_io_oe` | Serial timing domain of the role |
+| IRQEV | Engines → CSR interrupt state | `w_ctrl_event_src` → `w_ctrl_event_apb`; `w_tgt_err_tgl_apb`, `w_tgt_rx_partial_err`, `w_tgt_frame_done`, `w_tgt_frame_cfg_err`, `w_ind_done_event_apb`, `w_ind_err_event_apb`, `reg_role_veto` | Into `i_clk_apb` |
+
+Target sample/shift clock structure: [draw.io source](figures/block_diagram/ospi_target_split_clock.drawio) and [diagram specification](figures/block_diagram/ospi_target_split_clock.json).
+
+### 6.5 Interrupts and events
+
+| Signal/event | Polarity | Assert condition | Clear/deassert condition | Mask/priority | Crossing | Reset state |
+|---|---|---|---|---|---|---|
+| `o_int_ospi` combined level | Active HIGH | `|(ospi_irq_raw & ospi_irq_en)`; `ospi_irq_sts` is the same term before the OR. Raw causes are sticky and W1C | Software writes one to the matching `ospi_irq_raw` bit, for hardware and injected causes alike | One combined level; no priority encoding; CSR provides `done`, `tx_err`, `rx_err` and `fl_err`. `fl_err` reports IP-detected configuration errors only: a rejected or busy `start`, an invalid command, a command flushed by a role/enable change, a vetoed role write and an illegal target word length; TX/RX data errors set only `tx_err`/`rx_err` (BUG-014). Indirect `done` is raised once, when the completion crosses back to APB, together with busy clearing (BUG-026). Target frame events exist only in target role with `en=1` (BUG-027); target error events reach APB without later target SCLK edges (BUG-017). XIP raises no sticky cause (BUG-013) | Event/status synchronizers into APB domain; output is APB-domain level | LOW after reset |
+
+**Sources of each raw cause.** A hardware event in the same cycle as a W1C write wins, so no event is lost.
+
+| Cause | Controller role | Target role | Never set by |
+|---|---|---|---|
+| `done` | An indirect command completed all its phases and its CS hold time; set when the result reaches APB, together with `busy` clearing | CS rose after a frame with a legal word length, also when that frame set `tx_err` or `rx_err` | An aborted, rejected or flushed command; an XIP read |
+| `tx_err` | Indirect write: a TX word was due and the TX FIFO was empty | A TX word was due and neither the head nor the TX FIFO had one; at most once per frame | An XIP read |
+| `rx_err` | Indirect read: a received word was due and the RX FIFO was full, or the data strobe of an 8D-8D-8D read stayed away | A complete word met a full RX FIFO (at most once per frame), or CS rose in the middle of a word | An XIP read |
+| `fl_err` | `start` while a command is pending or running, while `en = 0`, in target role, or with target CS active; an invalid command (format, address-byte code, mode-bit count, word length, `cs_sel`, a format outside the build, or an octal rule of section 6.7); a queued command flushed because `en` or `role` changed | A frame ended with an illegal `word_len_m1` | An XIP read; the state of the external flash |
+| `fl_err` | A `role` change while busy or with target CS active (either role) | Same | — |
+
+APB accesses that return PSLVERR set no cause.
+
+**Injection.** A 0 to 1 change of a `ospi_irq_inj` bit sets the matching `ospi_irq_raw` bit one `i_clk_apb` cycle after the injection bit changes. From there an injected cause behaves like a hardware cause: the enable masks it, and W1C clears it even while the injection bit is still 1. To inject again, write 0 and then 1. Writing 1 over 1 or returning to 0 has no effect (BUG-046).
+
+### 6.6 Chip-select and output-enable timing
+
+Controller times count `i_clk_serial` cycles (`T`). `H = divisor + 1` is half an SCLK period in the same unit. The values were measured in simulation in all four CPOL/CPHA modes with divisors 0, 1 and 3. They apply to the SDR engine; the last table row group of section 6.7 gives those of 8D-8D-8D.
+
+| Interval | Value | Field |
+|---|---|---|
+| CS falling to the first SCLK edge | `cs_setup + 1 + H` | `ospi_cs_cfg.cs_setup` |
+| Last SCLK edge to CS rising, CPHA = 0 | `cs_hold + 1` | `ospi_cs_cfg.cs_hold` |
+| Last SCLK edge to CS rising, CPHA = 1 | `cs_hold + 1 + H` | `ospi_cs_cfg.cs_hold` |
+| CS high between two commands | At least `cs_high + 5`; longer when the next command is not waiting | `ospi_cs_cfg.cs_high` |
+
+Example: at 600 MHz with `cs_high = 0`, CS stays high for at least 5 cycles, 8.3 ns. A flash that needs 50 ns needs `cs_high = 25`.
+
+- SCLK takes the CPOL level of the command at least one cycle before CS falls.
+- Output enables and data change only on shift edges. In CPHA = 0 the first bit is driven when CS falls. At the end of the last driven phase, the shift edge that starts dummy cycles or read data releases all lanes, so the flash may drive from the next half period.
+- An aborted command (TX underflow, RX overflow) uses the same hold and high times.
+
+Target times count `i_clk_apb` cycles, because CS passes APB synchronizers. The external controller shall keep:
+
+| Interval | Minimum | Consequence when shorter |
+|---|---|---|
+| CS falling to the first SCLK edge | 3 cycles plus the flop resolution time (CDC-005) | The TX head may be read before it has settled |
+| CS high between frames | 2 cycles | APB may miss the frame end: `done` and a partial-word `rx_err` are lost. RX words are still stored |
+
+In simulation, 400 of 400 frame ends were seen with 1 cycle of CS high and 260 of 400 with 0.6 to 0.7 cycle; the second cycle covers setup and jitter. The target drives IO1 from CS falling until CS rising and never drives another lane.
+
+**Target TX FIFO deadline.** The target reads its TX FIFO with the external SCLK, so a new word needs SCLK edges to become visible. If the FIFO is empty, software shall complete the TX FIFO write at least four SCLK periods plus two `i_clk_apb` cycles before the first bit of that word. The second word of a frame with 4-bit words shall therefore be in the FIFO before the first SCLK edge. The simplest safe rule is to write all words of a frame before CS falls, up to the FIFO depth. A late word is not lost: the target sends ones in its place, sets `tx_err`, and sends the word later, so the data that follows is shifted by one word.
+
+In simulation (all four modes; 4, 5, 8 and 16 bits) three shift edges between the FIFO write and the first bit of the word were enough. The fourth period covers a write that arrives close to an SCLK edge.
+
+### 6.7 Octal formats
+
+These rules need `PARA_SPI_MODE = 2`. `octal = 1` turns the four-lane phases of `format` 3, 4 and 5 into eight-lane phases; `ddr = 1` with `octal = 1` and `format = 5` selects 8D-8D-8D. The fields exist in `ospi_cmd` and in `ospi_xip_cfg`; the opcode extension is in `ospi_opext`, separately for indirect commands and XIP.
+
+| Format | `format` | `octal` | `ddr` | Opcode | Address bytes | Mode bits | Dummy cycles | SPI mode, bit order | Data |
+|---|---|---|---|---|---|---|---|---|---|
+| 1-1-8 | 3 | 1 | 0 | 8 bits | 0, 3, 4 | One lane | 0–255 | Any | Any byte count |
+| 1-8-8 | 4 | 1 | 0 | 8 bits | 0, 3, 4 | Multiple of 8 | 0–255 | Any | Any byte count |
+| 8-8-8 | 5 | 1 | 0 | 8 or 16 bits | 0, 3, 4 | Multiple of 8 | 0–255 | Any | Any byte count |
+| 8D-8D-8D | 5 | 1 | 1 | 16 bits, extension enabled | 0 or 4 | None | 0–255; at least 1 for a read with data | Mode 0, MSB first | Read: any address and count. Write: even address and even count |
+
+8D-8D-8D also needs `divisor` of at least 1 and `word_len_m1 = 7`. A command outside these rules ends with `fl_err` and an XIP burst with SLVERR on every beat; neither activates CS. The extension enable must be 0 for every format other than 8-8-8 and 8D-8D-8D: firmware clears it before one-lane commands such as a mode entry.
+
+**Bytes on the pins (8D-8D-8D).** One byte moves per half SCLK period: opcode, extension, address bytes from the highest to the lowest, then data in address order. The first byte of each pair belongs to the rising SCLK edge. The address on the pins is always even. For a read from an odd address the IP reads the pair and drops the first byte; after an odd end it drops the last byte. The IP does not swap bytes. Some devices swap the two bytes of a 16-bit word between their SDR and DDR modes; firmware must program and read such a device in the same mode or swap the bytes itself.
+
+**Transmit timing.** A byte slot lasts `H = divisor + 1` cycles of `i_clk_serial`. The byte changes at the start of its slot and SCLK toggles after `H/2` cycles, rounded up. Setup at the pins is `H/2` rounded up and hold `H/2` rounded down.
+
+**Receive timing.** The flash drives `i_spi_dqs` with the data. The SoC delays the strobe so that each edge lies in the middle of the data eye, and holds it LOW while no device drives it. The capture buffer holds 16 byte pairs. The IP counts the SCLK cycles that are still on their way and stops SCLK LOW before the buffer could overflow, so the delay between SCLK and strobe may be several SCLK periods. Every SCLK cycle of the data phase must return exactly one strobe pulse and there must be no strobe edge before it; devices with a strobe preamble are not supported. If the strobe stays away for 256 cycles with SCLK stopped, the read is abandoned.
+
+**Limits against other octal devices.** `i_spi_dqs` is an input only, so writes that need a data mask or strobe (PSRAM, HyperRAM) are not supported.
+
+| Interval of 8D-8D-8D | Value in `i_clk_serial` cycles |
+|---|---|
+| CS falling to the first SCLK edge | `cs_setup + 1 + H/2` rounded up |
+| Last SCLK edge to CS rising, write or command without data | `cs_hold + 1 + H/2` rounded down |
+| Last SCLK edge to CS rising, read | As above, plus the time until the last byte is in the FIFO |
+| CS high between two commands | At least `cs_high + 5` |
+
+![8D-8D-8D read](figures/waveforms/ospi_wf_019.svg)
+
+## 7. Clock, reset, and power
+
+### 7.1 Clock domains
+
+| Domain | Clock port | Edge | Frequency range | Source | Relationship to other clocks | Gating policy |
+|---|---|---|---|---|---|---|
+| CLK-APB | `i_clk_apb` | Rising | Up to 600 MHz (section 13) | SoC APB clock source | Asynchronous to `i_clk_axi` | Do not gate during APB access; SoC controls idle clock policy |
+| CLK-AXI | `i_clk_axi` | Rising | Up to 600 MHz (section 13) | SoC AXI clock source | Asynchronous to APB, controller engine and target SCLK | Do not gate during accepted AXI transaction |
+| CLK-SERIAL | `i_clk_serial` | Rising | Up to 600 MHz (section 13) | SoC serial-engine clock source | Asynchronous to APB and AXI; controller engine timing reference | Do not gate during controller transfer |
+| CLK-TARGET | `i_clk_spi_tgt` | External target-provided clock | Set by the external controller, the pads and board; the IP limit is at most 15 cells per path (section 13) | External controller | Source clock for both target phase selectors; asynchronous to APB, AXI and controller engine | SoC SDC plus target timing constraints |
+| CLK-DQS | `i_spi_dqs` | Both: rising takes the first byte, falling the second | At most half of the 8D slot rate: `f_ref / 4` | Flash, delayed by the SoC | Same rate as `o_clk_spi_ctrl` with an unknown delay; treated as asynchronous | Runs only during the data phase of an 8D read; exists only with `PARA_SPI_MODE = 2` |
+| CLK-SCLK-OUT | `o_clk_spi_ctrl` | CPOL/CPHA-selected edges | `f_ref / (2 x (divisor + 1))`; SoC clock and flash limit determine legal range | Internal divider | Controller engine clock output; target engine uses `i_clk_spi_tgt` directly | No divider/CS change during active transfer |
+
+### 7.2 CDC and RDC
+
+
+| Crossing ID | From → to | Signals | Structure | Reset handling | Constraints / verification |
+|---|---|---|---|---|---|
+| CDC-001 | APB to controller engine | Commands, configuration snapshots and completion/status | Request/acknowledge mailboxes (`m_ospi_mailbox`) for command, response and `{cpol, en, role}` bundles | Reuse `m_vlsit_rst_sync` in each clock domain | CDC/RDC analysis and asynchronous-clock simulations |
+| CDC-002 | Target sample/shift clocks to APB | Target RX/TX FIFO payloads, frame events and TX-head acknowledge | `m_ospi_async_fifo` for target RX/TX tails; RX writes on `i_clk_tgt_sample`; TX reads on `i_clk_tgt_shift`; synchronize TX-head acknowledge to APB | Target reset asserts asynchronously and releases synchronized to APB before CS assertion; keep each FIFO operation disabled while its selector changes; target TX-head payload remains stable until acknowledged | CDC/RDC analysis, generated-clock STA constraints, bundled-data stability check and target frequency-ratio checks |
+| CDC-003 | AXI XIP to serial engine | XIP request/address, response/data and ownership | One request mailbox and one dual-clock response FIFO (`m_ospi_cdc`); one outstanding burst | Reuse `m_vlsit_rst_sync` in AXI and serial domains | CDC/RDC analysis and AXI ordering/backpressure assertions |
+| CDC-004 | APB control/FIFO to serial engine | Configuration snapshots, indirect commands, completion/status and TX/RX FIFO data | Request/acknowledge mailbox plus `m_ospi_async_fifo` dual-clock FIFOs; source dependencies listed in `rtl/filelist.f` | Reuse `m_vlsit_rst_sync` in APB and serial domains | CDC/RDC analysis, FIFO pointer checks and command ordering tests |
+| CDC-005 | APB and target CS to target sample/shift clocks | Target enable, CPHA, bit order, word length, edge selector; TX-head valid/token | Quasi-static APB flops: the edge selector and CPHA change only while the target is disabled, enable and framing only while the synchronised target CS is inactive. The TX-head valid/token are held by two flops clocked by the CS-active edge; any mixture of the two reads as no head (BUG-036) | Target reset | `sdc/m_ospi.sdc` bounds CS-to-SCLK paths to half an SCLK period; integration keeps CS-active to the first SCLK edge long enough for the CS flops to resolve and the APB framing to settle (three `i_clk_apb` periods plus the flop resolution time) |
+| CDC-006 | `i_spi_dqs` to controller engine | Captured byte pairs and the write pointer | `m_ospi_dqs_capture`: 16-entry buffer; the Gray write pointer passes two-flop library synchronizers, and an entry is read only after its pointer has passed | The strobe domain is held in reset by the flop `reg_cap_en` outside a read. The reset is released in the first dummy cycle, while the strobe rests | `sdc/m_ospi.sdc` bounds the pointer and the buffer data to one `i_clk_serial` period; TEST-018 to TEST-020 |
+
+Every synchroniser in the IP is a library cell: `VLSIT_CELL_SYNC_2FF_RN`, or `VLSIT_CELL_SYNC_2FF_SN` for the target CS that resets inactive. This covers the mailbox request and acknowledge toggles, the TX-head acknowledge, and the target CS and partial-word flag into APB (BUG-033). A multi-bit value never crosses as independent bits: CTRL `{cpol, en, role}` goes to the serial engine as one mailbox bundle, re-sent whenever it changes, like the XIP profile (BUG-034, BUG-015). The IP contains no latch (BUG-036).
+
+### 7.3 Reset domains and sequencing
+
+| Reset ID | Port | Polarity / assertion | Sync or async | Scope | Deassertion | Reset value |
+|---|---|---|---|---|---|---|
+| RST-APB | `i_rst_n_apb` | Active-low | Asynchronous assertion; synchronous release to APB domain | APB decoder, generated CSR and APB-side FIFO logic | Synchronized to `i_clk_apb` | APB response inactive; CSR resets per workbook |
+| RST-AXI | `i_rst_n_axi` | Active-low | Asynchronous assertion; synchronous release to AXI domain | AXI adapter and AXI-side request/response queues | Synchronized to `i_clk_axi` | AXI VALID outputs inactive; an open burst or write is dropped without a response (in-flight rule below) |
+| RST-ALL | all reset inputs | Integration rule (BUG-016) | — | Whole IP | The SoC asserts `i_rst_n_apb`, `i_rst_n_axi` and `i_rst_n_serial` together; releases may differ. Resetting one domain alone while the others run is not supported, because mailboxes and FIFOs that cross domains would keep half of a transfer | — |
+| RST-SERIAL/TARGET | `i_rst_n_serial` and `i_rst_n_apb` | Active-low | Asynchronous assertion; controller release synchronized to `i_clk_serial`; target release synchronized to `i_clk_apb` and shared by target sample/shift and FIFO domains | Controller engine and controller-side queues; target engine and target-side queues | Target reset is released by `m_vlsit_rst_sync` clocked from APB; it does not wait for external SCLK edges | Controller idle; CS inactive; IO output enables disabled; target outputs released; FIFO contents invalid |
+
+**In-flight rule.** Reset drops all work in progress: queued and running commands, open AXI bursts and writes, target frames, FIFO contents and sticky causes. The IP gives no response or event for dropped work after reset, so the SoC resets the APB and AXI requesters together with the IP (RST-ALL). CS goes inactive and all output enables go to 0 immediately, without the programmed CS hold time. The external flash is not reset: a program or erase operation it has already started continues, and firmware checks or resets the flash before the first command.
+
+### 7.4 Power intent (if applicable)
+
+No internal power-domain sequencing, retention, isolation, or power-state control is selected for this IP. SoC-level power intent is owned by the integrator. If the block or its pads can be powered down independently, the integrator adds isolation around the IP and resets it after power-up (DEC-007). The IP needs no change for this.
+
+## 8. Parameters and elaboration configurations
+
+| Parameter | Purpose | Default | Legal values / range | Dependencies / invalid combinations | Effect |
+|---|---|---|---|---|---|
+| `PARA_SPI_MODE` | Largest serial profile that is built | 2 | 0 = SPI, 1 = QSPI, 2 = OSPI | With 0 and 1 the 8D engine and the strobe capture are not built and `i_spi_dqs` is unused | IO pad width 2, 4 or 8; legal formats; `ospi_cap`; area |
+| `PARA_AXI_ADDR_W` | AXI4 byte-address width | 32 (user-selected default) | 32–64 | Must cover configured XIP window and selected flash address range | AXI AW/AR address ports and XIP translation |
+| `PARA_AXI_DATA_W` | AXI4 data width | 32 (user-selected default) | 32, 64 or 128 | Byte-aligned power-of-two width; beat size cannot exceed data width | AXI W/R data and strobes |
+| `PARA_AXI_ID_W` | AXI4 transaction ID width | 1 (user-selected default) | 1–16 | IDs are preserved; outstanding depth is implementation-bounded | AXI AW/AR and B/R ID ports |
+| `PARA_AXI_MAX_BURST` | Maximum accepted XIP INCR read beats | 16 (user-selected default) | 1–16 | `ARLEN + 1` must not exceed this value; AXI LEN stays 8 bits | XIP buffering and serial burst segmentation |
+| `PARA_XIP_BASE_ADDR` | Base address of the AXI XIP window | `0x00000000` | 32-bit byte address | Window must not wrap the supported 32-bit address space | AXI-to-flash address translation |
+| `PARA_XIP_SIZE_BYTES` | Size of the AXI XIP window in bytes | `0x00000000` (disabled until overridden) | 0–`0xFFFFFFFF`; zero disables the window | `base + size` must be within the 32-bit XIP aperture; upper AXI address bits must be zero when `PARA_AXI_ADDR_W > 32` | Range checking and flash address translation |
+| `PARA_NUM_CS` | Controller chip-select output count | 1 | 1–16 (4-bit field `ospi_cs_cfg.cs_sel`) | Target role has exactly one external target CS input; SoC pads constrain count | Width of `o_spi_cs_ctrl_n` |
+| `PARA_FIFO_DEPTH` | Entries in each TX/RX/XIP asynchronous queue | 16 | Power of two, minimum 2; timing and area are checked up to 64 (section 13); a larger value elaborates but needs its own timing check | CDC and latency/burst tolerance (DEC-004/005/010) | Storage, backpressure and area |
+
+| Configuration | Parameter overrides | Features/interfaces | Expected hierarchy | Elaboration/lint/synthesis target |
+|---|---|---|---|---|
+| CFG-BASE | Defaults from rows above; AXI widths/max burst and controller CS count may be overridden | APB4, AXI4 XIP, separate controller/target engines sharing serial pads, TX/RX buffering | `m_ospi` and submodules in Section 14.2 | Elaborate each `PARA_SPI_MODE`; validate each parameter set for address, data, FIFO and CDC constraints |
+
+
+Every parameter range above is checked during elaboration: an out-of-range value stops elaboration with an `$error` naming the parameter; `TC_TOP_PARAM` checks a value just outside every range and both range ends. `PARA_XIP_BASE_ADDR` is zero-extended to `PARA_AXI_ADDR_W` (BUG-029).
+
+## 9. Data representation and arithmetic
+
+
+| Quantity | Width | Encoding / range | Extension / truncation | Overflow / invalid behavior |
+|---|---:|---|---|---|
+| Standard SPI transfer word (target frames, and indirect 1-1-1 commands with `word_len_m1` other than 7) | 4–32 bits, selected by software | Unsigned serial bit vector; MSB-first or LSB-first selected by software; one FIFO entry per word, right-aligned in `[W-1:0]` | No arithmetic extension; word framing follows `ospi_frame.word_len_m1`. For an indirect command, `ospi_len.byte_count` then counts words, not bytes | Encodings for 4–32 bits are legal. An illegal controller value rejects the command with `fl_err`; an illegal target value gives `fl_err` at frame end instead of `done`, and no `tx_err` |
+| Byte-counted transfer (indirect with `word_len_m1 = 7`, all multi-lane formats, XIP) | 8-bit units | Four bytes per FIFO entry, little-endian; the last entry may be partly used | `ospi_len.byte_count` counts bytes. Unused high bytes of the last TX entry are ignored; unused high bytes of the last RX entry read 0 | A multi-lane command with another `word_len_m1` is rejected with `fl_err` |
+| Dual-SPI data beat | 2 serial data lanes | Two bits transferred per SDR sampling edge when selected | MSB-first: next highest-order bit on IO1, next on IO0; LSB-first: next lowest-order bit on IO0, next on IO1 | Transfers are byte-counted; unused tail bits are not sent beyond `ospi_len.byte_count` |
+| Quad-SPI/QPI data beat | 4 serial data lanes | Four bits transferred per SDR sampling edge when selected | MSB-first: next highest-order bit on IO3, then IO2, IO1, IO0; LSB-first: next lowest-order bit on IO0, then IO1, IO2, IO3 | Transfers are byte-counted; unused tail bits are not sent beyond `ospi_len.byte_count` |
+| Octal SDR data beat | 8 serial data lanes | One byte per SDR sampling edge | MSB-first: bit 7 on IO7 down to bit 0 on IO0; LSB-first: bit 0 on IO0 up to bit 7 on IO7 (the same picture) | Transfers are byte-counted |
+| Octal DDR data pair | 8 lanes, two bytes per SCLK period | First byte on the rising, second on the falling edge | Bit 7 on IO7 | Odd start or end of a read: the extra byte is dropped; an odd write is refused |
+| AXI XIP address/data | `PARA_AXI_ADDR_W` / `PARA_AXI_DATA_W`; defaults 32/32 | Byte-addressed XIP; flash address is `ARADDR - PARA_XIP_BASE_ADDR`; supported read sizes are byte, halfword and word on a 32-bit bus | `ospi_xip_cfg.addr_bytes` selects 3- or 4-byte flash addresses; the first and the last byte of the burst are checked against `PARA_XIP_BASE_ADDR` and `PARA_XIP_SIZE_BYTES`; a burst that leaves the window returns SLVERR on every beat | FIXED/WRAP, sizes above 4 bytes, or disabled/out-of-range accesses return SLVERR on every beat (DEC-002) |
+
+**Address length.** The two address-size fields have different codes, as the CSR workbook defines them. The XIP path translates its code before it sends the command (BUG-045).
+
+| Value | `ospi_cmd.addr_bytes` (indirect) | `ospi_xip_cfg.addr_bytes` (XIP) |
+|---|---|---|
+| 0 (reset value) | No address phase | Three address bytes |
+| 1 | Three address bytes | Four address bytes |
+| 2 | Four address bytes | Reserved: every beat returns SLVERR, no flash command |
+| 3 | Reserved: `fl_err`, no flash command | Reserved: as 2 |
+
+## 10. Detailed functional behavior
+
+### 10.1 Modes and state transitions
+
+| Mode/state | Entry condition | Behavior | Exit condition | Outputs / side effects |
+|---|---|---|---|---|
+| RESET | Reset assertion in each domain | Clear local state and FIFO pointers; discard in-flight IP work; drive controller CS inactive, SCLK to reset CPOL level, IO output enables low, and AXI response VALID low | Reset deassertion synchronized locally by `m_vlsit_rst_sync`; SoC resets requesters with the IP so no accepted request waits for a response across reset | External flash state is not reset by the IP; firmware performs device-specific recovery if required |
+| STD_CTRL | Software selects controller role while idle | Generate SCLK/CS and transfer one-lane words with modes 0–3, 4–32-bit word length and selected bit order; divider is `f_ref / (2 x (divisor + 1))` | Transfer complete or abort/error condition | `ospi_cs_cfg` selects CS and setup/hold/inactive delays (section 6.6); TX underflow and RX overflow abort the command as in ERR-004 |
+| STD_TARGET | Software selects target role while idle | Group external CS frames into configured 4–32-bit words; sample RX on the selected sample edge and shift TX on the opposite edge; commit each complete RX word, including the final CPHA=1 sample, on the sample edge | External CS deassertion ends the frame | Two phase selectors derive the sample and shift clocks; CPOL/CPHA written while the target is enabled take effect only after `en` is cleared, so the live clock selection never changes while enabled (BUG-024). In CPHA=0 the word loaded on the last trailing edge of a frame is committed (prefetch retired or underflow counted) only at the next shift edge inside the frame (BUG-006, BUG-018). The partial-word flag changes only while CS is active (BUG-019) |
+| DUAL_CTRL | Software selects Dual-SPI controller format while idle | Execute 1-1-2 or 1-2-2 command/address/data phases | Serial command/data phase completion | Opcode, address length, dummy cycles and direction are software-configured |
+| QUAD_CTRL | Software selects Quad-SPI controller format while idle | Execute 1-1-4 or 1-4-4 command/address/data phases | Serial command/data phase completion | Opcode, address length, dummy cycles and direction are software-configured |
+| QPI_CTRL | Software selects QPI 4-4-4 while idle after firmware has placed the flash in QPI state using an indirect command | Send command, address and data over four lanes | Serial command/data phase completion | Firmware controls entry/exit; the IP does not infer or verify external flash QPI state |
+| OCTAL_CTRL | Software selects an octal format while idle after firmware has placed the flash in the matching mode | Send the phases of section 6.7 with the SDR engine or, for 8D-8D-8D, with the 8D engine | Serial command/data phase completion | As QPI_CTRL |
+| XIP_READ | AXI4 INCR read accepted while XIP is enabled and controller role is selected | CDC request to serial engine; serialize configured opcode/address/mode/dummy/data phases in the selected format; flash address is `ARADDR - PARA_XIP_BASE_ADDR`; one outstanding burst, default maximum 16 beats | Last R beat accepted; an unsupported or out-of-window burst returns SLVERR on every beat without a flash command | Read sizes are byte/halfword/word on the default 32-bit bus; flash internal status is firmware-managed |
+| INDIRECT_CMD | Software programs command/address/length/direction and starts through APB4/FIFO path | Execute exactly the configured serial phases, consume TX FIFO or produce RX FIFO bytes as selected; firmware sequences WREN/status/retry commands separately | `done` marks completion of this serial command/data phase | No device-specific busy polling; XIP and indirect arbitration is round-robin, burst is atomic after grant |
+
+### 10.2 Operations
+
+
+| Operation ID | Inputs / preconditions | Processing semantics | Result / completion | Latency / ordering |
+|---|---|---|---|---|
+| OP-001 | AXI4 XIP INCR read request while XIP is enabled and controller role is selected | Accept one burst up to `PARA_AXI_MAX_BURST` beats; translate each byte address by subtracting `PARA_XIP_BASE_ADDR`; cross request to `i_clk_serial`; issue configured read phases in the selected serial format and assemble bus-width beats | AXI R beats with matching ID and RLAST; stable under R backpressure; a burst with an invalid profile or any byte out of the window responds SLVERR on every beat without a flash command | Section 13 gives the measured latency and bandwidth |
+| OP-002 | APB4 indirect command whose firmware-selected opcode writes data; TX data supplied through FIFO | Send configured opcode/address and consume the requested number of TX payload bytes; do not issue implicit WREN or poll status | `done` indicates serial data phase ended; this does not imply flash program completion | Firmware issues separate WREN/status/retry commands according to device datasheet |
+| OP-003 | APB4 indirect command whose opcode performs an erase; address and opcode programmed in CSR | Send only configured opcode/address phases; do not wait for flash internal erase completion | `done` indicates the command phase ended, after the programmed CS hold, also when no address or data phase is configured; firmware polls device status with a separate indirect read | Erase granularity, timeout and retry are firmware/device policy |
+| OP-004 | Standard SPI controller transaction configured while engine idle | Snapshot role/format/timing/command settings at acceptance; shift `ospi_len.byte_count` units over one data lane using selected CPOL/CPHA and bit order. A unit is a byte when `word_len_m1 = 7` (four bytes per FIFO entry, little-endian) and otherwise one word of `word_len_m1 + 1` bits (one right-aligned word per FIFO entry); `ospi_cs_cfg` controls CS select/setup/hold/inactive delays. CSR writes while busy stage values for later commands; `start` while busy is ignored and sets `fl_err`. | RX data and `done` at normal serial command/data phase completion; on TX underflow or RX overflow, finish the current unit, deassert CS after the configured hold time, set the matching sticky error, and do not set `done` | Byte-counted: first TX byte is `[7:0]`, first RX byte is placed in `[7:0]`. Each byte or word uses the configured serial MSB/LSB order |
+| OP-005 | Standard SPI target selected while engine idle; external CS/SCLK received | Select sample and shift clocks while CS is inactive. `sample_edge_rise = (CPOL == CPHA)` and `shift_edge_rise = (CPOL != CPHA)`; select SCLK for rising and inverted SCLK for falling. The sample clock assembles and commits RX words; the shift clock advances TX. The APB TX head supplies the first MISO word and the tail FIFO supplies later words. A full RX FIFO drops the newest word and sets `rx_err`; an incomplete final word is discarded with `rx_err`; TX underflow sends ones and sets `tx_err`. | RX data / target frame completion | Example T1 (mode 1): CPOL=0, CPHA=1 gives sample falling and shift rising. For an 8-bit frame, the eighth falling edge commits the final RX bit and writes the completed byte; no ninth edge is needed. First MISO is driven from the held TX head before the first SCLK edge. |
+| OP-006 | Multi-lane controller transaction selected while engine idle | Send configured command/address/dummy/data phases in any format of sections 6.3 and 6.7; multi-lane order follows the MSB/LSB mapping in Section 6.3 | RX data / command-phase completion | Firmware configures device-specific opcodes and the QPI or octal state; the flash must already be in that state |
+
+### 10.3 Cycle-level behavior
+
+**User-approved waveform plan (2026-11-02).** The 17-case set covers XIP, indirect command phases, Standard SPI controller/target, multi-lane formats, FIFO errors, arbitration, APB/AXI errors, reset and the three later-confirmed corner cases. WF-018 was added on 2026-11-03, and WF-007 was redrawn from simulation on 2026-12-23. The figures are illustrations: names and cycle counts in them may be simplified, and the text of this specification decides in a conflict.
+
+| Waveform ID | Function / operation | Scenario (success / error / corner) | Signals shown | Figure | Confirmed behavior |
+|---|---|---|---|---|---|
+| WF-001 | OP-001: AXI XIP read | Successful INCR burst with R-channel backpressure | AR/R channels, CDC request/response, serial flash phases | [SVG](figures/waveforms/ospi_wf_001.svg) / [WaveJSON](figures/waveforms/ospi_wf_001.json) | One outstanding burst; R payload stable under backpressure |
+| WF-002 | OP-001: AXI XIP read | Unsupported profile, size, burst, address or XIP-disabled request | AR/R channels, error response, serial pins | [SVG](figures/waveforms/ospi_wf_002.svg) / [WaveJSON](figures/waveforms/ospi_wf_002.json) | SLVERR; no flash command for rejected request |
+| WF-003 | OP-002: Indirect program-data phase | APB command setup and TX FIFO payload | APB, TX FIFO, command engine, serial pins, `done` | [SVG](figures/waveforms/ospi_wf_003.svg) / [WaveJSON](figures/waveforms/ospi_wf_003.json) | `done` ends serial phase; firmware owns flash status polling |
+| WF-004 | OP-003: Indirect erase/status sequence | Erase command phase, then a distinct firmware-issued status-read command | APB, serial command phases, `done`, firmware status poll | [SVG](figures/waveforms/ospi_wf_004.svg) / [WaveJSON](figures/waveforms/ospi_wf_004.json) | No internal WIP polling or implicit flash wait |
+| WF-005 | OP-004: Standard SPI controller | CPOL=0/CPHA=0, 8-bit MSB-first transfer | `o_clk_spi_ctrl`, CS, IO0, TX/RX word | [SVG](figures/waveforms/ospi_wf_005.svg) / [WaveJSON](figures/waveforms/ospi_wf_005.json) | Example only; all four modes are required |
+| WF-006 | OP-004: Configuration while active | CSR config writes and `start` while transfer is busy | APB, busy, active/shadow config, CS/SCLK, `fl_err` | [SVG](figures/waveforms/ospi_wf_006.svg) / [WaveJSON](figures/waveforms/ospi_wf_006.json) | Active snapshot unchanged; busy start is cleared and sets `fl_err` |
+| WF-007 | OP-005: Standard SPI target | Mode 0, 8-bit words, 12-bit frame: one complete word, then a partial word and TX underflow | `i_spi_cs_tgt_n`, `i_clk_spi_tgt`, IO0 in, IO1 out and enable, RX FIFO push, raw causes | [SVG](figures/waveforms/ospi_wf_007.svg) / [WaveJSON](figures/waveforms/ospi_wf_007.json) | Partial RX word discarded with `rx_err`; TX underflow transmits ones with `tx_err`; `done` is still set |
+| WF-008 | OP-006: Dual/Quad controller | 1-1-2, 1-2-2, 1-1-4, 1-4-4 phase transitions | SCLK, CS, IO[3:0], output enables | [SVG](figures/waveforms/ospi_wf_008.svg) / [WaveJSON](figures/waveforms/ospi_wf_008.json) | Lane groups use the confirmed MSB/LSB lane mapping in Section 6.3 |
+| WF-009 | OP-006: QPI entry | Firmware indirect entry command before selecting 4-4-4 | APB command, serial lanes, mode selection | [SVG](figures/waveforms/ospi_wf_009.svg) / [WaveJSON](figures/waveforms/ospi_wf_009.json) | Firmware supplies device-specific opcode/state change |
+| WF-010 | OP-006: QPI exit | Firmware indirect exit/reset command before another format | APB command, serial lanes, mode selection | [SVG](figures/waveforms/ospi_wf_010.svg) / [WaveJSON](figures/waveforms/ospi_wf_010.json) | IP does not track flash QPI state |
+| WF-011 | APB CSR/FIFO access | Successful access and FIFO full/empty/partial-strobe errors | APB4, FIFO full/empty, push/pop, PSLVERR | [SVG](figures/waveforms/ospi_wf_011.svg) / [WaveJSON](figures/waveforms/ospi_wf_011.json) | Full-word FIFO strobes; errors do not move pointers |
+| WF-012 | AXI write to XIP | BRESP=SLVERR with no flash-side activity | AW/W/B channels, serial pins | [SVG](figures/waveforms/ospi_wf_012.svg) / [WaveJSON](figures/waveforms/ospi_wf_012.json) | Read-only XIP |
+| WF-013 | XIP/indirect arbitration | Both requesters pending; round-robin grant and atomic XIP burst | AXI AR/R, APB command, grant/owner, engine | [SVG](figures/waveforms/ospi_wf_013.svg) / [WaveJSON](figures/waveforms/ospi_wf_013.json) | Round robin between bursts/commands |
+| WF-014 | Reset during transfer | Reset clears local state and discards in-flight work | reset domains, APB/AXI valid-ready, busy, CS/SCLK, IO enable | [SVG](figures/waveforms/ospi_wf_014.svg) / [WaveJSON](figures/waveforms/ospi_wf_014.json) | SoC resets related requesters; serial pins safe during reset |
+| WF-015 | Configuration snapshot | CSR writes and busy `start` during active command | APB, busy, active/shadow config, CS/SCLK, `fl_err` | [SVG](figures/waveforms/ospi_wf_015.svg) / [WaveJSON](figures/waveforms/ospi_wf_015.json) | Confirmed 2026-11-02 |
+| WF-016 | Target RX overflow | Drop newest complete word; continue sampling the frame | target SCLK/CS, IO0, FIFO full/write/drop, `rx_err` | [SVG](figures/waveforms/ospi_wf_016.svg) / [WaveJSON](figures/waveforms/ospi_wf_016.json) | Confirmed 2026-11-02 |
+| WF-017 | XIP alignment error | Misaligned halfword read returns SLVERR without flash request | ARVALID/READY, ARADDR/ARSIZE, RRESP/RLAST, engine request | [SVG](figures/waveforms/ospi_wf_017.svg) / [WaveJSON](figures/waveforms/ospi_wf_017.json) | Confirmed 2026-11-02 |
+| WF-018 | Target split sample/shift clocks | CPHA=1 final RX bit and first MISO setup | `i_clk_spi_tgt`, `i_clk_tgt_sample`, `i_clk_tgt_shift`, CS, IO0, `o_spi_io_o`, RX push | [SVG](figures/waveforms/ospi_wf_018.svg) / [WaveJSON](figures/waveforms/ospi_wf_018.json) | Eighth falling sample edge commits the final bit; no ninth edge is required |
+| WF-019 | OP-006: 8D-8D-8D read | Four bytes, `divisor = 1` | SCLK, CS, IO out/in, output enable, strobe, RX push | [SVG](figures/waveforms/ospi_wf_019.svg) / [WaveJSON](figures/waveforms/ospi_wf_019.json) | Drawn from the RTL behavior; not yet reviewed by the user |
+| WF-020 | OP-006: 8D-8D-8D program | Four bytes, `divisor = 1` | SCLK, CS, IO out, output enable, TX pop, done | [SVG](figures/waveforms/ospi_wf_020.svg) / [WaveJSON](figures/waveforms/ospi_wf_020.json) | Drawn from the RTL behavior; not yet reviewed by the user |
+
+The waveform files provide edge-by-edge visual timing for these scenarios. Section 15 defines the pass criteria and says which checks exist today.
+
+### 10.4 Arbitration, buffering, and throughput
+
+The controller engine performs one controller transfer at a time; the target engine captures external frames in its own clock domain. Role control and the pin mux ensure only one engine owns pads at a time. AXI XIP requests cross from `i_clk_axi` to the controller timing domain; APB indirect commands cross from `i_clk_apb`; the controller arbiter grants XIP and indirect requests round-robin when idle, with one XIP burst outstanding and served atomically once granted. Firmware must avoid issuing XIP reads when the attached flash is internally busy or otherwise unavailable; the IP does not poll flash status or gate XIP based on vendor-specific busy state. Target role excludes controller operations while selected or while target CS is active. A request that reaches the arbiter when the controller is disabled or in target role is accepted and completed with an error instead of waiting: an indirect command ends with `fl_err` and no `done`, an XIP burst with SLVERR (BUG-007). Controller and target TX/RX FIFOs are separate dual-clock queues; depth and APB byte-strobe behavior follow DEC-010: FIFO-window writes require all four strobes; TX-full writes and RX-empty reads return PSLVERR without pointer movement. Each XIP burst is a complete flash command; there is no prefetch and no merging of consecutive bursts. Section 13 gives the resulting latency and bandwidth.
+
+### 10.5 Memories and storage
+
+| Storage ID | Kind | Depth × width | Ports | Read latency | Write mask | Reset/init | ECC/parity | Implementation |
+|---|---|---|---|---|---|---|---|---|
+| MEM-001 | Controller TX FIFO | `PARA_FIFO_DEPTH` × 32 bits; default depth 16, power-of-two and minimum 2 | APB write / controller engine read; asynchronous clocks | Show-ahead: 0 read-clock cycles after the word is visible | No byte mask; APB FIFO window requires full-word writes | Reset pointers only; payload contents invalid after reset | No ECC/parity requirement selected | `m_ospi_async_fifo` |
+| MEM-002 | Controller RX FIFO | `PARA_FIFO_DEPTH` × 32 bits; default depth 16, power-of-two and minimum 2 | Controller engine write / APB read; asynchronous clocks | Show-ahead: 0 read-clock cycles after the word is visible | None | Reset pointers only; payload contents invalid after reset | No ECC/parity requirement selected | `m_ospi_async_fifo` |
+| MEM-003 | Target TX FIFO | `PARA_FIFO_DEPTH` × 32 bits; default depth 16, power-of-two and minimum 2 | APB write / target engine read; APB and selected shift-edge clocks | Show-ahead: 0 read-clock cycles after the word is visible; first word bypasses through APB-held head | No byte mask; APB FIFO window requires full-word writes | Reset pointers only; payload contents invalid after reset | No ECC/parity requirement selected | `m_ospi_async_fifo` for tail words; `m_ospi_target_tx_head` for the first word |
+| MEM-004 | Target RX FIFO | `PARA_FIFO_DEPTH` × 32 bits; default depth 16, power-of-two and minimum 2 | Target engine write / APB read; selected sample-edge and APB clocks | Show-ahead: 0 read-clock cycles after the word is visible | None | Reset pointers only; payload contents invalid after reset | No ECC/parity requirement selected | `m_ospi_async_fifo` |
+| MEM-005 | AXI XIP response FIFO | `PARA_FIFO_DEPTH` × 36 bits: error flag, byte count, 32 data bits | Controller engine write / AXI read; `i_clk_serial` and `i_clk_axi` | Show-ahead: 0 read-clock cycles after the word is visible | None | Reset clears pointers and discards in-flight work; requesters are reset with the IP | No ECC/parity requirement selected | `m_ospi_async_fifo` in `m_ospi_cdc`; the XIP request uses a one-entry `m_ospi_mailbox`, not a FIFO |
+| MEM-006 | 8D read capture buffer | 16 × 16 bits | `i_spi_dqs` falling edge write / `i_clk_serial` read | Show-ahead | None | Pointers only | No ECC/parity requirement selected | `m_ospi_dqs_capture`; flops |
+
+The FIFO wrapper `m_ospi_async_fifo` uses the pointer, flag and synchronizer modules `m_vlsit_afifo_wr` and `m_vlsit_afifo_rd` of the shared FIFO unchanged; full/empty, overflow/underflow, pointer reset and CDC behavior follow that implementation. The storage is `m_ospi_fifo_mem`, a flop array whose current and next entry are selected by a registered one-hot read pointer (BUG-039); it behaves like the storage of `m_vlsit_afifo_top`. The outputs `o_full_thr`, `o_empty_thr` and `o_mem_rd_addr` of the shared modules are left open because the wrapper derives the write level, the read-side full flag and the read select itself. A write threshold above one follows the FIFO after four write clocks; its only user, the XIP response FIFO, writes full words at least 16 `i_clk_serial` cycles apart. The FIFO is show-ahead (001_AsyncGrayFIFO DEC-022): while it is not empty the read data already shows the oldest entry, so every consumer takes the word on the same read-clock edge that asserts the pop; the read latency is 0 read-clock cycles. The IP is verified with 001_AsyncGrayFIFO commit `68f6a485c0f8`, pinned by the `// DEPENDENCY` line of `rtl/filelist.f` (BUG-037). The FIFO's `o_rd_blk` output is left open because the FIFO software reset is tied off. A different FIFO commit is not supported until `TC_AFIFO_CONTRACT` and the full bug regression pass on it; `TC_AFIFO_PIN` fails while the checked-out commit differs from the pin. FIFO payload is not reset; reset clears validity/pointers and discards in-flight transfers. AXI XIP response ordering follows the single outstanding burst and AXI R-channel backpressure rules in DEC-002.
+
+## 11. Register and programming model
+
+
+The workbook is the authority for addresses, access types, reset values and encodings. Sections 6.5 and 9 give the behavior behind the interrupt causes and the transfer length.
+
+### 11.1 CSR specification source
+
+
+| Item | Specification |
+|---|---|
+| CSR workbook file | [`ospi_CSR_Specification_RTL.xlsx`](ospi_CSR_Specification_RTL.xlsx) beside this specification |
+| Sheet used for this IP | `CSR` |
+| Workbook revision / date | 2026-12-23: derived from the QSPI workbook; added `ospi_opext`, `ospi_cap`, and the fields `octal` and `ddr` of `ospi_cmd` and `ospi_xip_cfg` |
+| CSR generator | APB-CSR-Generator v3.7, commit `a5ec92e`; output is in `rtl/csr/`, manifest in `spec/csr/CSR_GENERATED.md` |
+| CSR module name | `m_vlsit_csr_ospi` (generated CSR module) |
+| Register prefix | `ospi`, selected by user |
+| Asynchronous | `0`: generated CSR bank is synchronous to APB; bus-to-engine CDC is outside the generated CSR logic |
+| APB clock and register clock | `i_clk_apb` clocks both APB4 and the generated CSR bank; the serial engine is a separate `i_clk_serial` domain |
+| Source of `i_protect_en` and `i_slverr_en` | Constant tie-offs: `i_protect_en=0`, `i_slverr_en=1` |
+
+Workbook requirements:
+
+- Register names use the selected `ospi_` prefix and stay within the CSR-generator name limit. The workbook is authoritative for register/field definitions, reset values and access behavior.
+- Generated CSRs are separate from custom FIFO data accesses because the generator does not implement FIFO enqueue/dequeue side effects.
+- Custom APB byte offsets are TX FIFO push `0x1000`, RX FIFO pop `0x1004`, and target TX head `0x1008`; writes require all four PSTRB bits. The head write is allowed only in target role, with CS inactive and an empty head slot.
+- FIFO byte order is little-endian: TX sends `[7:0]` first and RX stores the first byte in `[7:0]`; each byte's serial bit order follows the selected Standard SPI MSB/LSB setting.
+
+### 11.2 Software sequences
+
+Software uses the names from the CSR workbook. Startup loads the chosen flash profile before enabling XIP; indirect program/erase uses the FIFO windows and command controls; role changes follow section 5.5. Firmware enters/exits QPI through indirect commands before selecting 4-4-4 framing. Detailed command sequences depend on the selected flash part.
+
+### 11.3 CSR connection to the design
+
+
+| Workbook register.field group | Direction at the CSR | Design signal | Clock domain of the signal | Behavior notes |
+|---|---|---|---|---|
+| Controller/target configuration | CSR to engine | Role, CPOL/CPHA, word frame, bit order, divider and selected CS | APB to controller/target engines by role-selected CDC | Snapshot at operation acceptance; CSR writes while busy apply only to later operations; target/controller clock selection changes only while idle |
+| XIP profile configuration | CSR to XIP adapter/engine | Enable, opcode, address-byte count, XIP format, dummy cycles and optional mode value | APB to AXI/controller domains by CDC | `ospi_xip_cfg.format` configures the XIP read profile; firmware configures before enabling XIP |
+| Indirect command configuration | CSR to indirect sequencer | Opcode, indirect format, address-byte count, dummy cycles, direction, start, address and byte count | APB to controller/target engines by role-selected CDC | `ospi_cmd.format` selects the lane profile per indirect command; command executes only when controller role owns the engine |
+| Status and interrupt state | Engine to CSR / CSR to interrupt output | Busy, FIFO state, completion/error causes, enable and W1C clear state | Engine/target to APB by CDC | Section 6.5 lists the sources of every cause; no cause reports flash-internal status. `tx_empty`/`rx_full` come from the APB-side FIFO pointers and reflect an APB push or pop at once; `busy` is registered at its source before it crosses (BUG-022) |
+| FIFO data window | APB to TX FIFO; RX FIFO to APB | TX push `0x1000`; RX pop `0x1004`; target TX head `0x1008` | APB/serial crossings use dual-clock FIFO; target head payload is held stable until acknowledged | Custom APB logic, not generated CSR; 32-bit little-endian words |
+
+
+**Identification register.** `ospi_id` at offset `0x0038` is read-only and reads `0x4F530100`: `ip_id` `[31:16]` = `0x4F53` (ASCII "OS"), `ver_major` `[15:8]` = 1, `ver_minor` `[7:0]` = 0. The major version changes when existing software may stop working, the minor version for a compatible update. The values are constants of `m_ospi.sv`; writes are ignored. The register is not at offset `0x0000`, because `ospi_ctrl` is there and moving it would break existing software (BUG-044).
+
+**Capability register.** `ospi_cap` at offset `0x0040` is read-only. It reads `0x10`, `0x41` or `0x86` for `PARA_SPI_MODE` 0, 1 or 2: `data_lanes` `[7:4]`, `ddr` `[2]`, `spi_mode` `[1:0]`. Firmware reads it before it selects a flash profile.
+
+**Opcode extension register.** `ospi_opext` at offset `0x003C` holds the second opcode byte and its enable, separately for indirect commands and XIP (section 6.7).
+
+**Compatibility with the QSPI IP.** Offsets and fields of the QSPI register map are unchanged. Software for it runs when the new fields keep their reset value 0; only `ospi_id` differs.
+
+**Octal start sequence.** (1) Read `ospi_cap`. (2) Set `divisor`, `ospi_frame` = 7 and mode 0. (3) With `cmd_ext_en = 0`, send the one-lane commands that put the flash in octal mode. (4) Set the extension bytes and enables in `ospi_opext`. (5) Program `ospi_xip_cfg` with `format = 5`, `octal`, `ddr`, address length and dummy cycles, then enable XIP. The way back is the same in reverse; clear the extension enables before the next one-lane command.
+
+**Status register.** No bit of `ospi_sts` is stored or needs clearing; each one shows a current state, and `err_code` follows the sticky causes in `ospi_irq_raw`:
+
+| Bit | Reads 1 when |
+|---|---|
+| `busy` | At least one source is active: an indirect command is pending or running (from the `start` write until its result is back in APB); the serial engine or its arbiter is active; an XIP read burst is open, including while only RREADY holds it; or the IP is in target role and the target chip select is active. In controller role the target chip select does not count. |
+| `tx_full`, `tx_empty` | State of the TX FIFO of the selected role, seen from the APB side |
+| `rx_full`, `rx_empty` | State of the RX FIFO of the selected role; `rx_empty` is seen from the APB side |
+| `err_code` | Highest-priority pending raw error: 1 = `fl_err`, 2 = `tx_err`, 3 = `rx_err`, 0 = none |
+
+Sources in other clock domains reach APB through synchronizers, so `busy` follows an event there a few `i_clk_apb` cycles later. Section 5.5 gives the role-change rule that uses `busy`.
+
+### 11.4 APB access behavior of the CSR
+
+
+| Case | Behavior |
+|---|---|
+| Normal CSR read or write | Generated CSR baseline, synchronous to `i_clk_apb`; PREADY/PSLVERR behavior follows the generated workbook configuration |
+| Write with PSTRB not all ones | Return PSLVERR; do not update CSR or enqueue FIFO data |
+| Address not word aligned | Return PSLVERR |
+| Aligned unmapped CSR offset in `0x0000–0x0FFF` | Read returns zero; write is ignored |
+| Address outside CSR `0x0000–0x0FFF` and data/head windows `0x1000`/`0x1004`/`0x1008` | Return PSLVERR |
+| `PPROT` attributes | Ignored; `i_protect_en=0` |
+| FIFO TX push / RX pop | TX write enqueues one 32-bit word if not full; RX read dequeues one word if not empty; full/empty returns PSLVERR and does not move pointers |
+| Reset | CSR reset values follow the workbook; local state/FIFO pointers clear and in-flight work is discarded; SoC resets requesters with the IP |
+
+## 12. Error handling and recovery
+
+| Error ID | Detection condition | Observable response/status | Interrupt | Clear/recovery | Reset behavior |
+|---|---|---|---|---|---|
+| ERR-001 | Unsupported or malformed APB CSR access | PSLVERR for a misaligned, partial-strobe or out-of-aperture access; an aligned unmapped CSR offset reads 0 and ignores writes (section 11.4) | None | Software corrects the address or access; there is no sticky cause to clear | CSR state resets per workbook; FIFO contents invalid |
+| ERR-002 | AXI write access to the read-only XIP region | Complete with BRESP=SLVERR and no flash-side effect | None | No flash operation is launched | An unfinished write is dropped (section 7.3) |
+| ERR-003 | FIXED/WRAP burst, burst crossing 4 KiB, size greater than 4 bytes, misaligned ARADDR, disabled XIP, target role selected, target CS active, or any byte of the burst outside `[PARA_XIP_BASE_ADDR, PARA_XIP_BASE_ADDR + PARA_XIP_SIZE_BYTES)` | Reject the whole burst: RRESP=SLVERR on every beat, no flash command | No dedicated interrupt cause; `fl_err` is reserved for locally detected command/configuration errors | Software/interconnect corrects the address/profile; the IP does not retry | Reset clears pending AXI state and discards in-flight work |
+| ERR-004 | TX FIFO underflow or RX FIFO overflow during a controller operation; target RX FIFO full at a completed word; target TX underflow or partial RX word; invalid FIFO-window access | Controller stops at the next shift edge after the word boundary (underflow) or after the word that cannot be stored (overflow), applies CS hold, deasserts CS and aborts without `done`; sticky `tx_err`/`rx_err` reports loss and `fl_err` is not set. XIP never overflows: the response queue stalls SCLK. Target drops newest complete word when full, sets sticky `rx_err`, and continues until CS deassertion; target TX underflow transmits ones; partial final RX word is discarded with sticky `rx_err`. APB full/empty accesses return PSLVERR without pointer movement. | Sticky TX/RX error events; level interrupt follows `ospi_irq_en` | Software checks status, refills/drains FIFO, clears raw event with W1C, then restarts or handles target-frame loss | Reset clears FIFO pointers and sticky causes; contents are invalid |
+| ERR-005 | External flash reports busy, rejects an opcode, or fails a program/erase operation | Not detected or interpreted by this flash-agnostic IP; indirect `done` only reports completion of the serial command/data phase | No IP interrupt is generated for flash-internal status | Firmware reads the device status with an indirect command and applies device-specific timeout/retry/recovery policy | Flash state and recovery are firmware/device responsibilities |
+| ERR-006 | `start` written while busy, invalid/reserved mode/format at command acceptance, a command flushed because the controller was disabled or switched to target role, or a `role` write while busy or target CS active | Busy operation continues using its configuration snapshot. CSR writes stage values for later commands. Busy `start` is ignored and hardware-cleared; invalid operation is rejected before CS/SCLK: the command is consumed, no CS, SCLK or IO activity occurs and no `done` is raised. A flushed command ends without CS activity and without `done`; a vetoed role write keeps the role. All set sticky `fl_err`; APB write completes without PSLVERR. | `fl_err` contributes to `o_int_ospi` when enabled | Software waits for idle, selects a legal configuration, then starts again; clear `fl_err` by W1C | Reset clears local busy/config snapshot state; external flash mode is unchanged. Example B1: accept mode 0/8-bit, write mode 3/16-bit and `start` while busy; active frame remains mode 0/8-bit, rejected start is cleared and `fl_err=1`; next command uses mode 3/16-bit. |
+| ERR-007 | The strobe of an 8D-8D-8D read stays away for 256 `i_clk_serial` cycles with SCLK stopped | The read ends: CS rises after the hold time, no `done`; an XIP burst returns SLVERR | Sticky `rx_err` for an indirect read; none for XIP | Software checks the flash mode, the dummy cycles and the strobe pad, clears `rx_err` and starts again | As ERR-004 |
+
+## 13. Performance, power, and area
+
+
+| Metric ID | Metric | Target / limit | Conditions | Measurement method | Hard / goal |
+|---|---|---|---|---|---|
+| PPA-001 | Maximum AXI/APB/core frequency and maximum generated SCLK | 600 MHz for `i_clk_apb`, `i_clk_axi` and `i_clk_serial`; SCLK `f_serial / 2` = 300 MHz for SDR at divisor 0 and `f_serial / 4` = 150 MHz for 8D-8D-8D at divisor 1 (IP side) | FreePDK45 `gscl45nm.lib` (1.1 V), pre-layout | `syn/run_syn.sh`, `TC_TIMING_600`; sign-off STA with `sdc/m_ospi.sdc` by the integrator | Estimate: met in all nine builds with at most 14 cells per path; flash profile limits SCLK (DEC-005) |
+| PPA-002 | Standard-cell area | No limit set (DEC-005) | FreePDK45, cells only, no utilization; FIFO storage in flops | `syn/run_syn.sh` | Estimate for `PARA_SPI_MODE = 2`: default 93 186 µm², XIP window on 123 085 µm², largest configuration 285 622 µm². Default with mode 1: 78 395 µm²; mode 0: 76 658 µm² |
+| PPA-003 | Dynamic and leakage power | No limit set (DEC-005) | Needs a workload and a target library | By the integrator with a documented activity file | Not estimated |
+| PERF-001 | XIP first-beat latency and sustained read bandwidth | No target set (DEC-005) | Table below | RTL simulation; no wire, pad or flash delay | Measured, 16-beat bursts: 8-8-8 at 300 MHz SCLK 97 ns and 215 MB/s; 8D-8D-8D at 150 MHz SCLK 134 ns and 191 MB/s |
+
+
+**Frequency and logic depth.** `i_clk_apb`, `i_clk_axi` and `i_clk_serial` shall run at up to 600 MHz (1667 ps), and no register-to-register, input or output path shall have more than 15 cells, buffers and inverters included. The external target SCLK has only the depth limit. `syn/run_syn.sh` maps the IP to the FreePDK45 library and checks both limits in the default, XIP and largest configuration; `TC_TIMING_600` runs it. The check is a pre-layout estimate without wire load, clock tree or process corners, so the final process still needs its own timing sign-off. At divisor 0 the controller SCLK is 300 MHz; the IP has no RX sample delay, so the usable SCLK also depends on the flash and board delays.
+
+| Build | Configuration | Worst register-to-register path (delay / most cells) |
+|---|---|---|
+| `PARA_SPI_MODE = 2` | Default | 1137 ps / 13 |
+| `PARA_SPI_MODE = 2` | XIP window on | 1085 ps / 13 |
+| `PARA_SPI_MODE = 2` | Largest | 1143 ps / 13 |
+| `PARA_SPI_MODE = 1` | Default | 1080 ps / 12 |
+| `PARA_SPI_MODE = 1` | XIP window on | 1089 ps / 13 |
+| `PARA_SPI_MODE = 1` | Largest | 1193 ps / 14 |
+| `PARA_SPI_MODE = 0` | Default | 1054 ps / 12 |
+| `PARA_SPI_MODE = 0` | XIP window on | 1353 ps / 13 |
+| `PARA_SPI_MODE = 0` | Largest | 1101 ps / 13 |
+
+**XIP latency and bandwidth.** Measured 2026-12-24 in RTL simulation with all three clocks near 600 MHz and drifting phases, 32-bit AXI data, RREADY high, three address bytes (four in 8-8-8 and 8D-8D-8D), 8 dummy cycles (16 in 1-8-8), and CS setup, hold and high fields 0. Latency runs from ARVALID to the first R beat. Bandwidth is for back-to-back bursts; 1 MB is 10^6 bytes.
+
+| Format | SCLK | Burst | SCLK cycles | First beat | Last beat | Bandwidth |
+|---|---|---|---|---|---|---|
+| 1-1-1 | 300 MHz | 4 bytes | 72 | 277 ns | 277 ns | 14 MB/s |
+| 1-1-1 | 300 MHz | 64 bytes | 552 | 277 ns | 1874 ns | 34 MB/s |
+| 1-1-4 | 300 MHz | 64 bytes | 168 | 197 ns | 597 ns | 107 MB/s |
+| 1-1-8 | 300 MHz | 64 bytes | 104 | 184 ns | 383 ns | 166 MB/s |
+| 1-8-8 | 300 MHz | 64 bytes | 91 | 140 ns | 341 ns | 187 MB/s |
+| 8-8-8 | 300 MHz | 4 bytes | 18 | 97 ns | 97 ns | 41 MB/s |
+| 8-8-8 | 300 MHz | 64 bytes | 78 | 97 ns | 296 ns | 215 MB/s |
+| 8D-8D-8D | 150 MHz | 4 bytes | 13 | 134 ns | 134 ns | 30 MB/s |
+| 8D-8D-8D | 150 MHz | 64 bytes | 43 | 134 ns | 333 ns | 191 MB/s |
+| 8D-8D-8D | 100 MHz | 64 bytes | 43 | 179 ns | 478 ns | 134 MB/s |
+| 8D-8D-8D | 75 MHz | 64 bytes | 43 | 219 ns | 619 ns | 103 MB/s |
+
+At the same `i_clk_serial`, 8-8-8 SDR is as fast as 8D-8D-8D, because an 8D byte needs at least two clocks to give centred output data. 8D-8D-8D helps when the pads, the board or the flash limit SCLK, and its strobe removes the read round-trip limit of the SDR formats.
+
+For other settings, count the SCLK cycles of the opcode, address, mode, dummy and data phases. The first beat needs the cycles up to the fourth data byte plus 35 to 50 ns for clock crossings, checks and CS setup. Real flash parts need a longer CS high time, which adds directly to each burst (section 6.6).
+
+Every burst repeats opcode, address and dummy cycles, so short bursts are slow: a 4-byte read in 1-1-4 uses 8 of 48 SCLK cycles for data. Prefetch or continuous read would reduce this and are not implemented (section 1.4). In target role the rate is the external SCLK rate, one bit per cycle; program and erase time is set by the flash.
+
+## 14. RTL implementation contract
+
+### 14.1 Required coding baseline
+
+The VLSIT RTL Design Rules v2 (REF-003) is the mandatory RTL coding authority. Specifications and RTL deliverables shall comply with it; do not add project-local RTL exceptions.
+
+At minimum: use one synthesizable module per .sv file with matching module/filename; keep each top a structural wrapper containing the interface, parameters, interconnect declarations, and named submodule instances only; use ANSI ports with input wire and output logic; end every active-low non-reset signal name in _n; use unsigned four-state logic vectors; and keep SVA/testbench/UVM code outside synthesis RTL. Use always_comb or continuous assignments for combinational logic, with defaults and explicit case defaults, and always_ff for state with one clock per process and separate next-state logic.
+
+Declare overridable parameters as `parameter logic [31:0] PARA_PARAMETER_NAME` and derived values as `localparam logic [31:0] LPARA_DERIVED_NAME` after the overridable parameters, following REF-003. Use dedicated reset-synchronizer and CDC modules; reset release is synchronous to each receiving domain. Test reset override/mux logic belongs in a wrapper/reset controller, not a functional leaf. CDC source values are registered with no combinational logic before the first synchronizer stage or between stages.
+
+Use statically bounded, zero-based generate loops and declare genvar in the generate-for header. Use named port and parameter connections. Prefer clock enables; any ICG must use an approved dedicated module with a scan test-enable. Do not use signed/two-state hardware types, packages/imports, interfaces, RTL macros, initial blocks, simulation delays, casex, plain always, inferred latches, multiple drivers, positional/wildcard connections, or unsupported constructs. The IP uses no latch, neither inferred nor instantiated (BUG-036, checked by `TC_NO_LATCH`): target clock selection and framing are held in APB flops, and the TX-head state in flops clocked by the CS-active edge. Each RTL file header shall identify the project, human RTL owner, AI flow, design page, date, and description. Indent with spaces only, do not use the default_nettype directive (lint/elaboration checking finds undeclared identifiers), comment each logic section, and keep RTL comment lines at or below 100 characters. REF-003 is the detailed authority.
+### 14.2 RTL hierarchy
+
+Module and instance names are those of the RTL. Cells of `000_Common` (synchronizers, clock multiplexers, ties) are listed only where they define the structure.
+
+| Module | Responsibility | Parent / instance | Clock/reset domains |
+|---|---|---|---|
+| `m_ospi` | Top: protocol integration, status and interrupt logic, target configuration flops, mailbox request flops | Top | All |
+| `m_ospi_reset_sync` | Reset-release synchronization per domain, scan reset multiplexers | `m_ospi/u_rst_sync` | APB, AXI, serial; the target copy releases through APB |
+| `m_ospi_apb_decode` | APB address decode, response mux, role-routed FIFO windows, role-change veto | `m_ospi/u_apb_decode` | `i_clk_apb` |
+| `m_vlsit_csr_ospi` | Generated CSR register set | `m_ospi/u_csr_ospi` | `i_clk_apb` |
+| `m_ospi_indirect` | Indirect command snapshot, start check and completion | `m_ospi/u_indirect` | `i_clk_apb`, `i_clk_serial` |
+| `m_ospi_axi_xip` | AXI4 XIP subordinate: burst check, request, error responses, write rejection | `m_ospi/u_axi_xip` | `i_clk_axi` |
+| `m_ospi_xip_rsp_pack` | Packs response bytes into AXI beats | `m_ospi/u_xip_rsp_pack` | `i_clk_axi` |
+| `m_ospi_cdc` | Indirect command and response mailboxes, XIP request mailbox, XIP response FIFO | `m_ospi/u_cdc` | APB, AXI, serial |
+| `m_ospi_xip_serial` | Serial side of one XIP burst: command, byte count, SCLK stall, error marker | `m_ospi/u_xip_serial` | `i_clk_serial` |
+| `m_ospi_arbiter` | Round-robin between XIP and indirect requests, flush of requests that cannot run | `m_ospi/u_arb` | `i_clk_serial` |
+| `m_ospi_ctrl_core` | Selects the SDR or the 8D engine per command and joins their pads | `m_ospi/u_ctrl_core` | `i_clk_serial` |
+| `m_ospi_controller_engine` | SDR controller timing, shifting and framing for one to eight lanes | `m_ospi_ctrl_core/u_controller_engine` | `i_clk_serial` |
+| `m_ospi_ddr_engine` | 8D-8D-8D timing, read flow control and strobe timeout; built with `PARA_SPI_MODE = 2` | `m_ospi_ctrl_core/gen_ddr.u_ddr_engine` | `i_clk_serial` |
+| `m_ospi_dqs_capture` | Strobe-clocked capture of 8D read data; built with `PARA_SPI_MODE = 2` | `m_ospi_ctrl_core/gen_ddr.u_dqs_capture` | `i_spi_dqs`, `i_clk_serial` |
+| `m_ospi_target_engine` | Standard SPI target RX sampling, TX shifting and frame events | `m_ospi/u_target_engine` | Target sample and shift clocks, `i_clk_apb` |
+| `m_ospi_tgt_fifo_clock` | Target sample and shift clock selection, TX-head state at CS fall, scan clock multiplexers | `m_ospi/u_tgt_fifo_clk` | External SCLK, target CS |
+| `m_ospi_target_tx_head` | One-word APB-written head for the first target word | `m_ospi/u_target_tx_head` | `i_clk_apb`, target sample clock |
+| `m_ospi_pin_mux` | Controller or target drive of the shared IO pads | `m_ospi/u_pin_mux` | Combinational; select held in APB |
+| `m_ospi_async_fifo` | Dual-clock FIFO: `m_vlsit_afifo_wr`, `m_vlsit_afifo_rd` and `m_vlsit_afifo_sync` of 001_AsyncGrayFIFO plus local storage | `m_ospi/u_ctrl_tx_fifo`, `u_ctrl_rx_fifo`, `u_tgt_tx_fifo`, `u_tgt_rx_fifo`; `m_ospi_cdc/u_xip_rsp_fifo` | Two per instance |
+| `m_ospi_fifo_mem` | FIFO storage in flops with registered read select | `m_ospi_async_fifo/u_mem` | Write clock and read clock |
+| `m_ospi_mailbox` | One-entry request/acknowledge crossing for a data bundle | `m_ospi/u_cfg_mailbox_axi`, `u_ctrl_mailbox_serial`; `m_ospi_cdc/u_indirect_cmd_mailbox`, `u_indirect_rsp_mailbox`, `u_xip_req_mailbox` | Two per instance |
+| `m_ospi_event_sync` | Pulse crossing for the three controller error events (`m_vlsit_event_sync`) | `m_ospi/u_ctrl_event_sync` | `i_clk_serial` to `i_clk_apb` |
+| `m_ospi_sync_bus` | Two-flop synchronizers for independent level bits | `m_ospi/u_tgt_cs_sync_axi`, `u_tgt_cs_sync_apb`, `u_ctrl_sts_sync_apb`, `u_xip_sts_sync_apb`, `u_tgt_err_sync_apb`; `m_ospi_dqs_capture/u_wr_ptr_sync` (Gray code) | Destination clock |
+
+`m_ospi` is not a pure structural wrapper: it also holds the small amount of glue logic named in its row.
+
+### 14.3 Synthesis assumptions
+
+| Item | Value / source |
+|---|---|
+| Top / source file list | Top module `m_ospi`; `rtl/filelist.f` is complete: it lists every shared cell and library module, so it elaborates alone (BUG-042, `TC_FILELIST`). |
+| Frontend version and options | SystemVerilog IEEE 1800-2017. Synthesis shall define `VLSIT_SYNTHESIS`: the shared synchronizers then use library cells instead of their simulation model with delays and random metastability. Simulation leaves it undefined. |
+| Parameters/configuration | AXI address/data/ID widths and maximum XIP burst are parameters with user-selected defaults; controller CS count is parameterized; legal values are checked at elaboration |
+| Libraries/corners | No library-specific RTL constructs; SoC integration supplies target library, corners and RC. The reproducible estimate uses `syn/run_syn.sh` with FreePDK45 (`syn/SYN_REPORT_2026-12-24.md`). |
+| Memory flow | All FIFO storage is flops in `m_ospi_fifo_mem` and `m_ospi_dqs_capture`; no memory macro is used or inferred |
+| Lint and rule check | Verilator on `rtl/filelist.f` with `VLSIT_SYNTHESIS`: 0 errors, 47, 47 and 42 warnings for `PARA_SPI_MODE` 0, 1 and 2, none about widths or latches. VLSIT rule check: 58 errors and 48 warnings, none of the errors in the three new modules; it is not clean. `lint/LINT_REPORT_2026-12-24.md` lists every group with its reason. |
+
+## 15. Verification specification
+
+### 15.1 Scope and strategy
+
+**Evidence today.** Two suites run with Icarus Verilog. The specification tests passed in all builds with 0 failed runs, 0 checker violations and no empty coverage bin: 136 runs for `PARA_SPI_MODE = 2`, 122 runs for `PARA_SPI_MODE = 1`, 117 runs for `PARA_SPI_MODE = 0`. The 44 tests of the inherited fixes, including `TC_TIMING_600`, passed in each build. Results: `verification/docs/VERIFICATION_REPORT_2026-12-24.md`.
+
+Not done: a run with a commercial simulator, code coverage, gate-level simulation, formal proofs, CDC and RDC tool runs, and any test with a vendor flash model or real flash.
+
+**Method.** The bench is written from this specification: APB4 and AXI4 drivers, a generic serial device for every SDR format and word length, a NOR-flash model with 24-bit and 32-bit addresses, QPI, 8-8-8 and 8D-8D-8D with a strobe, and an external controller for target role. Random stimulus uses a seed argument. The flash model is written for this bench from the format rules above; it is not a vendor model. The five configurations vary the bus widths, FIFO depth, chip selects, burst limit and XIP window, and the clock ratios, including all three clocks near 600 MHz with drifting phases. Emulation and silicon validation depend on the SoC project. Every random test shall log its seed and accept it as an argument; the log shall name the tool version and the commit.
+
+
+### 15.2 Requirement-based test plan
+
+| Test ID | Requirements | Scenario / stimulus | Expected result | Test type | Configuration |
+|---|---|---|---|---|---|
+| TEST-001 | REQ-IF-002, REQ-FUNC-001 | Read XIP image through AXI4, including RREADY stalls | Correct flash bytes, stable R payload while stalled, ordered response and correct RLAST | Directed + protocol assertions | XIP configurations |
+| TEST-002 | REQ-IF-002, REQ-FUNC-001 | Unsupported XIP burst/size/address and target-role access | Selected AXI error response; no spurious flash transaction | Directed + assertions | XIP configurations |
+| TEST-003 | REQ-IF-003, REQ-FUNC-002 | Program flash through APB command and TX data path | Selected flash model stores requested payload and completion/error status is correct | Directed | Controller configurations |
+| TEST-004 | REQ-IF-003, REQ-FUNC-002 | Erase selected flash sector/block through APB path | Flash model reflects erase and busy/completion handling matches selected profile | Directed | Controller configurations |
+| TEST-005 | REQ-MODE-001, REQ-MODE-006, REQ-MODE-007 | Standard SPI controller across modes 0–3, 4–32-bit limits and both bit orders | Serial edges, word framing and captured/transmitted bit order match configuration | Directed + constrained random | CFG-STD-CTRL |
+| TEST-006 | REQ-MODE-002, REQ-MODE-006, REQ-MODE-007 | Standard SPI target with external controller BFM | Correct target sampling/driving for modes 0–3, word sizes and both bit orders | Directed + constrained random | CFG-STD-TGT |
+| TEST-007 | REQ-MODE-003, REQ-MODE-004, REQ-MODE-005 | Exercise 1-1-2, 1-2-2, 1-1-4, 1-4-4 and QPI 4-4-4 | Lane count, phase changes and output enables match selected format | Directed with flash BFM | CFG-DUAL-CTRL, CFG-QUAD-CTRL, CFG-QPI-CTRL |
+| TEST-008 | REQ-ARCH-001, REQ-ARCH-002, REQ-MODE-005 | Role change while idle and busy; attempt controller/target overlap | Separate clock-domain engines share pads; mutual exclusion and no illegal role change | Directed + structural review | All configurations |
+| TEST-009 | REQ-IF-001 | APB4 CSR normal, malformed, partial-strobe and unmapped transactions | PREADY/PSLVERR and state updates match selected generator profile | Directed + APB assertions | All configurations |
+| TEST-010 | REQ-IF-003 | TX/RX FIFO boundary, empty/full, simultaneous transfer and reset | No data duplication/loss; flags and errors follow approved FIFO policy | Directed + constrained random | Controller/target configurations |
+| TEST-011 | REQ-ARCH-003 | Concurrent AXI XIP and APB indirect requests; target role selected | Requests serialize per approved policy; no controller transfer occurs in target role | Directed + constrained random | All configurations |
+| TEST-012 | REQ-IF-004 | AXI write to read-only XIP window | Completed BRESP=SLVERR; flash pins show no program/erase side effect | Directed + AXI assertions | XIP configurations |
+| TEST-013 | REQ-MODE-008 | Accept mode 0/8-bit; write mode 3/16-bit and another start while busy (WF-015) | Active operation remains mode 0/8-bit; busy start is cleared and sets sticky `fl_err`; next operation uses mode 3/16-bit | Directed | Controller/target |
+| TEST-014 | REQ-MODE-009 | Fill target RX FIFO; receive 8-bit `0xA5` and more frame data before CS rises (WF-016) | `0xA5` is dropped, no FIFO write occurs, `rx_err` sets, and sampling continues until CS rises | Directed | CFG-STD-TGT |
+| TEST-015 | REQ-IF-002, REQ-IF-005 | Issue 2-byte AXI XIP read at `ARADDR=0x6000_0101`, `ARSIZE=1` (WF-017) | RRESP=SLVERR, RLAST=1, no flash request and controller CS remains inactive | Directed + AXI assertions | XIP configurations |
+| TEST-016 | REQ-MODE-011, REQ-MODE-010 | Exercise all CPOL/CPHA combinations; for mode 1, transfer 8 bits and deassert CS immediately after the eighth falling sample edge (WF-018) | Sample/shift selectors choose correct opposite edges; RX contains the final bit without a ninth edge; first MISO is valid before the first SCLK edge; target head is acknowledged only after a full word is sampled | Directed + generated-clock checks | CFG-STD-TGT |
+| TEST-017 | REQ-MODE-012, REQ-MODE-013 | 1-1-8, 1-8-8 and 8-8-8 in all SPI modes and bit orders with a generic device; reads, programs, erase and XIP with the flash model; full FIFO at divisor 0 | Pin timing, lanes, opcode extension and data are correct | Directed + constrained random | CFG-OCTAL-CTRL |
+| TEST-018 | REQ-MODE-013, REQ-MODE-014, REQ-MODE-015 | 8D-8D-8D indirect reads and programs: divisors 1 to 8, odd and even start and end, transfers longer than the FIFO, alternation with SDR commands | Correct data, no output-eye violation, one CS per command | Directed + constrained random | CFG-ODDR-CTRL |
+| TEST-019 | REQ-MODE-015 | 8D-8D-8D XIP with RREADY stalls and concurrent indirect reads | Correct data; SCLK pauses only LOW; one flash command per burst | Directed + constrained random | CFG-ODDR-CTRL |
+| TEST-020 | REQ-CFG-001, REQ-MODE-013, REQ-MODE-015, REQ-MODE-016 | `ospi_cap`; every format the build lacks; every illegal combination of section 6.7; missing strobe, TX underflow, RX overflow and reset in 8D | No CS for a refused command; the specified error; the next command works | Directed | All three builds |
+
+
+### 15.3 Assertions and coverage
+
+
+| Property / coverage ID | Intent | Requirements | Checker / source set | Acceptance criterion |
+|---|---|---|---|---|
+| SVA-001 | AXI VALID and payload remain stable until READY; no response without an accepted request | REQ-IF-002 | `axi_checker` in `verification/env/ospi_checkers.sv` | No assertion failures across directed/random AXI tests |
+| SVA-002 | Controller and target timing engines never drive shared IO pads simultaneously | REQ-ARCH-001, REQ-ARCH-002 | `pad_checker` in `verification/env/ospi_checkers.sv` | Mutual-exclusion assertion holds in all configurations |
+| SVA-003 | SPI output lane enables match the selected phase width; unused lanes are not driven | REQ-MODE-003, REQ-MODE-004, REQ-MODE-005 | `pad_checker` in `verification/env/ospi_checkers.sv` | All legal phase/mode crosses covered; no illegal drive |
+| COV-001 | Cross role, lane format, CPOL/CPHA, word length and bit order | REQ-MODE-001 through REQ-MODE-007 | Counters in `verification/env/tb_ospi_env.svh` | Every legal configured cross covered or excluded with rationale |
+| COV-003 | Octal formats, modes, bit orders and directions; 8D divisors with odd and even bounds; octal events | REQ-MODE-012 through REQ-MODE-016 | Counters in `verification/env/tb_ospi_env.svh` | Every bin hit in the OSPI build |
+| COV-002 | AXI backpressure, APB errors, FIFO full/empty and overlapping requests | REQ-IF-001 through REQ-IF-003, REQ-ARCH-003 | Counters in `verification/env/tb_ospi_env.svh` | Success/error and stall bins hit for each enabled interface |
+
+The SVA properties are clocked checks in plain SystemVerilog, because Icarus Verilog does not support concurrent assertions.
+
+### 15.4 Formal, CDC, and RDC
+
+| Analysis | Scope | Assumptions / constraints | Evaluation method |
+|---|---|---|---|
+| Formal | AXI/APB handshakes, response ordering, engine ownership and FIFO pointer safety | Protocol-compliant requesters; implementation assumptions tied to selected bus profile | Property proof with bounded/unbounded methods selected by the SoC verification flow |
+| CDC / RDC | Every APB/AXI/serial/target clock crossing and every reset release path | Clock/reset relationships from sections 7.1 to 7.3; no unmodeled asynchronous crossing | CDC/RDC tool reports reviewed and waived only with documented structural evidence |
+
+Status 2026-12-24: no CDC or RDC tool was run on this IP. `cdc/CDC_REPORT_2026-12-24.md` and `rdc/RDC_REPORT_2026-12-24.md` describe the added strobe domain and the reuse of the reviewed QSPI crossings. The CDC review of the QSPI IP had two findings, F-01 (status bits synchronised twice) and F-02 (CS-to-SCLK time of section 6.6 is a condition on the external controller); both structures are inherited and need a decision by the engineer for this IP too. Formal proofs are not done.
+
+## 16. DFT and testability
+
+The IP provides the controls that make every flop testable; scan insertion, chain order, compression and ATPG belong to the SoC DFT flow. In functional use `i_scan_mode` is tied to 0 and the other two scan pins have no effect.
+
+With `i_scan_mode = 1` (BUG-043):
+
+- The target sample clock, shift clock and CS-active clock are `i_clk_scan`. The multiplexers sit after the edge selection, because the selector is itself a scan flop.
+- Both strobe capture clocks are `i_clk_scan` and the strobe-domain reset is `i_rst_n_scan`.
+- The APB, AXI, serial and target domain resets and the target frame reset are `i_rst_n_scan`, so neither a synchronizer flop nor the chip-select pad can reset a flop.
+- The input flops of the four reset synchronizers keep `i_rst_n_apb`, `i_rst_n_axi` and `i_rst_n_serial`, which are pins.
+- The APB, AXI and serial domains keep their own clock pins.
+
+`TC_SCAN_CONTROL` traces the clock and reset of every flop to a pin in scan mode, and shows that no scan pin reaches a clock or reset in functional mode. `TC_TOP_SCAN` checks the same in simulation.
+
+| Topic | Requirement / decision |
+|---|---|
+| Scan architecture and scan eligibility | Multiplexed-D scan; every flop is eligible. The synchronizer library cells may be kept off the chains if the SoC flow requires it (DEC-007) |
+| Scan/test clocks, controls, reset behavior | `i_scan_mode`, `i_clk_scan`, `i_rst_n_scan` as above; scan-enable is added by scan insertion |
+| Test-mode entry/exit and safe state | Change `i_scan_mode` only with every reset asserted and the clocks stopped, and reset the IP after leaving scan mode. The serial outputs follow the flops during shift: the SoC pad multiplexer shall hold CS inactive and the IO output enables off if a flash is connected during test |
+| MBIST, memory repair, LBIST | No memory macro, repair, or LBIST block is selected for the current RTL baseline; reassess if macros or a safety requirement is selected |
+| Test access, wrappers, test points | None in the IP; the SoC DFT flow owns wrapper and access mechanism |
+| Clock-gating test enable | Not applicable: the IP has no clock gate. If synthesis inserts clock gates, use the SoC cell with its test enable |
+| ATPG constraints and exclusions | `i_scan_mode = 1`; hold the functional reset pins inactive during shift. The rest is in the SoC DFT constraints package (DEC-007) |
+| DFT insertion architecture and generated test artifacts | Owned by the SoC DFT flow, with its versions and deliverables (DEC-007) |
+
+
+## 17. Physical design and timing integration
+
+### 17.1 Timing constraints and budgets
+
+
+#### 17.1.1 Clock and analysis scenarios
+
+
+| Clock ID | Port / source object | Primary/generated and master | Period, waveform, phase / ratio | Latency / uncertainty / transition | Clock group / mode | Constraint source |
+|---|---|---|---|---|---|---|
+| CLK-APB | `i_clk_apb` | Primary; external SoC source | Period 1.667 ns minimum (600 MHz, DEC-005); every flop uses the rising edge, so duty cycle only has to meet the cell pulse width | Source latency, uncertainty and transition supplied by SoC | Asynchronous group to AXI/serial/target clocks | SoC SDC plus IP integration constraints |
+| CLK-AXI | `i_clk_axi` | Primary; external SoC source | Period 1.667 ns minimum (600 MHz, DEC-005); every flop uses the rising edge, so duty cycle only has to meet the cell pulse width | Source latency, uncertainty and transition supplied by SoC | Separate asynchronous clock group from serial engine | SoC SDC plus CDC constraints |
+| CLK-SERIAL | `i_clk_serial` | Primary; external SoC source | Period 1.667 ns minimum (600 MHz, DEC-005); every flop uses the rising edge, so duty cycle only has to meet the cell pulse width | Source latency, uncertainty and transition supplied by SoC | Controller-engine clock; asynchronous to APB, AXI and target SCLK | SoC SDC plus CDC constraints |
+| CLK-TARGET | `i_clk_spi_tgt` | Primary; external controller | `OSPI_TGT_PERIOD`, set by the integrator. Both edges are used, so the high and low times each count as half a period | From the external controller, pads and board | Asynchronous to APB, AXI and serial clocks; may stop between frames, so no reset release depends on it | `sdc/m_ospi.sdc` (`CLK_TGT`, `CLK_TGT_N`) |
+| CLK-SCLK | `o_clk_spi_ctrl`, generated by serial divider | Generated from `i_clk_serial` | `2 × (divisor + 1)` × serial period, at least 3.333 ns; 50 % duty cycle | Output load and flash timing from the selected device | Inactive in target role; target role uses external SCLK | `sdc/m_ospi.sdc` (`CLK_SCLK`, divide by 2) and the flash datasheet |
+| CLK-TGT-SAMPLE | `u_tgt_fifo_clk/u_dont_touch_sam_clk_mux/Z` | Generated from external SCLK (CPOL = CPHA) or from inverted SCLK | Same period as external SCLK | From CLK-TARGET | Rising and falling versions are logically exclusive; the selector changes only while the target is disabled | `CLK_TGT_SAMPLE_R`, `CLK_TGT_SAMPLE_F`: target RX state and RX FIFO write side |
+| CLK-TGT-SHIFT | `u_tgt_fifo_clk/u_dont_touch_tgt_clk_mux/Z` | Generated from external SCLK (CPOL differs from CPHA) or from inverted SCLK | Same period as external SCLK | From CLK-TARGET | As CLK-TGT-SAMPLE; always the opposite phase | `CLK_TGT_SHIFT_R`, `CLK_TGT_SHIFT_F`: target TX state and TX FIFO read side |
+| CLK-TGT-CS | `i_spi_cs_tgt_n` | Primary; the CS-active edge clocks two TX-head flops | Bounded by `OSPI_TGT_PERIOD`; one edge per frame | From the external controller and pads | No fixed phase to SCLK (EXC-003) | `CLK_TGT_CS` |
+| CLK-DQS | `i_spi_dqs` | Primary; external flash | `OSPI_DQS_PERIOD`, at least 4 × serial period; both edges used | Strobe delay from the SoC | Asynchronous to all other clocks; only with `OSPI_SPI_MODE = 2` | `CLK_DQS`, `CLK_DQS_N` |
+
+#### 17.1.2 Interface timing budgets
+
+
+| Interface / port group | Direction | Reference clock | External min / max delay | Input transition / output load | IP timing budget | Mode / condition | Constraint source |
+|---|---|---|---|---|---|---|---|
+| APB4 pins | Input/output | `i_clk_apb` | SoC | SoC | Whole path at most 1667 ps and 15 cells inside the IP before external delays | All configurations | SoC SDC |
+| AXI4 XIP pins | Input/output | `i_clk_axi` | SoC | SoC | As APB4 pins | XIP configurations | SoC SDC |
+| SPI controller pins | Output/input | `CLK_SCLK` and the sampling edge | Flash setup, hold and output delay from its datasheet, plus board | SoC pads and board | SCLK, CS, data and output enables leave flops through output logic only. SDR read data must arrive within half an SCLK period, because the IP has no sample delay | Controller configurations | Integrator, from the flash datasheet |
+| 8D read data | Input | `CLK_DQS`, both edges | `OSPI_DQS_SU` and `OSPI_DQS_HO`: data valid before and after each strobe edge at the block pin | SoC pads and strobe delay | Setup and hold of the capture flops behind the clock multiplexers | CFG-ODDR-CTRL | Integrator variables of `sdc/m_ospi.sdc` |
+| SPI target pins | Input/output | External SCLK and CS | External controller and board | SoC pads and board | Input data is sampled half a period after the shift edge; IO1 changes after the shift edge, or after CS falls for the first bit | CFG-STD-TGT | SoC integration SDC |
+| Scan pins | Input | `i_clk_scan` in scan mode | SoC DFT | SoC DFT | Static in functional mode | Scan mode | SoC DFT mode file |
+
+
+#### 17.1.3 Timing exception inventory
+
+All exceptions are in `sdc/m_ospi.sdc`. The clock sets are APB, AXI, SERIAL (with CLK_SCLK), TARGET (every SCLK-based clock and CLK_TGT_CS) and, with `OSPI_SPI_MODE = 2`, DQS (true and inverted strobe).
+
+| Exception ID | SDC command | From → to | Value | Technical rationale |
+|---|---|---|---|---|
+| EXC-001 | `set_max_delay -datapath_only` | Each clock set → each other set (12 pairs; 20 with the strobe) | One destination period; half an SCLK period into TARGET and half a strobe period into DQS | The crossings use synchronizers, mailboxes and gray pointers (section 7.2). The bound limits the skew of bundled data and gray bits, which a plain asynchronous clock group would not |
+| EXC-002 | `set_false_path -hold` | The same pairs | No hold check | The clocks have no phase relation |
+| EXC-003 | `set_max_delay -datapath_only` | CLK_TGT_CS → sample and shift clocks | Half an SCLK period | The TX-head flops change at CS fall and are read from the first SCLK edge (CDC-005) |
+| EXC-004 | `set_false_path -hold` | The same paths as EXC-003 | No hold check | CS and SCLK have no fixed phase |
+| EXC-005 | `set_false_path` | `i_spi_cs_tgt_n` → D pin of its synchronizer cells | Not timed | Asynchronous input of a two-flop synchronizer (BUG-033) |
+| EXC-006 | `set_clock_groups -logically_exclusive` | Rising versus falling version of CLK-TGT-SAMPLE, and of CLK-TGT-SHIFT | — | Only one multiplexer input is selected, and the selection is static while the target is enabled |
+
+`set_case_analysis 0` on `i_scan_mode` selects functional mode; it is a mode setting, not an exception. There is no multicycle path. An integrator who adds an exception shall record its rationale and review it against the CDC/RDC analysis.
+
+The block SDC is `sdc/m_ospi.sdc` (BUG-035). The integrator sets `OSPI_APB_PERIOD`, `OSPI_AXI_PERIOD`, `OSPI_SERIAL_PERIOD` and `OSPI_TGT_PERIOD` in ns before sourcing it, plus `OSPI_SPI_MODE` equal to `PARA_SPI_MODE` and, for mode 2, `OSPI_DQS_PERIOD`, `OSPI_DQS_SU` and `OSPI_DQS_HO`; an unset variable falls back to a default with a warning, which is not valid for sign-off. Every inter-domain path is bounded with `set_max_delay -datapath_only` to one destination period (half an SCLK period into the target domain) and its hold check is removed; target CS is also a clock (`CLK_TGT_CS`) for the TX-head flops. Flash I/O delays depend on the datasheet and the SoC pads and stay with the integrator; review every exception against the CDC/RDC analysis. The file describes functional mode and sets `i_scan_mode` to 0; scan shift and capture need a mode file from the SoC DFT flow.
+
+### 17.2 Physical assumptions
+
+| Topic | Requirement / assumption |
+|---|---|
+| Hard/memory macros and views | None: FIFO storage is flops (section 14.3) |
+| Floorplan, placement region, pin placement | SoC integration owns floorplan and pad placement (DEC-007) |
+| Utilization/congestion target | Set by the SoC implementation (DEC-007) |
+| Power intent, clock/reset trees | SoC owns UPF/CPF and CTS; IP reset/clock contract follows DEC-004/007 |
+| High-fanout controls, physical-only cells | Implementer handles buffering and physical-only cells per SoC flow |
+| ECO/spare cells | Set by the SoC implementation (DEC-007) |
+| Extraction and timing-analysis corners | Set by the SoC implementation (DEC-007); only typical FreePDK45 has been checked |
+| Delivery form: RTL/netlist/hardened layout | Synthesizable RTL IP; netlist/layout delivery is outside this IP specification scope |
+
+
+## 18. Security, safety, and reliability
+
+The IP makes no security or safety decision. The policy belongs to the SoC security and safety owners and is deferred under DEC-007 with the impact below.
+
+| Topic | What the IP does | What the SoC shall do / impact |
+|---|---|---|
+| Access control | Ignores `PPROT`, `ARPROT` and `AWPROT`. Any APB master can start a flash program or erase, change the XIP profile and read the RX FIFO; any AXI master can read the whole XIP window | Restrict the APB aperture and the XIP window in the interconnect or firewall to trusted masters. If the IP itself must check privilege or secure state, ports are unchanged but the CSR, the APB decode and the XIP check change, and CSR policy bits are needed |
+| Boot image protection | Does not authenticate or encrypt flash contents. Firmware that controls the APB port can also change flash protection bits | Verify the image before execution, and use the flash write-protect function where needed |
+| Change of XIP content under execution | An accepted profile write changes the next XIP burst; indirect program or erase of the image being executed is not blocked | Firmware runs such code from other memory |
+| Clearing of data | Reset invalidates FIFO contents but does not clear the storage flops. Old data cannot be read through the FIFO windows, because empty FIFOs return PSLVERR | If flash data is secret, include the IP in the SoC clearing or scan-access policy |
+| Scan access | Scan gives access to every flop, including FIFO data | Protect the scan mode at SoC level |
+| Leakage through timing | XIP timing and the serial pins show addresses, commands and data | Accept, or use encrypted images |
+| ECC, parity, fault detection | None | A safety target needs new storage width, CSR status and interrupts (DEC-007) |
+| Safe state | Reset forces CS inactive and all output enables to 0; errors are reported as in sections 6.5 and 12. There is no watchdog: with RREADY held low, an open XIP burst waits without limit | Add a bus timeout if a hung master is a concern |
+
+## 19. Requirement-to-verification traceability
+
+| Requirement ID | RTL module/location | Test/property | Verification method / analysis | Configuration |
+|---|---|---|---|---|
+| REQ-MODE-001 | m_ospi_controller_engine | TEST-005, WF-005 | SPI controller BFM; all CPOL/CPHA modes and representative word lengths | CFG-STD-CTRL |
+| REQ-MODE-002 | m_ospi_target_engine | TEST-006, WF-007 | Standard SPI controller BFM drives external SCLK/CS; verify target sampling and response | CFG-STD-TGT |
+| REQ-MODE-003 | m_ospi_controller_engine | TEST-007, WF-008 | Two-lane flash BFM checks 1-1-2 and 1-2-2 phase and lane ordering | CFG-DUAL-CTRL |
+| REQ-MODE-004 | m_ospi_controller_engine | TEST-007, WF-008 | Four-lane flash BFM checks 1-1-4 and 1-4-4 phase and lane ordering | CFG-QUAD-CTRL |
+| REQ-MODE-005 | m_ospi_controller_engine, m_vlsit_csr_ospi | TEST-007, TEST-008, WF-008, WF-009 | Mode field write/readback plus flash-BFM checks for all five selected formats | CFG-DUAL-CTRL, CFG-QUAD-CTRL, CFG-QPI-CTRL |
+| REQ-MODE-006 | m_ospi_controller_engine, m_ospi_target_engine, m_vlsit_csr_ospi | TEST-005, TEST-006 | BFM phase/edge checks for all four CPOL/CPHA combinations | CFG-STD-CTRL, CFG-STD-TGT |
+| REQ-MODE-007 | m_ospi_controller_engine, m_ospi_target_engine, m_vlsit_csr_ospi | TEST-005, TEST-006 | Directed minimum/maximum and representative word lengths in MSB/LSB order | CFG-STD-CTRL, CFG-STD-TGT |
+| REQ-ARCH-001 | m_ospi_controller_engine, m_ospi_target_engine, m_ospi_tgt_fifo_clock, m_ospi_pin_mux | TEST-008, TEST-016, SVA-002, WF-018 | RTL hierarchy review; target-edge checks in all CPOL/CPHA modes | All configurations |
+| REQ-ARCH-002 | m_ospi_apb_decode (veto), m_ospi (`w_role_lock`) | TEST-008, SVA-002; existing check TC_TOP_ROLE_VETO | Directed role-switch tests while idle, while controller busy, and while target CS is active | All configurations |
+| REQ-ARCH-003 | m_ospi_arbiter, m_ospi_axi_xip, m_ospi_indirect | TEST-011, WF-013 | Concurrent request tests verify serialization and no controller operation while target role owns engine | All configurations |
+| REQ-IF-001 | m_ospi_apb_decode, m_vlsit_csr_ospi | TEST-009, WF-011 | APB4 protocol assertions and CSR access tests | All configurations |
+| REQ-IF-002 | m_ospi_axi_xip, m_ospi_cdc, m_ospi_xip_serial, m_ospi_xip_rsp_pack | TEST-001, TEST-002, WF-001, WF-002 | AXI4 protocol/CDC assertions; flash-model comparison; R backpressure and INCR burst-limit/unsupported type tests | XIP configurations |
+| REQ-IF-003 | m_ospi_indirect, m_ospi_apb_decode, m_ospi (`u_ctrl_tx_fifo`, `u_ctrl_rx_fifo`) | TEST-003, TEST-004, TEST-010, WF-003, WF-004, WF-011 | Flash-model program/erase checks; FIFO boundary and error tests | Controller configurations |
+| REQ-IF-004 | m_ospi_axi_xip | TEST-012, WF-012 | AXI write-channel assertions and flash-pin monitor; BRESP is SLVERR with no serial write/program/erase command | XIP configurations |
+| REQ-FUNC-001 | m_ospi_axi_xip, m_ospi_cdc, m_ospi_xip_serial, m_ospi_controller_engine, m_ospi_xip_rsp_pack | TEST-001, TEST-002 | Flash-model data comparison, CDC ordering, AXI response ordering and protocol assertions | XIP configurations |
+| REQ-FUNC-002 | m_ospi_indirect, m_ospi_controller_engine | TEST-003, TEST-004 | Flash-model program/erase checks and completion/error-status checks | Controller configurations |
+| REQ-MODE-008 | m_ospi_indirect, m_ospi_controller_engine | TEST-013, WF-015 | Active snapshot remains stable; busy start is cleared and sets `fl_err` | Controller/target |
+| REQ-MODE-009 | m_ospi_target_engine, m_ospi (`u_tgt_rx_fifo`) | TEST-014, WF-016 | Full target RX FIFO drops newest word and continues until CS deassertion | CFG-STD-TGT |
+| REQ-MODE-010 | `m_ospi_target_engine`, `m_ospi_target_tx_head` | TEST-010, WF-007 | First MISO word is valid before the first target SCLK edge; APB head remains stable until the sample engine confirms the complete word | CFG-STD-TGT |
+| REQ-MODE-011 | `m_ospi_tgt_fifo_clock`, `m_ospi_target_engine` | TEST-016, WF-018 | Verify sample/shift edge selection, first MISO setup, final CPHA=1 sample commit, and sample-domain head acknowledgement | CFG-STD-TGT |
+| REQ-IF-005 | m_ospi_axi_xip | TEST-015, WF-017 | Misaligned AXI read returns SLVERR without a serial command | XIP configurations |
+| REQ-CFG-001 | m_ospi, m_ospi_controller_engine, m_ospi_axi_xip | TEST-020, TC_TOP_PARAM | Capability value and refusal of unsupported formats in each build | All configurations |
+| REQ-MODE-012 | m_ospi_controller_engine | TEST-017, COV-003 | Generic device and flash model | CFG-OCTAL-CTRL |
+| REQ-MODE-013 | m_ospi_controller_engine, m_ospi_ddr_engine | TEST-017, TEST-018, TEST-020 | Flash model decodes the extension; illegal use is refused | CFG-OCTAL-CTRL, CFG-ODDR-CTRL |
+| REQ-MODE-014 | m_ospi_ddr_engine | TEST-018, WF-019, WF-020 | Data comparison and output-eye check | CFG-ODDR-CTRL |
+| REQ-MODE-015 | m_ospi_dqs_capture, m_ospi_ddr_engine, m_ospi_xip_serial | TEST-018, TEST-019, TEST-020 | Stalls, long transfers, overflow | CFG-ODDR-CTRL |
+| REQ-MODE-016 | m_ospi_ddr_engine | TEST-020 | Strobe switched off in the flash model | CFG-ODDR-CTRL |
+
+## 20. Assumptions, dependencies, and decisions
+
+No IP value is left open. A deferred row names the owner of the decision and what a later decision would change.
+
+
+| ID | Type | Assumption / dependency / unresolved decision | Technical impact / version / configuration | Resolution / status |
+|---|---|---|---|---|
+| ASM-001 | Confirmed terminology | The request term “Qual-SPI” means Quad-SPI (four data lanes); QPI is the separate 4-4-4 mode. | Distinguishes Quad I/O command formats from QPI operation. | Confirmed by user on 2026-11-02 when selecting 1-1-2, 1-2-2, 1-1-4, 1-4-4 and QPI 4-4-4. |
+| DEC-001 | Resolved decision | SoC control and XIP interfaces. | APB4 CSR/FIFO subordinate plus full AXI4 subordinate XIP; AXI interface and serial engine use separate clocks. | User confirmed CPU XIP reads through AXI4 subordinate; APB controls operation; `i_clk_axi` and `i_clk_serial` are separate asynchronous domains. AXI widths/burst default are defined in DEC-002. |
+| DEC-002 | Resolved | Define XIP opcode/dummy-cycle profile and accepted-read response handling. | Defines flash sequencing, serialization, bus response and multi-NOR compatibility. | User selected parameterized AXI defaults: 32-bit address/data, ID width 1, INCR bursts up to 16 beats, one outstanding burst. `PARA_XIP_BASE_ADDR` and `PARA_XIP_SIZE_BYTES` define the window; flash address is `ARADDR - BASE`; byte/halfword/word reads must be naturally aligned to ARSIZE; misaligned, out-of-window and unsupported reads return SLVERR without the rejected flash command. FIXED/WRAP, exclusive accesses and 4 KiB-crossing bursts are rejected; SLVERR on an exclusive read is an intended deviation (section 2.3). XIP and indirect requests use round-robin arbitration; a granted burst is atomic. AXI writes return BRESP=SLVERR with no flash side effect. Firmware configures the device-specific read profile. |
+| DEC-003 | Resolved | Define Standard SPI electrical timing and controller CS delays. | Affects controller/target timing, transfer framing and endpoint constraints. | User selected CPOL/CPHA modes 0–3 and 4–32-bit words with MSB/LSB order; multi-lane mapping is confirmed in Section 6.3. Target frames group bits into words; partial RX tail is discarded with sticky `rx_err`; target TX underflow sends ones; when target RX FIFO is full, drop the newest complete word, set sticky `rx_err` and continue until CS deasserts. Controller CS timing uses `ospi_cs_cfg`. Controller TX underflow/RX overflow finishes the current byte or word, applies CS hold, deasserts CS, sets sticky error and does not set `done`. Active config snapshots at acceptance; busy CSR writes stage future values; busy `start` is ignored, cleared and sets `fl_err`. Firmware submits explicit phases; IP performs no WREN, busy polling, retry or status interpretation. Units and edges of the CS times are in section 6.6. |
+| DEC-004 | Resolved | Define clock frequency constraints and target-mode CDC. | APB, AXI, controller serial, external target SCLK, selected sample clock and selected shift clock are asynchronous domains. | User selected separate XIP and controller serial clocks, separate target sample/shift clocks (DEC-018), `m_vlsit_rst_sync`, and APB-synchronized target reset release (DEC-019). Target RX state/FIFO writes use the sample clock; target TX state/FIFO reads use the shift clock. Clock limits are in section 13 and the constraints in section 17.1. |
+| DEC-005 | Resolved for frequency; the rest deferred to the product owner | Set maximum SCLK, clock frequency, throughput/latency, area and power targets. | Without targets, sections 13 values are measurements, not pass limits. A later bandwidth target above section 13 needs prefetch or continuous read; an SCLK target above what flash and board delays allow needs an RX sample delay. | Decided by the designer (2026-12-23): 600 MHz for APB, AXI and serial clocks and at most 15 cells per path. Throughput, area and power targets: deferred, no value set. |
+| DEC-006 | Resolved | Select DMA request/acknowledge, interrupts, error reporting and recovery behavior. | Adding DMA later changes ports, CSR and interrupts. | Interrupt causes and their sources are defined in section 6.5 and error recovery in section 12, as implemented and as decided for BUG-007, BUG-008, BUG-013, BUG-014, BUG-026 and BUG-027. DMA is not part of this version (section 1.4). |
+| DEC-007 | Deferred to the SoC integrator | Identify target SoC, process/library/corners, security/privilege policy, safety target and DFT/physical-design ownership. | Security and safety impact: section 18. Timing and power need sign-off in the target library (sections 13 and 17). | The IP side is fixed: it ignores protection attributes, provides scan controls (section 16) and an SDC template (section 17.1). The rest is an integration decision and does not block the RTL. |
+| DEC-008 | Resolved | Firmware controls flash QPI entry, exit, and reset using indirect commands. The OSPI mode register selects the controller's 4-4-4 framing only; it does not automatically change flash state. The IP is flash-agnostic: `done` marks the end of the serial command/data phase; firmware handles WREN, busy/status polling, retry, and device-specific recovery. | Flash command codes, status bits and reset state are device-specific; a controller/flash state mismatch can prevent XIP and command decoding. | User confirmed 2026-11-02: do not embed vendor-specific flash policy. Firmware owns write-enable setup, status polling, retries and QPI entry/exit. |
+| DEC-009 | Resolved | APB4 CSR geometry and protection/error policy. | Generated CSR APB data width 32 bits, byte-address width 16 bits, four write strobes, word-aligned offsets; synchronous CSR (`async=0`). CSR aperture is `0x0000–0x0FFF`; TX/RX FIFO and target TX head windows are at `0x1000`/`0x1004`/`0x1008`. | User selected VLSIT CSR generator; `i_protect_en=0` ignores PPROT and `i_slverr_en=1`; partial and misaligned accesses return PSLVERR; aligned unmapped offsets inside the CSR aperture read as zero and ignore writes; addresses outside implemented windows return PSLVERR. |
+| DEC-010 | Resolved | Separate generated CSR registers from FIFO data push/pop behavior and define queue sizing. | Generator produces CSR state only; custom APB windows handle TX enqueue, RX dequeue and target TX head at `0x1000`/`0x1004`/`0x1008`. | User approved the shared AsyncGrayFIFO for dual-clock TX/RX/XIP queues; since BUG-039 its pointer modules are used with local storage (section 10.5). TX/RX entries are 32-bit; `PARA_FIFO_DEPTH` is overridable, default 16, power of two and at least 2. TX-full writes, RX-empty reads, and head-full/active-CS head writes return PSLVERR without changing queue/head state; FIFO/head writes require all four PSTRB bits. Bytes are little-endian; first TX byte is `[7:0]`, first RX byte is stored in `[7:0]`. |
+| DEC-011 | Confirmed by designer | XIP read alignment. | AXI `ARSIZE` selects 1-, 2- or 4-byte transfer; `ARADDR` must be naturally aligned to that size. | User confirmed 2026-11-02: accept aligned reads; misaligned reads return SLVERR without a flash command. |
+| DEC-012 | Confirmed by designer | Configuration snapshot and `start` while busy. | Preserves active operation settings across APB writes. | User confirmed 2026-11-02: snapshot configuration when a command is accepted; writes while busy stage later values; busy `start` is ignored, cleared in the CSR and sets sticky `fl_err`. |
+| DEC-013 | Confirmed by designer | SPI target RX FIFO overflow. | External SCLK cannot be stalled; defines behavior when a complete word arrives to a full FIFO. | User confirmed 2026-11-02: drop newest word, set sticky `rx_err`, and continue sampling until target CS deasserts. |
+| DEC-014 | Resolved by designer | Share serial pads while keeping controller and target timing engines separate. | A single timing engine would need a role-dependent clock architecture and could compromise the first target edge. | User approved separate controller and Standard SPI target timing engines. They share the pad interface, are mutually exclusive, and role handoff is allowed only while the controller is idle and target CS is inactive. Target sample/shift edge selection is separately defined by DEC-018. |
+| DEC-015 | Superseded by DEC-018 | Initial proposal: use positive- and negative-edge capture banks for target RX. | Capturing both edges and selecting data afterward can mishandle the last CPHA=1 sample at frame termination. | Replaced by user-approved independent sample-edge and shift-edge clocks; see DEC-018. |
+| DEC-016 | Confirmed by designer | Align target FIFO operations to their protocol events. | The Gray FIFO pointer advances on the rising edge of its local clock; target RX samples and target TX shifts on opposite external SCLK edges. | User approved edge-selected FIFO clocks. RX writes and its FIFO write pointer use `i_clk_tgt_sample`; TX reads and its FIFO read pointer use `i_clk_tgt_shift`. The selector was first held in latches; since BUG-036 it is an APB flop that changes only while the target is disabled; STA must constrain both generated clocks. |
+| DEC-017 | Resolved by designer | Make the first target MISO word available before the first SCLK edge despite synchronous AFIFO read latency. | CPHA=0 samples the first bit on the first external edge, before the target TX FIFO read clock necessarily has a prior edge. | User selected an APB-preloaded one-word holding register. Hold its payload stable until target acknowledgement; use the target TX AFIFO for later words. Preload while CS is inactive. |
+| DEC-018 | Confirmed by designer (2026-11-03) | Separate target sample and shift timing to support all four CPOL/CPHA modes and capture the final CPHA=1 bit. | A single both-edge state process can miss the final sample when CS rises before another shift edge; capturing in separate clocks makes RX completion coincide with the sample edge and TX changes coincide with the shift edge. | Use `sample_edge_rise = (CPOL == CPHA)` and `shift_edge_rise = (CPOL != CPHA)`. Each phase selector chooses direct SCLK for rising-edge events and inverted SCLK for falling-edge events; the selector and CPHA change only while the target is disabled, and bit order and word length only while CS is inactive, so all are held for the full frame. FIFO side effects are disabled while CS is inactive. Example: mode 1 (`CPOL=0`, `CPHA=1`) samples on falling edges and shifts on rising edges; the eighth falling edge completes an 8-bit RX word without a ninth edge. See REQ-MODE-011, OP-005, TEST-016, WF-018. Architecture: `figures/block_diagram/ospi_target_split_clock.drawio`; timing: WF-018. |
+| DEC-019 | Confirmed by designer (2026-11-03) | Reset release for target logic when external SCLK may stop while CS is inactive. | Synchronous reset release to external SCLK cannot complete until a target clock edge occurs, so the first frame might start with target state held in reset. | Reuse `m_vlsit_rst_sync` with `i_clk_apb` as the target reset release clock. Asynchronous assertion remains immediate; release is APB-synchronized and shared by target sample/shift state and target FIFOs. The SoC keeps CS inactive until APB reset release is complete. |
+| DEC-020 | Resolved RTL integration decision | Avoid conflicting global and per-transaction lane-format controls. | A global controller format would be unused and cannot describe commands that use different flash lane profiles. | Reserve `ospi_ctrl` bits `[7:5]` as read-as-zero/write-ignored; indirect transactions use `ospi_cmd.format`, and XIP reads use `ospi_xip_cfg.format`. CSR RTL is regenerated from the updated workbook. |
+| DEC-021 | Deferred to the product owner | Market position: low-cost boot and firmware-update controller, or a performance XIP controller. | A performance position needs prefetch or continuous read, DMA and an RX sample delay (section 1.4), which change ports, CSR and the engines. | Not decided. This version is specified without these functions. |
+| DEC-022 | Confirmed by user (2026-12-23) | Scope of the octal extension. | New engine, strobe clock domain, wider pads, new CSR fields; the SoC must provide the strobe delay. | SDR formats 1-1-8, 1-8-8, 8-8-8 and DDR format 8D-8D-8D with 16-bit opcode and a data strobe. |
+| DEC-023 | Confirmed by user (2026-12-23) | One IP for SPI, QSPI and OSPI. | `PARA_SPI_MODE` removes unused pads and logic at elaboration; the register map is the same in every build. | Values 0, 1 and 2, default 2. The encoding and the default were chosen during design. |
+| DEC-024 | Design choice, open for review | 8D-8D-8D output data is centred with `i_clk_serial` only, without a phase-shifted clock. | SCLK of 8D is at most `f_ref / 4`. A higher rate needs a 90-degree clock or a delay line in the output path. | Implemented as described in section 6.7. |
+| DEP-001 | Dependency | External SPI peripheral/flash and its datasheet; system clock/reset controller; SoC pad cells. | Exact command set, SCLK/CS timing, pin muxing and voltage/timing limits depend on the selected platform/device. | Chosen by the integrator. The IP takes the device profile from firmware, so no choice is needed for the RTL. |
+
+## 21. Glossary
+
+| Term / acronym | Definition |
+|---|---|
+| Controller | The SPI-side agent that supplies SCLK and chip select and initiates serial transactions. |
+| Target | The SPI-side agent that receives SCLK and chip select from an external controller and responds to its transaction. |
+| CPOL | Clock polarity; selects the idle level of SCLK for Standard SPI modes 0–3. |
+| CPHA | Clock phase; selects which SCLK edge samples and changes data for Standard SPI modes 0–3. |
+| XIP | Execute in place; CPU reads an external flash through a memory-mapped AXI4 subordinate interface. |
+| 1-1-2 / 1-2-2 / 1-1-4 / 1-4-4 | Command/address/data phase lane counts, in that order. |
+| QPI 4-4-4 | Device-specific Quad Peripheral Interface operation using four serial data lanes for command, address and data phases. |
+| 1-1-8 / 1-8-8 / 8-8-8 | Octal SDR formats: command, address and data lanes, one byte per SCLK period on eight lanes. |
+| 8D-8D-8D | Octal DDR format: opcode, address and data on eight lanes and both SCLK edges. |
+| DQS | Data strobe that the flash sends together with DDR read data. |
+| AXI4 subordinate | AXI endpoint that receives requests from a Manager and returns read/write responses; traditional term: AXI slave. |
+| APB4 Completer | APB endpoint that accepts transfers from a Requester and provides response/data; traditional term: APB slave. |
+
+## 22. References used to shape this template
+
+These sources informed document organization and requirement traceability. Protocol sources and product behavior are listed in Section 2.1 and Section 20; this template does not replace the protocol specifications.
+
+| Reference | Use in this specification |
+|---|---|
+| VLSIT ASIC IP Design Specification Template and VLSIT RTL Design Rule v2 | Section structure, requirement IDs, naming, signal typing, and RTL contract |
+| VLSIT APB-CSR-Generator workbook and generator notes | APB CSR workbook structure and generated register behavior; FIFO side effects are not generated |
+| AMBA APB4 and AMBA AXI4 protocol specifications (REF-009, REF-010) | Bus interface behavior and handshake/response requirements |
+| Synopsys DW_apb_ssi databook (REF-001) | Non-normative enhanced SPI implementation patterns and test ideas; not copied into the specification |
+| Macronix MX25U51245G/54 datasheet (REF-011) | Illustrates QPI 4-4-4 and vendor-specific QPI state transition; not selected as the target device |
+| lowRISC OpenTitan SPI host and SPI device documentation (REF-006, REF-007) | Qualified controller/target architecture and verification references |
+
+1. Arm, *Introducing the Arm architecture*: distinguishes architecture specifications, product-specific Technical Reference Manuals (TRMs), and Configuration/Integration Manuals (CIMs), with CIMs aimed at SoC integration.  
+   [Source link](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Introducing%20the%20Arm%20architecture.pdf)
+2. Arm, *CoreLink SIE-200 System IP for Embedded Technical Reference Manual*, DDI 0571: functional-description example includes function, port list, bus properties, and read/write timing.  
+   [Source link](https://developer.arm.com/documentation/ddi0571/latest/functional-description/ahb5-to-internal-sram-interface-module)
+ 3. Synopsys, *DesignWare DW_axi IP Directory*: background only; the OSPI design does not depend on a DesignWare AXI implementation. [Product directory](https://www.synopsys.com/dw/ipdir.php?c=DW_axi)
+4. Synopsys, *Using DW_ahb_dmac in an AXI Subsystem*: references Databook functional-description and integration-considerations chapters; discusses configuration, interface propagation, subsystem connections, clock assumptions, performance/area trade-offs, and integration.  
+   [Source link](https://www.synopsys.com/dw/dwtb/ahb_dmac/ahb_dmac.html)
+5. Synopsys, *What Is Static Timing Analysis?*: overview of static timing analysis and definitions of false-path and multicycle-path concepts.  
+   [Source link](https://www.synopsys.com/glossary/what-is-static-timing-analysis.html)
+

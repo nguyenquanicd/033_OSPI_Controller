@@ -1,0 +1,406 @@
+{
+ "page_name": "BLOCK_DIAGRAM",
+ "out_name": "ospi_controller_block_diagram.drawio",
+ "library_sha256": "15dfb183e267d2a94f8cab316e01eb3d2e9d2f9c006dc816790a394f4123506c",
+ "table_suffix": "",
+ "layout": {
+  "gap_h": 160,
+  "gap_v": 140,
+  "margin": 200,
+  "block_h": 60
+ },
+ "top": {
+  "frame_label": [
+   "OSPI controller and target",
+   "(m_ospi)"
+  ],
+  "block_label": [
+   "OSPI",
+   "(m_ospi)"
+  ],
+  "block_row": [
+   "m_ospi",
+   "Serial flash and SPI peripheral interface.",
+   "Section 14.2"
+  ]
+ },
+ "frame_row": [
+  "m_ospi frame",
+  "Top module of the IP.",
+  "Section 14.2"
+ ],
+ "frame_interfaces": [
+  "APB",
+  "AXI",
+  "IRQ",
+  "SCKC",
+  "SCKT",
+  "IO",
+  "DQS"
+ ],
+ "blocks": [
+  {
+   "key": "dec",
+   "label": [
+    "APB decode",
+    "(m_ospi_apb_decode)"
+   ],
+   "width": 200,
+   "row": 0,
+   "col": 0,
+   "row_name": "u_apb_decode",
+   "function": "Decodes the CSR and FIFO windows; vetoes a role change while busy.",
+   "source": "Section 14.2"
+  },
+  {
+   "key": "csr",
+   "label": [
+    "CSR bank",
+    "(m_vlsit_csr_ospi)"
+   ],
+   "width": 200,
+   "row": 0,
+   "col": 1,
+   "row_name": "u_csr_ospi",
+   "function": "Generated registers: control, formats, opcode extension, status, interrupts, capability.",
+   "source": "Section 14.2"
+  },
+  {
+   "key": "xip",
+   "label": [
+    "AXI4 XIP",
+    "(m_ospi_axi_xip)"
+   ],
+   "width": 200,
+   "row": 0,
+   "col": 2,
+   "row_name": "u_axi_xip",
+   "function": "Checks read bursts and rejects writes; u_xip_rsp_pack builds the read beats.",
+   "source": "Section 14.2"
+  },
+  {
+   "key": "fifo",
+   "label": [
+    "Controller FIFOs",
+    "(m_ospi_async_fifo)"
+   ],
+   "width": 200,
+   "row": 1,
+   "col": 0,
+   "row_name": "u_ctrl_tx_fifo, u_ctrl_rx_fifo",
+   "function": "TX and RX dual-clock queues between APB and the serial clock.",
+   "source": "Section 14.2"
+  },
+  {
+   "key": "ind",
+   "label": [
+    "Indirect command",
+    "(m_ospi_indirect)"
+   ],
+   "width": 200,
+   "row": 1,
+   "col": 1,
+   "row_name": "u_indirect",
+   "function": "Takes a snapshot of one software command and reports its result.",
+   "source": "Section 14.2"
+  },
+  {
+   "key": "cdc",
+   "label": [
+    "CDC and arbiter",
+    "(m_ospi_cdc, m_ospi_arbiter)"
+   ],
+   "width": 280,
+   "row": 1,
+   "col": 2,
+   "row_name": "u_cdc, u_xip_serial, u_arb",
+   "function": "Mailboxes, XIP response FIFO, and round-robin between XIP and indirect commands.",
+   "source": "Section 14.2"
+  },
+  {
+   "key": "tgt",
+   "label": [
+    "Target engine",
+    "(m_ospi_target_engine)"
+   ],
+   "width": 220,
+   "row": 2,
+   "col": 0,
+   "row_name": "u_target_engine",
+   "function": "One-lane SPI target clocked by the external SCLK, with its own TX and RX FIFOs.",
+   "source": "Section 14.2"
+  },
+  {
+   "key": "mux",
+   "label": [
+    "Pin mux",
+    "(m_ospi_pin_mux)"
+   ],
+   "width": 200,
+   "row": 2,
+   "col": 1,
+   "row_name": "u_pin_mux",
+   "function": "Gives the IO pads to the controller or to the target.",
+   "source": "Section 14.2"
+  },
+  {
+   "key": "core",
+   "label": [
+    "Controller core",
+    "(m_ospi_ctrl_core)"
+   ],
+   "width": 200,
+   "row": 2,
+   "col": 2,
+   "row_name": "u_ctrl_core",
+   "function": "SDR engine for one to eight lanes; with PARA_SPI_MODE = 2 also the 8D engine and the strobe capture buffer.",
+   "source": "Section 14.2"
+  }
+ ],
+ "connectors": [
+  {
+   "id": "APBC",
+   "src": "dec",
+   "src_side": "R",
+   "dst": "csr",
+   "dst_side": "L"
+  },
+  {
+   "id": "FWIN",
+   "src": "dec",
+   "src_side": "B",
+   "dst": "fifo",
+   "dst_side": "T"
+  },
+  {
+   "id": "CMD",
+   "src": "csr",
+   "src_side": "B",
+   "dst": "ind",
+   "dst_side": "T"
+  },
+  {
+   "id": "INDQ",
+   "src": "ind",
+   "src_side": "R",
+   "dst": "cdc",
+   "dst_side": "L"
+  },
+  {
+   "id": "XIPQ",
+   "src": "xip",
+   "src_side": "B",
+   "dst": "cdc",
+   "dst_side": "T"
+  },
+  {
+   "id": "GRNT",
+   "src": "cdc",
+   "src_side": "B",
+   "dst": "core",
+   "dst_side": "T"
+  },
+  {
+   "id": "CPIN",
+   "src": "core",
+   "src_side": "L",
+   "dst": "mux",
+   "dst_side": "R"
+  },
+  {
+   "id": "TPIN",
+   "src": "tgt",
+   "src_side": "R",
+   "dst": "mux",
+   "dst_side": "L"
+  }
+ ],
+ "externals": [
+  {
+   "id": "APB",
+   "block": "dec",
+   "side": "L",
+   "dir": "in",
+   "pos": 0,
+   "text": [
+    "APB",
+    "APB4 bus"
+   ]
+  },
+  {
+   "id": "IRQ",
+   "block": "csr",
+   "side": "T",
+   "dir": "out",
+   "pos": 0,
+   "text": [
+    "IRQ",
+    "o_int_ospi"
+   ]
+  },
+  {
+   "id": "AXI",
+   "block": "xip",
+   "side": "R",
+   "dir": "in",
+   "pos": 0,
+   "text": [
+    "AXI",
+    "AXI4 read host"
+   ]
+  },
+  {
+   "id": "SCKT",
+   "block": "tgt",
+   "side": "L",
+   "dir": "in",
+   "pos": 0,
+   "text": [
+    "SCKT",
+    "external SCLK, CS"
+   ]
+  },
+  {
+   "id": "IO",
+   "block": "mux",
+   "side": "B",
+   "dir": "out",
+   "pos": 0,
+   "text": [
+    "IO",
+    "IO[7:0]"
+   ]
+  },
+  {
+   "id": "SCKC",
+   "block": "core",
+   "side": "R",
+   "dir": "out",
+   "pos": 0,
+   "text": [
+    "SCKC",
+    "SCLK, CS outputs"
+   ]
+  },
+  {
+   "id": "DQS",
+   "block": "core",
+   "side": "B",
+   "dir": "in",
+   "pos": 0,
+   "text": [
+    "DQS",
+    "i_spi_dqs"
+   ]
+  }
+ ],
+ "nets": [],
+ "interfaces": [
+  {
+   "id": "APB",
+   "name": "Register and FIFO access",
+   "category": "APB",
+   "active": "SoC -> APB decode",
+   "signals": "APB4, 32-bit data, 16-bit address."
+  },
+  {
+   "id": "AXI",
+   "name": "XIP window",
+   "category": "AXI",
+   "active": "SoC -> AXI4 XIP",
+   "signals": "AXI4 subordinate; reads only, writes return SLVERR."
+  },
+  {
+   "id": "IRQ",
+   "name": "Interrupt",
+   "category": "IRQ",
+   "active": "CSR -> SoC",
+   "signals": "One active-high level."
+  },
+  {
+   "id": "SCKC",
+   "name": "Controller clock and selects",
+   "category": "custom",
+   "active": "Controller core -> flash",
+   "signals": "o_clk_spi_ctrl, o_spi_cs_ctrl_n."
+  },
+  {
+   "id": "SCKT",
+   "name": "Target clock and select",
+   "category": "custom",
+   "active": "External controller -> target engine",
+   "signals": "i_clk_spi_tgt, i_spi_cs_tgt_n."
+  },
+  {
+   "id": "IO",
+   "name": "Serial data pads",
+   "category": "custom",
+   "active": "Pin mux <-> pads",
+   "signals": "i_spi_io_i, o_spi_io_o, o_spi_io_oe; 2, 4 or 8 lanes by PARA_SPI_MODE."
+  },
+  {
+   "id": "DQS",
+   "name": "Read data strobe",
+   "category": "custom",
+   "active": "Flash -> controller core",
+   "signals": "i_spi_dqs, centred by the SoC; used by 8D-8D-8D only."
+  },
+  {
+   "id": "APBC",
+   "name": "CSR access",
+   "category": "APB",
+   "active": "APB decode -> CSR bank",
+   "signals": "Decoded APB transfer."
+  },
+  {
+   "id": "FWIN",
+   "name": "FIFO windows",
+   "category": "custom",
+   "active": "APB decode -> FIFOs",
+   "signals": "TX push 0x1000, RX pop 0x1004; the head window 0x1008 goes to the target."
+  },
+  {
+   "id": "CMD",
+   "name": "Command fields",
+   "category": "custom",
+   "active": "CSR bank -> indirect command",
+   "signals": "Opcode, extension, format, address, length, start."
+  },
+  {
+   "id": "INDQ",
+   "name": "Indirect request and result",
+   "category": "custom",
+   "active": "Indirect command -> CDC",
+   "signals": "Two mailboxes, one per direction."
+  },
+  {
+   "id": "XIPQ",
+   "name": "XIP request and response",
+   "category": "custom",
+   "active": "AXI4 XIP -> CDC",
+   "signals": "Request mailbox; response FIFO back."
+  },
+  {
+   "id": "GRNT",
+   "name": "Granted command",
+   "category": "custom",
+   "active": "Arbiter -> controller core",
+   "signals": "Command bundle; busy, done and error results back."
+  },
+  {
+   "id": "CPIN",
+   "name": "Controller data pins",
+   "category": "custom",
+   "active": "Controller core -> pin mux",
+   "signals": "Eight data and enable bits."
+  },
+  {
+   "id": "TPIN",
+   "name": "Target data pins",
+   "category": "custom",
+   "active": "Target engine -> pin mux",
+   "signals": "IO1 data and enable."
+  }
+ ],
+ "legend_note": "Clocks, resets, scan pins and the configuration mailboxes are not drawn. The controller FIFOs also connect to the controller core. Arrows show the request direction."
+}

@@ -1,0 +1,797 @@
+{
+    "Project": "OSPI_Controller",
+    "Module": "JSON debug file",
+    "Function": "Used to check the configuration after generation",
+    "Author": "Nguyen Quan (user)",
+    "Generator": "HP",
+    "Generator version": "3.7",
+    "Page": "VLSI Technology",
+    "Table - Configuration": [
+        {
+            "Module Name": "m_vlsit_csr_ospi",
+            "Address Width": "16",
+            "Data Width": "32",
+            "Protocol": "APB4",
+            "Asynchronous": "0",
+            "Strobe Mode": "HONOR",
+            "AXI Outstanding Mode": "SINGLE",
+            "AXI Read Depth": "2",
+            "AXI Write Depth": "2",
+            "AHB Endian": "LITTLE",
+            "Register Event Sideband": "0"
+        }
+    ],
+    "Table - Register Definition": [
+        {
+            "Register Name": "ospi_ctrl",
+            "Offset": "0x0000",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI control register. Enables the serial engine and selects role, clock polarity and phase, and bit order.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:8]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[7:5]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "lsb_first",
+                    "Bit Type": "rw",
+                    "Bit Field": "[4]",
+                    "Reset Value": "0x0",
+                    "Description": "Bit order. Selects whether the serial engine transfers the most or least significant bit first. Applies to Standard SPI words; multi-lane ordering follows the selected flash profile.\n\nUsage: Program before starting a Standard SPI transfer.\n\nValues:\n0x0 MSB first (reset value);\n0x1 LSB first.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "cpha",
+                    "Bit Type": "rw",
+                    "Bit Field": "[3]",
+                    "Reset Value": "0x0",
+                    "Description": "Clock phase. Selects the sampling edge relative to the configured SCLK polarity. Used with cpol to select Standard SPI mode 0 through mode 3.\n\nUsage: Program while idle before starting a transfer.\n\nValues:\n0x0 sample on the leading edge;\n0x1 sample on the trailing edge.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "cpol",
+                    "Bit Type": "rw",
+                    "Bit Field": "[2]",
+                    "Reset Value": "0x0",
+                    "Description": "Clock polarity. Selects the idle level of SCLK in Standard SPI modes. Used with cpha to select Standard SPI mode 0 through mode 3.\n\nUsage: Program while idle before starting a transfer.\n\nValues:\n0x0 SCLK idle low;\n0x1 SCLK idle high.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "role",
+                    "Bit Type": "rw",
+                    "Bit Field": "[1]",
+                    "Reset Value": "0x0",
+                    "Description": "OSPI role. Selects controller or Standard SPI target operation for the shared engine. Dual-SPI, Quad-SPI and QPI formats are controller-only.\n\nUsage: Change only while the engine is idle.\n\nValues:\n0x0 controller (reset value);\n0x1 Standard SPI target.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "en",
+                    "Bit Type": "rw",
+                    "Bit Field": "[0]",
+                    "Reset Value": "0x0",
+                    "Description": "OSPI enable. Allows the shared serial engine to accept a controller or target operation. A value of zero keeps the engine disabled and serial outputs inactive.\n\nUsage: Set after role and transfer configuration are programmed; clear only after the engine is idle.\n\nValues:\n0x0 disabled (reset value);\n0x1 enabled.\n\nUnit: none.\n\nLimits: none."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_clkdiv",
+            "Offset": "0x0004",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x0000FFFF",
+            "Description": "OSPI clock divider register. Controls controller SCLK frequency from the selected reference clock.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:16]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "divisor",
+                    "Bit Type": "rw",
+                    "Bit Field": "[15:0]",
+                    "Reset Value": "0xFFFF",
+                    "Description": "SCLK divisor. Sets the controller clock period as two reference-clock periods times divisor plus one. Program for the selected flash speed before enabling XIP or a controller transfer.\n\nUsage: A larger value produces a lower SCLK frequency.\n\nValues:\n0x0 to 0xFFFF valid divisor encodings;\n0xFFFF slowest setting (reset value).\n\nUnit: reference-clock cycles.\n\nLimits: SCLK = f_ref / (2 x (divisor + 1)); maximum rate still requires a selected clock and flash profile.."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_frame",
+            "Offset": "0x0008",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000007",
+            "Description": "OSPI frame register. Selects the Standard SPI word length.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:6]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "word_len_m1",
+                    "Bit Type": "rw",
+                    "Bit Field": "[5:0]",
+                    "Reset Value": "0x7",
+                    "Description": "Word length minus one. Encodes a Standard SPI transfer word from 4 through 32 bits. Write N minus one to request an N-bit word.\n\nUsage: Program while idle before starting a transfer.\n\nValues:\n0x3 to 0x1F encode 4 to 32 bits;\n0x7 encodes 8 bits (reset value);\n0x0 to 0x2 reserved.\n\nUnit: bits.\n\nLimits: Valid encoded values are 3 through 31 inclusive.."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_xip_cfg",
+            "Offset": "0x000c",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000300",
+            "Description": "OSPI XIP configuration register. Selects a flash read opcode and its command framing for memory-mapped reads.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "ddr",
+                    "Bit Type": "rw",
+                    "Bit Field": "[30]",
+                    "Reset Value": "0x0",
+                    "Description": "Double data rate. Transfers opcode, address and data on both SCLK edges (8D-8D-8D) and samples read data with the data strobe i_spi_dqs.\n\nUsage: Set before enabling XIP; the flash must already be in its octal DDR mode.\n\nValues:\n0x0 single data rate (reset value);\n0x1 double data rate.\n\nUnit: none.\n\nLimits: requires octal = 1, format = 5, the opcode extension enabled, cpol = cpha = 0, most significant bit first, 8-bit words, divisor at least 1, no address or a four-byte address, and a dummy count of at least 1 for reads; other settings are refused with fl_err; the XIP mode-bit count must be 0."
+                },
+                {
+                    "Bit Name": "octal",
+                    "Bit Type": "rw",
+                    "Bit Field": "[29]",
+                    "Reset Value": "0x0",
+                    "Description": "Octal lanes. Doubles every four-lane phase of the selected format to eight lanes: format 3 becomes 1-1-8, format 4 becomes 1-8-8 and format 5 becomes 8-8-8.\n\nUsage: Set before enabling XIP.\n\nValues:\n0x0 formats 3 to 5 use four lanes (reset value);\n0x1 formats 3 to 5 use eight lanes.\n\nUnit: none.\n\nLimits: requires PARA_SPI_MODE = 2; with format 0 to 2, or in a build without octal support, the command is refused with fl_err."
+                },
+                {
+                    "Bit Name": "dummy_cyc",
+                    "Bit Type": "rw",
+                    "Bit Field": "[28:21]",
+                    "Reset Value": "0x0",
+                    "Description": "Dummy-cycle count. Selects idle serial clock cycles between the address/mode phase and returned flash data. Firmware programs the number required by the selected NOR read opcode and clock rate.\n\nUsage: Set before enabling XIP.\n\nValues:\n0x0 to 0xFF dummy cycles.\n\nUnit: SCLK cycles.\n\nLimits: Exact interpretation for dual/quad data rates depends on the selected flash profile.."
+                },
+                {
+                    "Bit Name": "format",
+                    "Bit Type": "rw",
+                    "Bit Field": "[20:18]",
+                    "Reset Value": "0x0",
+                    "Description": "XIP lane format. Selects the configured command/address/data lane pattern used for reads. Must match the currently configured flash state; firmware enters or exits QPI separately through indirect commands.\n\nUsage: Set before enabling XIP.\n\nValues:\n0x0 1-1-1;\n0x1 1-1-2;\n0x2 1-2-2;\n0x3 1-1-4;\n0x4 1-4-4;\n0x5 4-4-4;\n0x6 to 0x7 reserved.\n\nUnit: none.\n\nLimits: formats 1 to 5 need PARA_SPI_MODE of at least 1. The octal bit doubles the four-lane phases of formats 3 to 5."
+                },
+                {
+                    "Bit Name": "addr_bytes",
+                    "Bit Type": "rw",
+                    "Bit Field": "[17:16]",
+                    "Reset Value": "0x0",
+                    "Description": "Address byte count. Selects three-byte or four-byte flash addressing for XIP requests. Firmware selects this based on the flash capacity and address-mode configuration.\n\nUsage: Set before enabling XIP.\n\nValues:\n0x0 three address bytes (reset value);\n0x1 four address bytes;\n0x2 to 0x3 reserved; an XIP read returns SLVERR.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "opcode",
+                    "Bit Type": "rw",
+                    "Bit Field": "[15:8]",
+                    "Reset Value": "0x03",
+                    "Description": "Read opcode. Selects the flash-specific instruction byte for XIP reads. Firmware programs the opcode required by the identified NOR device.\n\nUsage: Set before enabling XIP.\n\nValues:\n0x00 to 0xFF flash-defined instruction values;\n0x03 is a conservative single-lane read example (reset value).\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[7:1]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "en",
+                    "Bit Type": "rw",
+                    "Bit Field": "[0]",
+                    "Reset Value": "0x0",
+                    "Description": "XIP enable. Allows AXI4 reads to be translated into flash read transactions. Enable only after firmware configures and verifies the attached NOR flash profile.\n\nUsage: Clear before changing the read profile or entering target role.\n\nValues:\n0x0 XIP disabled (reset value);\n0x1 XIP enabled.\n\nUnit: none.\n\nLimits: none."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_xip_mode",
+            "Offset": "0x0010",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI XIP mode register. Supplies optional mode bits that some NOR read commands require.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:13]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "mode_count",
+                    "Bit Type": "rw",
+                    "Bit Field": "[12:8]",
+                    "Reset Value": "0x0",
+                    "Description": "Mode-bit count. Selects how many low-order mode_value bits are transmitted. Zero disables the mode-bit phase; nonzero values are sent most-significant selected bit first.\n\nUsage: Set before enabling XIP.\n\nValues:\n0x0 no mode bits;\n0x1 to 0x8 transmit one to eight bits;\n0x9 to 0x1F reserved.\n\nUnit: bits.\n\nLimits: Count shall not exceed eight.."
+                },
+                {
+                    "Bit Name": "mode_value",
+                    "Bit Type": "rw",
+                    "Bit Field": "[7:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Mode-bit value. Supplies up to eight optional mode bits after the flash address phase. Use with mode_count for a flash command whose datasheet defines mode bits.\n\nUsage: Set before enabling XIP.\n\nValues:\n0x00 to 0xFF; reset value is zero.\n\nUnit: none.\n\nLimits: none."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_cmd",
+            "Offset": "0x0014",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI indirect command register. Programs an arbitrary flash command and starts an indirect transaction.",
+            "Bits": [
+                {
+                    "Bit Name": "start",
+                    "Bit Type": "rwi",
+                    "Bit Field": "[31]",
+                    "Reset Value": "0x0",
+                    "Description": "Start request. Starts the programmed indirect transaction and is cleared by hardware when accepted. All command, address, length and FIFO data must be ready before software sets this bit.\n\nUsage: Write one only while idle; hardware clears it when the request is accepted.\n\nValues:\n0x0 no request (reset value);\n0x1 request operation.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[30:24]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "ddr",
+                    "Bit Type": "rw",
+                    "Bit Field": "[23]",
+                    "Reset Value": "0x0",
+                    "Description": "Double data rate. Transfers opcode, address and data on both SCLK edges (8D-8D-8D) and samples read data with the data strobe i_spi_dqs.\n\nUsage: Program before setting start; the flash must already be in its octal DDR mode.\n\nValues:\n0x0 single data rate (reset value);\n0x1 double data rate.\n\nUnit: none.\n\nLimits: requires octal = 1, format = 5, the opcode extension enabled, cpol = cpha = 0, most significant bit first, 8-bit words, divisor at least 1, no address or a four-byte address, and a dummy count of at least 1 for reads; other settings are refused with fl_err; a DDR write needs an even address and an even byte count."
+                },
+                {
+                    "Bit Name": "octal",
+                    "Bit Type": "rw",
+                    "Bit Field": "[22]",
+                    "Reset Value": "0x0",
+                    "Description": "Octal lanes. Doubles every four-lane phase of the selected format to eight lanes: format 3 becomes 1-1-8, format 4 becomes 1-8-8 and format 5 becomes 8-8-8.\n\nUsage: Program before setting start.\n\nValues:\n0x0 formats 3 to 5 use four lanes (reset value);\n0x1 formats 3 to 5 use eight lanes.\n\nUnit: none.\n\nLimits: requires PARA_SPI_MODE = 2; with format 0 to 2, or in a build without octal support, the command is refused with fl_err."
+                },
+                {
+                    "Bit Name": "rd",
+                    "Bit Type": "rw",
+                    "Bit Field": "[21]",
+                    "Reset Value": "0x0",
+                    "Description": "Data direction. Selects whether the indirect operation receives or transmits data after the command/address phases. Read data is written to the RX FIFO; transmit data is consumed from the TX FIFO.\n\nUsage: Program before setting start.\n\nValues:\n0x0 transmit data (reset value);\n0x1 receive data.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "dummy_cyc",
+                    "Bit Type": "rw",
+                    "Bit Field": "[20:13]",
+                    "Reset Value": "0x0",
+                    "Description": "Indirect dummy-cycle count. Selects idle serial clock cycles after the opcode, address and mode phases. Applies to every indirect command: reads, writes and commands without data.\n\nUsage: Program before setting start. Set 0 for every command that has no dummy cycles in the flash datasheet, such as page program; a value left from a read delays the write data and corrupts it.\n\nValues:\n0x0 to 0xFF SCLK cycles.\n\nUnit: SCLK cycles.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "addr_bytes",
+                    "Bit Type": "rw",
+                    "Bit Field": "[12:11]",
+                    "Reset Value": "0x0",
+                    "Description": "Indirect address byte count. Selects no address, three-byte address or four-byte address. Use the encoding required by the chosen flash instruction.\n\nUsage: Program before setting start.\n\nValues:\n0x0 no address;\n0x1 three address bytes;\n0x2 four address bytes;\n0x3 reserved.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "format",
+                    "Bit Type": "rw",
+                    "Bit Field": "[10:8]",
+                    "Reset Value": "0x0",
+                    "Description": "Indirect lane format. Selects one of the supported command/address/data lane patterns. Use for standard, dual, quad and QPI indirect transactions in controller role.\n\nUsage: Program before setting start.\n\nValues:\n0x0 1-1-1;\n0x1 1-1-2;\n0x2 1-2-2;\n0x3 1-1-4;\n0x4 1-4-4;\n0x5 4-4-4;\n0x6 to 0x7 reserved.\n\nUnit: none.\n\nLimits: formats 1 to 5 need PARA_SPI_MODE of at least 1. The octal bit doubles the four-lane phases of formats 3 to 5."
+                },
+                {
+                    "Bit Name": "opcode",
+                    "Bit Type": "rw",
+                    "Bit Field": "[7:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Indirect opcode. Selects the flash instruction used by the software-started operation. Supports device-specific read, program, erase, status and QPI entry/exit instructions.\n\nUsage: Program before setting start.\n\nValues:\n0x00 to 0xFF flash-defined instruction values.\n\nUnit: none.\n\nLimits: none."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_addr",
+            "Offset": "0x0018",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI indirect address register. Holds the flash address for the next indirect operation.",
+            "Bits": [
+                {
+                    "Bit Name": "addr",
+                    "Bit Type": "rw",
+                    "Bit Field": "[31:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Flash address. Selects the byte address used by an indirect command with an address phase. Only the low-order bytes selected by addr_bytes are transmitted.\n\nUsage: Program before setting ospi_cmd.start.\n\nValues:\n0x00000000 to 0xFFFFFFFF flash byte address.\n\nUnit: bytes.\n\nLimits: Address range beyond the selected device capacity is invalid.."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_len",
+            "Offset": "0x001c",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI indirect length register. Selects the number of bytes transferred in the data phase.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:16]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "byte_count",
+                    "Bit Type": "rw",
+                    "Bit Field": "[15:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Data count. Sets the length of an indirect data phase: payload bytes when ospi_frame.word_len_m1 is 7, otherwise words of word_len_m1 + 1 bits (format 1-1-1 only). Program TX FIFO before a transmit operation; drain RX FIFO after a receive operation.\n\nUsage: Set before ospi_cmd.start.\n\nValues:\n0x0000 no payload;\n0x0001 to 0xFFFF payload bytes or words.\n\nUnit: bytes or words, selected by ospi_frame.word_len_m1.\n\nLimits: Software keeps up with the FIFO; the command aborts on TX underflow or RX overflow."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_sts",
+            "Offset": "0x0020",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000014",
+            "Description": "OSPI status register. Reports the current engine and FIFO state to software.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:8]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "err_code",
+                    "Bit Type": "ro",
+                    "Bit Field": "[7:5]",
+                    "Reset Value": "0x0",
+                    "Description": "Error code. Reports the last selected command-engine or FIFO error class. Software reads the code with ospi_irq_raw and command status.\n\nUsage: Reset or a new operation clears the code according to the resolved error policy.\n\nValues:\n0x0 no error;\n0x1 command/profile error;\n0x2 TX FIFO error;\n0x3 RX FIFO error;\n0x4 flash error;\n0x5 to 0x7 reserved.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "rx_empty",
+                    "Bit Type": "ro",
+                    "Bit Field": "[4]",
+                    "Reset Value": "0x1",
+                    "Description": "Receive FIFO empty. Indicates that no received data word is available. Software reads the RX FIFO only when data is available.\n\nUsage: Reflects the live FIFO empty condition.\n\nValues:\n0x0 has data;\n0x1 empty (reset value).\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "rx_full",
+                    "Bit Type": "ro",
+                    "Bit Field": "[3]",
+                    "Reset Value": "0x0",
+                    "Description": "Receive FIFO full. Indicates that no additional RX data word can be stored. Software drains the RX FIFO to avoid receive overflow.\n\nUsage: Reflects the live FIFO full condition.\n\nValues:\n0x0 not full;\n0x1 full.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "tx_empty",
+                    "Bit Type": "ro",
+                    "Bit Field": "[2]",
+                    "Reset Value": "0x1",
+                    "Description": "Transmit FIFO empty. Indicates that no queued TX data word is available. Software uses this status to refill or verify the transmit FIFO.\n\nUsage: Reflects the live FIFO empty condition.\n\nValues:\n0x0 has data;\n0x1 empty (reset value).\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "tx_full",
+                    "Bit Type": "ro",
+                    "Bit Field": "[1]",
+                    "Reset Value": "0x0",
+                    "Description": "Transmit FIFO full. Indicates that no additional TX data word can be accepted. Software uses this status before writing the TX FIFO data window.\n\nUsage: Reflects the live FIFO full condition.\n\nValues:\n0x0 not full;\n0x1 full.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "busy",
+                    "Bit Type": "ro",
+                    "Bit Field": "[0]",
+                    "Reset Value": "0x0",
+                    "Description": "Engine busy. Software waits for zero before changing role or transfer configuration.\n\nUsage: Asserted while at least one of these is true: an indirect command is pending or running; the serial engine or its arbiter is active; an XIP read burst is active; the IP is in target role and the target chip select is active.\n\nValues:\n0x0 idle;\n0x1 busy.\n\nUnit: none.\n\nLimits: sources of the serial, AXI and target domains reach this bit through synchronizers, a few APB clock cycles after the event."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_irq_raw",
+            "Offset": "0x0024",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI raw interrupt register. Contains sticky hardware event flags.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:4]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "fl_err",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[3]",
+                    "Reset Value": "0x0",
+                    "Description": "Command or configuration error event. An indirect command was invalid, was started when the IP could not accept it, or was flushed; a role change was refused because the IP was busy; or a target frame used an illegal word length. It does not indicate external flash busy, program/erase failure, or vendor-specific status.\n\nUsage: Hardware sets this sticky event flag; software clears it by writing one to this bit.\n\nValues:\n0x0 event not pending;\n0x1 event pending.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "rx_err",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[2]",
+                    "Reset Value": "0x0",
+                    "Description": "Receive FIFO error event. A received word was lost because the RX FIFO was full, or a target frame ended in the middle of a word. XIP reads do not set it.\n\nUsage: Hardware sets this sticky event flag; software clears it by writing one to this bit.\n\nValues:\n0x0 event not pending;\n0x1 event pending.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "tx_err",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[1]",
+                    "Reset Value": "0x0",
+                    "Description": "Transmit FIFO error event. A transmit word was due in an indirect write or in a target frame and no data was available.\n\nUsage: Hardware sets this sticky event flag; software clears it by writing one to this bit.\n\nValues:\n0x0 event not pending;\n0x1 event pending.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "done",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[0]",
+                    "Reset Value": "0x0",
+                    "Description": "Command completion event. An indirect command finished without error; or, in target role, the target chip select rose after a frame with a legal word length. XIP reads do not set it.\n\nUsage: Hardware sets this sticky event flag; software clears it by writing one to this bit.\n\nValues:\n0x0 event not pending;\n0x1 event pending.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_irq_en",
+            "Offset": "0x0028",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI interrupt enable register. Enables selected raw events for the external interrupt output.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:4]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "fl_err",
+                    "Bit Type": "rw",
+                    "Bit Field": "[3]",
+                    "Reset Value": "0x0",
+                    "Description": "Command or configuration error event. An indirect command was invalid, was started when the IP could not accept it, or was flushed; a role change was refused because the IP was busy; or a target frame used an illegal word length. It does not indicate external flash busy, program/erase failure, or vendor-specific status.\n\nUsage: Set one to allow this pending IP-detected event to contribute to the level-sensitive OSPI interrupt output.\n\nValues:\n0x0 event masked (reset value);\n0x1 event enabled.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "rx_err",
+                    "Bit Type": "rw",
+                    "Bit Field": "[2]",
+                    "Reset Value": "0x0",
+                    "Description": "Receive FIFO error event. A received word was lost because the RX FIFO was full, or a target frame ended in the middle of a word. XIP reads do not set it.\n\nUsage: Set one to allow this pending event to contribute to the level-sensitive OSPI interrupt output.\n\nValues:\n0x0 event masked (reset value);\n0x1 event enabled.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "tx_err",
+                    "Bit Type": "rw",
+                    "Bit Field": "[1]",
+                    "Reset Value": "0x0",
+                    "Description": "Transmit FIFO error event. A transmit word was due in an indirect write or in a target frame and no data was available.\n\nUsage: Set one to allow this pending event to contribute to the level-sensitive OSPI interrupt output.\n\nValues:\n0x0 event masked (reset value);\n0x1 event enabled.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "done",
+                    "Bit Type": "rw",
+                    "Bit Field": "[0]",
+                    "Reset Value": "0x0",
+                    "Description": "Command completion event. An indirect command finished without error; or, in target role, the target chip select rose after a frame with a legal word length. XIP reads do not set it.\n\nUsage: Set one to allow this pending event to contribute to the level-sensitive OSPI interrupt output.\n\nValues:\n0x0 event masked (reset value);\n0x1 event enabled.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_irq_inj",
+            "Offset": "0x002c",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI interrupt injection register. Injects rising-edge test events into the raw event state.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:4]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "fl_err",
+                    "Bit Type": "rw",
+                    "Bit Field": "[3]",
+                    "Reset Value": "0x0",
+                    "Description": "Command or configuration error event. An indirect command was invalid, was started when the IP could not accept it, or was flushed; a role change was refused because the IP was busy; or a target frame used an illegal word length. It does not indicate external flash busy, program/erase failure, or vendor-specific status.\n\nUsage: Software writes zero and then one to inject a rising-edge test event into the corresponding raw event bit.\n\nValues:\n0x0 no injection (reset value);\n0x1 rising-edge injection request.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "rx_err",
+                    "Bit Type": "rw",
+                    "Bit Field": "[2]",
+                    "Reset Value": "0x0",
+                    "Description": "Receive FIFO error event. A received word was lost because the RX FIFO was full, or a target frame ended in the middle of a word. XIP reads do not set it.\n\nUsage: Software writes zero and then one to inject a rising-edge test event into the corresponding raw event bit.\n\nValues:\n0x0 no injection (reset value);\n0x1 rising-edge injection request.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "tx_err",
+                    "Bit Type": "rw",
+                    "Bit Field": "[1]",
+                    "Reset Value": "0x0",
+                    "Description": "Transmit FIFO error event. A transmit word was due in an indirect write or in a target frame and no data was available.\n\nUsage: Software writes zero and then one to inject a rising-edge test event into the corresponding raw event bit.\n\nValues:\n0x0 no injection (reset value);\n0x1 rising-edge injection request.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "done",
+                    "Bit Type": "rw",
+                    "Bit Field": "[0]",
+                    "Reset Value": "0x0",
+                    "Description": "Command completion event. An indirect command finished without error; or, in target role, the target chip select rose after a frame with a legal word length. XIP reads do not set it.\n\nUsage: Software writes zero and then one to inject a rising-edge test event into the corresponding raw event bit.\n\nValues:\n0x0 no injection (reset value);\n0x1 rising-edge injection request.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_irq_sts",
+            "Offset": "0x0030",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI interrupt status register. Reports enabled pending interrupt events.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:4]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "fl_err",
+                    "Bit Type": "ro",
+                    "Bit Field": "[3]",
+                    "Reset Value": "0x0",
+                    "Description": "Command or configuration error event. An indirect command was invalid, was started when the IP could not accept it, or was flushed; a role change was refused because the IP was busy; or a target frame used an illegal word length. It does not indicate external flash busy, program/erase failure, or vendor-specific status.\n\nUsage: Read this bit to see whether the matching event is pending and enabled at the OSPI interrupt output.\n\nValues:\n0x0 no enabled pending event;\n0x1 enabled event pending.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "rx_err",
+                    "Bit Type": "ro",
+                    "Bit Field": "[2]",
+                    "Reset Value": "0x0",
+                    "Description": "Receive FIFO error event. A received word was lost because the RX FIFO was full, or a target frame ended in the middle of a word. XIP reads do not set it.\n\nUsage: Read this bit to see whether the matching event is pending and enabled at the OSPI interrupt output.\n\nValues:\n0x0 no enabled pending event;\n0x1 enabled event pending.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "tx_err",
+                    "Bit Type": "ro",
+                    "Bit Field": "[1]",
+                    "Reset Value": "0x0",
+                    "Description": "Transmit FIFO error event. A transmit word was due in an indirect write or in a target frame and no data was available.\n\nUsage: Read this bit to see whether the matching event is pending and enabled at the OSPI interrupt output.\n\nValues:\n0x0 no enabled pending event;\n0x1 enabled event pending.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                },
+                {
+                    "Bit Name": "done",
+                    "Bit Type": "ro",
+                    "Bit Field": "[0]",
+                    "Reset Value": "0x0",
+                    "Description": "Command completion event. An indirect command finished without error; or, in target role, the target chip select rose after a frame with a legal word length. XIP reads do not set it.\n\nUsage: Read this bit to see whether the matching event is pending and enabled at the OSPI interrupt output.\n\nValues:\n0x0 no enabled pending event;\n0x1 enabled event pending.\n\nUnit: none.\n\nLimits: event meaning is as defined by the IP specification."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_cs_cfg",
+            "Offset": "0x0034",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI chip-select configuration register. Selects a controller flash chip and its inactive timing.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:28]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "cs_high",
+                    "Bit Type": "rw",
+                    "Bit Field": "[27:20]",
+                    "Reset Value": "0x0",
+                    "Description": "Chip-select inactive delay. Sets the minimum reference-clock cycles between controller transactions.\n\nUsage: Program for the selected flash timing before a controller operation.\n\nValues:\n0x0 to 0xFF delay cycles.\n\nUnit: reference-clock cycles.\n\nLimits: Timing requirements depend on the selected flash datasheet."
+                },
+                {
+                    "Bit Name": "cs_hold",
+                    "Bit Type": "rw",
+                    "Bit Field": "[19:12]",
+                    "Reset Value": "0x0",
+                    "Description": "Chip-select hold delay. Sets reference-clock cycles from the final SCLK edge to CS deassertion.\n\nUsage: Program for the selected flash timing before a controller operation.\n\nValues:\n0x0 to 0xFF delay cycles.\n\nUnit: reference-clock cycles.\n\nLimits: Timing requirements depend on the selected flash datasheet."
+                },
+                {
+                    "Bit Name": "cs_setup",
+                    "Bit Type": "rw",
+                    "Bit Field": "[11:4]",
+                    "Reset Value": "0x0",
+                    "Description": "Chip-select setup delay. Sets reference-clock cycles from CS assertion to the first SCLK edge.\n\nUsage: Program for the selected flash timing before a controller operation.\n\nValues:\n0x0 to 0xFF delay cycles.\n\nUnit: reference-clock cycles.\n\nLimits: Timing requirements depend on the selected flash datasheet."
+                },
+                {
+                    "Bit Name": "cs_sel",
+                    "Bit Type": "rw",
+                    "Bit Field": "[3:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Controller chip-select index. Selects one of the parameterized controller CS outputs.\n\nUsage: Program while idle; the value must be less than PARA_NUM_CS.\n\nValues:\n0x0 to 0xF controller chip-select index.\n\nUnit: index.\n\nLimits: Legal index range depends on PARA_NUM_CS."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_id",
+            "Offset": "0x0038",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x4F530100",
+            "Description": "OSPI identification register. Reports the IP code and the RTL version.",
+            "Bits": [
+                {
+                    "Bit Name": "ip_id",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:16]",
+                    "Reset Value": "0x4F53",
+                    "Description": "IP code. Identifies this IP to software.\n\nUsage: Read at start-up to check that the OSPI controller is present.\n\nValues:\n0x4F53 ASCII \"OS\".\n\nUnit: none.\n\nLimits: constant; writes are ignored."
+                },
+                {
+                    "Bit Name": "ver_major",
+                    "Bit Type": "ro",
+                    "Bit Field": "[15:8]",
+                    "Reset Value": "0x1",
+                    "Description": "Major version. Changes when software written for an older version may not work.\n\nUsage: Compare with the version the driver supports.\n\nValues:\n0x01 this version.\n\nUnit: none.\n\nLimits: constant; writes are ignored."
+                },
+                {
+                    "Bit Name": "ver_minor",
+                    "Bit Type": "ro",
+                    "Bit Field": "[7:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Minor version. Changes for a software-compatible update.\n\nUsage: Informational.\n\nValues:\n0x00 this version.\n\nUnit: none.\n\nLimits: constant; writes are ignored."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_opext",
+            "Offset": "0x003c",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "OSPI opcode extension register. Supplies the second opcode byte that octal flash devices expect in 8-8-8 and 8D-8D-8D mode.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:25]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "xip_ext_en",
+                    "Bit Type": "rw",
+                    "Bit Field": "[24]",
+                    "Reset Value": "0x0",
+                    "Description": "XIP opcode extension enable. Sends xip_ext after the XIP opcode, so that the instruction phase is 16 bits.\n\nUsage: Set before enabling XIP.\n\nValues:\n0x0 8-bit opcode (reset value);\n0x1 16-bit opcode.\n\nUnit: none.\n\nLimits: allowed only with octal = 1 and format = 5; otherwise the read is refused."
+                },
+                {
+                    "Bit Name": "xip_ext",
+                    "Bit Type": "rw",
+                    "Bit Field": "[23:16]",
+                    "Reset Value": "0x0",
+                    "Description": "XIP opcode extension. Second instruction byte of XIP reads. Flash devices define it as the inverted opcode, the repeated opcode or a separate code.\n\nUsage: Set before enabling XIP.\n\nValues:\n0x00 to 0xFF flash-defined; reset value 0x00.\n\nUnit: none.\n\nLimits: none."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[15:9]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "cmd_ext_en",
+                    "Bit Type": "rw",
+                    "Bit Field": "[8]",
+                    "Reset Value": "0x0",
+                    "Description": "Indirect opcode extension enable. Sends cmd_ext after the indirect opcode, so that the instruction phase is 16 bits.\n\nUsage: Program before setting start.\n\nValues:\n0x0 8-bit opcode (reset value);\n0x1 16-bit opcode.\n\nUnit: none.\n\nLimits: allowed only with octal = 1 and format = 5; otherwise the command is refused with fl_err."
+                },
+                {
+                    "Bit Name": "cmd_ext",
+                    "Bit Type": "rw",
+                    "Bit Field": "[7:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Indirect opcode extension. Second instruction byte of the software-started command.\n\nUsage: Program before setting start.\n\nValues:\n0x00 to 0xFF flash-defined; reset value 0x00.\n\nUnit: none.\n\nLimits: none."
+                }
+            ]
+        },
+        {
+            "Register Name": "ospi_cap",
+            "Offset": "0x0040",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000086",
+            "Description": "OSPI capability register. Reports what the synthesized configuration supports.",
+            "Bits": [
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:8]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "data_lanes",
+                    "Bit Type": "ro",
+                    "Bit Field": "[7:4]",
+                    "Reset Value": "0x8",
+                    "Description": "Largest number of data lanes. Follows PARA_SPI_MODE.\n\nUsage: Read at start-up to select the flash profile.\n\nValues:\n0x1 one lane;\n0x4 four lanes;\n0x8 eight lanes.\n\nUnit: lane.\n\nLimits: constant for one build; writes are ignored."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[3]",
+                    "Reset Value": "0x0",
+                    "Description": "This field is unused.\nRead-as-zero and write-ignored."
+                },
+                {
+                    "Bit Name": "ddr",
+                    "Bit Type": "ro",
+                    "Bit Field": "[2]",
+                    "Reset Value": "0x1",
+                    "Description": "Octal DDR support. Reports whether 8D-8D-8D with a data strobe is built in.\n\nUsage: Read at start-up to select the flash profile.\n\nValues:\n0x0 not supported;\n0x1 supported.\n\nUnit: none.\n\nLimits: constant for one build; writes are ignored."
+                },
+                {
+                    "Bit Name": "spi_mode",
+                    "Bit Type": "ro",
+                    "Bit Field": "[1:0]",
+                    "Reset Value": "0x2",
+                    "Description": "SPI mode of the build. Reports PARA_SPI_MODE.\n\nUsage: Read at start-up to select the flash profile.\n\nValues:\n0x0 SPI (1-1-1 only);\n0x1 QSPI (adds formats 1 to 5);\n0x2 OSPI (adds eight lanes, 16-bit opcodes and octal DDR);\n0x3 reserved.\n\nUnit: none.\n\nLimits: constant for one build; writes are ignored."
+                }
+            ]
+        }
+    ]
+}

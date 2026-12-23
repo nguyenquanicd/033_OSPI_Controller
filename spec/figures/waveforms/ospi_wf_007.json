@@ -1,0 +1,53 @@
+{
+  "signal": [
+    {
+      "name": "i_spi_cs_tgt_n",
+      "wave": "1.0.........................1.."
+    },
+    {
+      "name": "i_clk_spi_tgt",
+      "wave": "0...101010101010101010101010..."
+    },
+    {
+      "name": "i_spi_io_i[0]",
+      "wave": "0......1.......0...1.0.1.0....."
+    },
+    {
+      "name": "o_spi_io_oe[1]",
+      "wave": "0.1.........................0.."
+    },
+    {
+      "name": "o_spi_io_o[1]",
+      "wave": "0.1..0.1.0...1.0.1..........0.."
+    },
+    {
+      "name": "w_tgt_rx_push",
+      "wave": "0...............1.0............"
+    },
+    {
+      "name": "w_tgt_rx_push_data",
+      "wave": "x...............=.x............",
+      "data": [
+        "0x3C"
+      ]
+    },
+    {
+      "name": "ospi_irq_raw.tx_err",
+      "wave": "0.....................1........"
+    },
+    {
+      "name": "ospi_irq_raw.rx_err",
+      "wave": "0............................1."
+    },
+    {
+      "name": "ospi_irq_raw.done",
+      "wave": "0............................1."
+    }
+  ],
+  "head": {
+    "text": "Standard SPI target, mode 0: 12-bit frame with 8-bit words"
+  },
+  "foot": {
+    "text": "One tick is half an SCLK period. Raw causes appear a few i_clk_apb cycles after their event."
+  }
+}

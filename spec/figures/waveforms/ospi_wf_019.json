@@ -1,0 +1,56 @@
+{
+  "signal": [
+    {
+      "name": "o_spi_cs_ctrl_n",
+      "wave": "1.0.................................1....."
+    },
+    {
+      "name": "o_clk_spi_ctrl",
+      "wave": "0..01.001.001.001.001.001.001.0..........."
+    },
+    {
+      "name": "o_spi_io_o[7:0]",
+      "wave": "x..=.=.=.=.=.=.x..........................",
+      "data": [
+        "op",
+        "ext",
+        "A3",
+        "A2",
+        "A1",
+        "A0"
+      ]
+    },
+    {
+      "name": "o_spi_io_oe[7:0]",
+      "wave": "0..1...........0.........................."
+    },
+    {
+      "name": "i_spi_io_i[7:0]",
+      "wave": "x.......................=.=.=.=.x.........",
+      "data": [
+        "D0",
+        "D1",
+        "D2",
+        "D3"
+      ]
+    },
+    {
+      "name": "i_spi_dqs",
+      "wave": "0........................1.0.1.0.........."
+    },
+    {
+      "name": "pair written",
+      "wave": "0..........................10..10........."
+    },
+    {
+      "name": "o_rx_push",
+      "wave": "0.....................................10.."
+    }
+  ],
+  "head": {
+    "text": "8D-8D-8D read of four bytes, CLKDIV = 1"
+  },
+  "foot": {
+    "text": "One tick is one i_clk_serial cycle. Two of the programmed dummy cycles are drawn. The SoC centres the strobe in the data."
+  }
+}
