@@ -1,8 +1,8 @@
 Specification test regression of m_ospi, PARA_SPI_MODE 1
-date      2026-12-24 01:02:39 +0700
+date      2026-12-24 21:05:05 +0700
 tool      Icarus Verilog version 14.0 (devel) (s20260301-1708-geb2f75a2a-dirty)
-commit    bd039fe64f0b28f33f9a33462b31c33a35cbf7fa
-rtl       rtl/, MODIFIED: ?? 033_OSPI_Controller/rtl/ 
+commit    ff412b2971056c7fd40ca21ed3c57c0dcd17890f
+rtl       rtl/, MODIFIED:  M rtl/m_ospi.sv  M rtl/m_ospi_arbiter.sv  M rtl/m_ospi_axi_xip.sv  M rtl/m_ospi_controller_engine.sv  M rtl/m_ospi_indirect.sv  M rtl/m_ospi_target_engine.sv  M rtl/m_ospi_xip_rsp_pack.sv  M rtl/m_ospi_xip_serial.sv 
 bench     sha256 0dbcdd95c172d618 (tb_ospi.sv, verification/env and verification/models)
 seed      offset 0; the seed of every run is in its line
 

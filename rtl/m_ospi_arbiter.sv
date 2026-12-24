@@ -99,29 +99,25 @@ module m_ospi_arbiter #(
       reg_rr_xip_first <= 1'b1;
       reg_flush_pulse <= 1'b0;
     end else begin
-      reg_flush_pulse <= 1'b0;
+      // The engine never accepts while unservable, so a flushed request completes here once.
+      reg_flush_pulse <= w_flush;
       if (w_accept_xip) begin
         reg_cmd_data <= i_xip_data;
-        reg_cmd_valid <= 1'b1;
         reg_owner_xip <= 1'b1;
       end else if (w_accept_indirect) begin
         reg_cmd_data <= i_indirect_data;
-        reg_cmd_valid <= 1'b1;
         reg_owner_xip <= 1'b0;
       end
-      if (w_flush) begin
-        // The engine never accepts while unservable, so the request completes here once.
+      if (w_flush || (reg_cmd_valid && i_cmd_ready))
         reg_cmd_valid <= 1'b0;
-        reg_flush_pulse <= 1'b1;
-        reg_rr_xip_first <= ~reg_owner_xip;
-      end else if (reg_cmd_valid && i_cmd_ready) begin
-        reg_cmd_valid <= 1'b0;
-        reg_active <= 1'b1;
-      end
-      if (reg_active && (i_cmd_done || i_cmd_err)) begin
+      else if (w_accept_xip || w_accept_indirect)
+        reg_cmd_valid <= 1'b1;
+      if (reg_active && (i_cmd_done || i_cmd_err))
         reg_active <= 1'b0;
+      else if (!w_flush && reg_cmd_valid && i_cmd_ready)
+        reg_active <= 1'b1;
+      if (w_flush || (reg_active && (i_cmd_done || i_cmd_err)))
         reg_rr_xip_first <= ~reg_owner_xip;
-      end
     end
   end
 

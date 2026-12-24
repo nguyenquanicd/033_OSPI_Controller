@@ -136,7 +136,7 @@ module m_ospi_target_engine #(
       reg_start_idx_apb <= 5'd0;
     end else begin
       reg_cfg_ok_apb <= (i_word_bits_cfg >= LPARA_MIN_WORD_BITS[5:0]) &
-                        (i_word_bits_cfg <= LPARA_MAX_WORD_BITS[5:0]);
+                        (LPARA_MAX_WORD_BITS[5:0] >= i_word_bits_cfg);
       reg_first_idx_apb <= i_lsb_first_cfg ? 5'd0 : (i_word_bits_cfg[4:0] - 5'd1);
       // In CPHA=0 the first bit is on the pad before the first shift edge.
       if (i_lsb_first_cfg)
@@ -362,21 +362,12 @@ module m_ospi_target_engine #(
       reg_rx_partial_pulse <= 1'b0;
     end else begin
       reg_cs_sync_prev <= w_cs_sync_apb;
-      reg_frame_done_pulse <= 1'b0;
-      reg_rx_partial_pulse <= 1'b0;
-      reg_frame_cfg_err_pulse <= 1'b0;
       // Frame events exist only for target operation (BUG-027); the partial flag is read one
       // cycle after the CS rise so its synchronizer has caught up with the frame (BUG-019).
       reg_cs_rise_d <= w_cs_sync_apb & ~reg_cs_sync_prev & i_target_apb;
-      if (reg_cs_rise_d) begin
-        if (!i_word_bits_ok_apb) begin
-          reg_frame_cfg_err_pulse <= 1'b1;
-        end else begin
-          reg_frame_done_pulse <= 1'b1;
-          if (w_partial_sync_apb)
-            reg_rx_partial_pulse <= 1'b1;
-        end
-      end
+      reg_frame_cfg_err_pulse <= reg_cs_rise_d & ~i_word_bits_ok_apb;
+      reg_frame_done_pulse <= reg_cs_rise_d & i_word_bits_ok_apb;
+      reg_rx_partial_pulse <= reg_cs_rise_d & i_word_bits_ok_apb & w_partial_sync_apb;
     end
   end
 

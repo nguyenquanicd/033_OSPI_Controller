@@ -424,15 +424,17 @@ module m_ospi_controller_engine #(
   // cycle of a phase; a phase lasts at least two cycles, so it is ready at the phase end.
   always_comb begin : p_com_seq_nxt
     w_seq_nxt_state = ENUM_ST_HOLD;
-    if (reg_has_data)
-      w_seq_nxt_state = ENUM_ST_DATA;
-    if (reg_has_dummy && (reg_fsm_ctrl_current_state != ENUM_ST_DUMMY))
-      w_seq_nxt_state = ENUM_ST_DUMMY;
-    if (reg_has_mode && ((reg_fsm_ctrl_current_state == ENUM_ST_OPCODE) ||
-                         (reg_fsm_ctrl_current_state == ENUM_ST_ADDR)))
-      w_seq_nxt_state = ENUM_ST_MODE;
-    if (reg_has_addr && (reg_fsm_ctrl_current_state == ENUM_ST_OPCODE))
-      w_seq_nxt_state = ENUM_ST_ADDR;
+    casez ({reg_has_addr & (reg_fsm_ctrl_current_state == ENUM_ST_OPCODE),
+            reg_has_mode & ((reg_fsm_ctrl_current_state == ENUM_ST_OPCODE) |
+                            (reg_fsm_ctrl_current_state == ENUM_ST_ADDR)),
+            reg_has_dummy & (reg_fsm_ctrl_current_state != ENUM_ST_DUMMY),
+            reg_has_data})
+      4'b1???: w_seq_nxt_state = ENUM_ST_ADDR;
+      4'b01??: w_seq_nxt_state = ENUM_ST_MODE;
+      4'b001?: w_seq_nxt_state = ENUM_ST_DUMMY;
+      4'b0001: w_seq_nxt_state = ENUM_ST_DATA;
+      default: w_seq_nxt_state = ENUM_ST_HOLD;
+    endcase
   end
 
   // Next-state logic: every serial phase ends on the shift edge after its last sample edge.
@@ -496,19 +498,30 @@ module m_ospi_controller_engine #(
       reg_tick <= 1'b0;
       reg_edge_sample <= 1'b1;
       reg_edge_lead <= 1'b1;
-    end else if (!reg_serial_phase) begin
-      reg_div_left <= reg_clk_divisor;
-      reg_tick <= reg_div_zero;
-      reg_edge_sample <= ~reg_cpha;
-      reg_edge_lead <= 1'b1;
-    end else if (w_half_tick) begin
-      reg_div_left <= reg_clk_divisor;
-      reg_tick <= reg_div_zero;
-      reg_edge_sample <= ~reg_edge_sample;
-      reg_edge_lead <= ~reg_edge_lead;
-    end else if (!reg_tick) begin
-      reg_div_left <= reg_div_left - 16'd1;
-      reg_tick <= (reg_div_left == 16'd1);
+    end else begin
+      casez ({reg_serial_phase, w_half_tick, reg_tick})
+        3'b0??: begin
+          reg_div_left <= reg_clk_divisor;
+          reg_tick <= reg_div_zero;
+          reg_edge_sample <= ~reg_cpha;
+          reg_edge_lead <= 1'b1;
+        end
+        3'b11?: begin
+          reg_div_left <= reg_clk_divisor;
+          reg_tick <= reg_div_zero;
+          reg_edge_sample <= ~reg_edge_sample;
+          reg_edge_lead <= ~reg_edge_lead;
+        end
+        3'b100: begin
+          reg_div_left <= reg_div_left - 16'd1;
+          reg_tick <= (reg_div_left == 16'd1);
+        end
+        // SCLK is stalled: the tick waits.
+        default: begin
+          reg_div_left <= reg_div_left;
+          reg_tick <= reg_tick;
+        end
+      endcase
     end
   end
 
@@ -569,35 +582,40 @@ module m_ospi_controller_engine #(
         reg_phase_load_bits <= {1'b0, reg_mode_count};
         reg_phase_load_last <= reg_mode_last;
       end
-      if ((reg_fsm_ctrl_current_state == ENUM_ST_SETUP) && w_delay_done) begin
-        reg_serial_phase <= 1'b1;
-        reg_in_cmd <= 1'b1;
-        reg_lanes <= reg_opcode_lanes;
-        reg_oe <= f_lane_oe(reg_opcode_lanes);
-      end else if (w_to_hold) begin
-        reg_serial_phase <= 1'b0;
-        reg_in_cmd <= 1'b0;
-        reg_in_data <= 1'b0;
-        reg_lanes <= LPARA_LANES_1[3:0];
-        reg_oe <= 8'h00;
-      end else if (w_phase_exit) begin
-        reg_in_cmd <= (reg_seq_nxt_state == ENUM_ST_ADDR) | (reg_seq_nxt_state == ENUM_ST_MODE);
-        reg_in_data <= (reg_seq_nxt_state == ENUM_ST_DATA);
-        case (reg_seq_nxt_state)
-          ENUM_ST_DATA: begin
-            reg_lanes <= reg_data_lanes;
-            reg_oe <= reg_cmd_rd ? 8'h00 : f_lane_oe(reg_data_lanes);
-          end
-          ENUM_ST_DUMMY: begin
-            reg_lanes <= LPARA_LANES_1[3:0];
-            reg_oe <= 8'h00;
-          end
-          default: begin
-            reg_lanes <= reg_addr_lanes;
-            reg_oe <= f_lane_oe(reg_addr_lanes);
-          end
-        endcase
-      end
+      casez ({(reg_fsm_ctrl_current_state == ENUM_ST_SETUP) & w_delay_done, w_to_hold, w_phase_exit})
+        3'b1??: begin
+          reg_serial_phase <= 1'b1;
+          reg_in_cmd <= 1'b1;
+          reg_lanes <= reg_opcode_lanes;
+          reg_oe <= f_lane_oe(reg_opcode_lanes);
+        end
+        3'b01?: begin
+          reg_serial_phase <= 1'b0;
+          reg_in_cmd <= 1'b0;
+          reg_in_data <= 1'b0;
+          reg_lanes <= LPARA_LANES_1[3:0];
+          reg_oe <= 8'h00;
+        end
+        3'b001: begin
+          reg_in_cmd <= (reg_seq_nxt_state == ENUM_ST_ADDR) | (reg_seq_nxt_state == ENUM_ST_MODE);
+          reg_in_data <= (reg_seq_nxt_state == ENUM_ST_DATA);
+          case (reg_seq_nxt_state)
+            ENUM_ST_DATA: begin
+              reg_lanes <= reg_data_lanes;
+              reg_oe <= reg_cmd_rd ? 8'h00 : f_lane_oe(reg_data_lanes);
+            end
+            ENUM_ST_DUMMY: begin
+              reg_lanes <= LPARA_LANES_1[3:0];
+              reg_oe <= 8'h00;
+            end
+            default: begin
+              reg_lanes <= reg_addr_lanes;
+              reg_oe <= f_lane_oe(reg_addr_lanes);
+            end
+          endcase
+        end
+        default: reg_serial_phase <= reg_serial_phase;
+      endcase
     end
   end
 
@@ -612,45 +630,50 @@ module m_ospi_controller_engine #(
       reg_dummy_left <= 8'd0;
       reg_dummy_last <= 1'b0;
     end else begin
-      reg_bits_last <= (reg_bits_left <= {2'd0, reg_lanes});
       reg_dummy_last <= (reg_dummy_left <= 8'd1);
       if (w_cmd_accept)
         reg_dummy_left <= i_cmd_dummy_cycles;
       else if ((reg_fsm_ctrl_current_state == ENUM_ST_DUMMY) && w_phase_sample)
         reg_dummy_left <= reg_dummy_left - 8'd1;
-      if (reg_fsm_ctrl_current_state == ENUM_ST_SETUP) begin
-        // The opcode phase is loaded at SETUP exit; in CPHA=1 its first edge must not shift.
-        // The extension byte, when enabled, follows the opcode in both bit orders.
-        reg_phase_shift <= reg_lsb_first ? {16'd0, reg_ext, reg_opcode} :
-                                           {reg_opcode, reg_ext, 16'd0};
-        reg_bits_left <= reg_ext_en ? LPARA_OPCODE_EXT_BITS[5:0] : LPARA_BITS_PER_BYTE[5:0];
-        // Eight lanes send the opcode byte in one group.
-        reg_bits_last <= reg_opcode_lanes[3] & ~reg_ext_en;
-        reg_first_shift <= reg_cpha;
-      end else if (w_phase_exit) begin
-        reg_phase_shift <= reg_phase_load;
-        reg_bits_left <= reg_phase_load_bits;
-        reg_bits_last <= reg_phase_load_last;
-        reg_first_shift <= 1'b0;
-      end else if (reg_in_cmd) begin
-        if (w_phase_sample)
-          reg_bits_left <= reg_bits_left - {2'd0, reg_lanes};
-        if (w_phase_shift) begin
+      casez ({reg_fsm_ctrl_current_state == ENUM_ST_SETUP, w_phase_exit, reg_in_cmd})
+        3'b1??: begin
+          // The opcode phase is loaded at SETUP exit; in CPHA=1 its first edge must not shift.
+          // The extension byte, when enabled, follows the opcode in both bit orders.
+          reg_phase_shift <= reg_lsb_first ? {16'd0, reg_ext, reg_opcode} :
+                                             {reg_opcode, reg_ext, 16'd0};
+          reg_bits_left <= reg_ext_en ? LPARA_OPCODE_EXT_BITS[5:0] : LPARA_BITS_PER_BYTE[5:0];
+          // Eight lanes send the opcode byte in one group.
+          reg_bits_last <= reg_opcode_lanes[3] & ~reg_ext_en;
+          reg_first_shift <= reg_cpha;
+        end
+        3'b01?: begin
+          reg_phase_shift <= reg_phase_load;
+          reg_bits_left <= reg_phase_load_bits;
+          reg_bits_last <= reg_phase_load_last;
           reg_first_shift <= 1'b0;
-          if (!reg_first_shift) begin
-            case (reg_lanes)
-              LPARA_LANES_8[3:0]: reg_phase_shift <= reg_lsb_first ? (reg_phase_shift >> 8) :
-                                                                     (reg_phase_shift << 8);
-              LPARA_LANES_4[3:0]: reg_phase_shift <= reg_lsb_first ? (reg_phase_shift >> 4) :
-                                                                     (reg_phase_shift << 4);
-              LPARA_LANES_2[3:0]: reg_phase_shift <= reg_lsb_first ? (reg_phase_shift >> 2) :
-                                                                     (reg_phase_shift << 2);
-              default:            reg_phase_shift <= reg_lsb_first ? (reg_phase_shift >> 1) :
-                                                                     (reg_phase_shift << 1);
-            endcase
+        end
+        3'b001: begin
+          reg_bits_last <= (reg_bits_left <= {2'd0, reg_lanes});
+          if (w_phase_sample)
+            reg_bits_left <= reg_bits_left - {2'd0, reg_lanes};
+          if (w_phase_shift) begin
+            reg_first_shift <= 1'b0;
+            if (!reg_first_shift) begin
+              case (reg_lanes)
+                LPARA_LANES_8[3:0]: reg_phase_shift <= reg_lsb_first ? (reg_phase_shift >> 8) :
+                                                                       (reg_phase_shift << 8);
+                LPARA_LANES_4[3:0]: reg_phase_shift <= reg_lsb_first ? (reg_phase_shift >> 4) :
+                                                                       (reg_phase_shift << 4);
+                LPARA_LANES_2[3:0]: reg_phase_shift <= reg_lsb_first ? (reg_phase_shift >> 2) :
+                                                                       (reg_phase_shift << 2);
+                default:            reg_phase_shift <= reg_lsb_first ? (reg_phase_shift >> 1) :
+                                                                       (reg_phase_shift << 1);
+              endcase
+            end
           end
         end
-      end
+        default: reg_bits_last <= (reg_bits_left <= {2'd0, reg_lanes});
+      endcase
     end
   end
 
@@ -701,12 +724,12 @@ module m_ospi_controller_engine #(
         reg_abort <= 1'b1;
 
       // High while the next leading edge starts a new RX word: the only place SCLK may stall.
-      if (!reg_in_data)
-        reg_rx_word_start <= w_phase_exit & reg_enter_data & reg_cmd_rd;
-      else if (w_rx_unit_push)
-        reg_rx_word_start <= ~reg_units_last & ~reg_rx_full;
-      else if (w_phase_sample)
-        reg_rx_word_start <= 1'b0;
+      casez ({reg_in_data, w_rx_unit_push, w_phase_sample})
+        3'b0??:  reg_rx_word_start <= w_phase_exit & reg_enter_data & reg_cmd_rd;
+        3'b11?:  reg_rx_word_start <= ~reg_units_last & ~reg_rx_full;
+        3'b101:  reg_rx_word_start <= 1'b0;
+        default: reg_rx_word_start <= reg_rx_word_start;
+      endcase
     end
   end
 
@@ -846,12 +869,12 @@ module m_ospi_controller_engine #(
       reg_rx_err_pulse <= 1'b0;
     end else begin
       // Every path into HOLD applies the programmed CS hold.
-      if (reg_fsm_ctrl_current_state == ENUM_ST_LOAD)
-        reg_delay_left <= reg_cs_setup;
-      else if (w_to_hold)
-        reg_delay_left <= reg_cs_hold;
-      else if (!w_delay_done)
-        reg_delay_left <= reg_delay_left - 8'd1;
+      casez ({reg_fsm_ctrl_current_state == ENUM_ST_LOAD, w_to_hold, w_delay_done})
+        3'b1??:  reg_delay_left <= reg_cs_setup;
+        3'b01?:  reg_delay_left <= reg_cs_hold;
+        3'b000:  reg_delay_left <= reg_delay_left - 8'd1;
+        default: reg_delay_left <= reg_delay_left;
+      endcase
       if (reg_fsm_ctrl_current_state == ENUM_ST_DONE)
         reg_cs_high_left <= reg_cs_high;
       else if (reg_cs_high_left != 8'd0)

@@ -162,7 +162,7 @@ Y
       I=$((I + 1)); O=$OUT/$TC.$I
       { M=0; yosys -Q -q -m slang -p "read_slang --top m_ospi $P -D VLSIT_SYNTHESIS $F" > "$O.one" 2>&1 || M=1
         if [ $KIND = bad ]; then
-          [ $M = 1 ] && grep -q "m_ospi: PARA_.*$NAME.*must" "$O.one" && M=ok
+          [ $M = 1 ] && grep -q "unknown module 'm_ospi_illegal_para_$(echo $NAME | tr 'A-Z' 'a-z')'" "$O.one" && M=ok
         else [ $M = 0 ] && M=ok; fi
         if [ $M = ok ]; then echo "$KIND $*: as expected"
         else echo "$KIND $*: WRONG"; head -5 "$O.one"; fi > "$O.txt"; } &

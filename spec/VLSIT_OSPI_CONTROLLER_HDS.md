@@ -3,7 +3,7 @@ document_type: asic_ip_design_specification
 document_id: "VLSIT-OSPI-SPEC"
 title: "OSPI Controller and Target IP Design Specification"
 ip_name: "OSPI Controller and Target IP"
-version: "1.0"
+version: "1.1"
 status: "Draft"
 language: "SystemVerilog IEEE 1800-2017"
 rtl_rules: "VLSIT_RTL_Design_Rule.md"
@@ -23,6 +23,7 @@ csr_spec: "VLSIT_CSR_Specification_Template.xlsx"
 | Version | Date | Update |
 |---|---|---|
 | 1.0 | 2026-12-24 | First version. Derived from the QSPI controller specification 0.13 of `017_QSPI_Controller`. Added: `PARA_SPI_MODE`, eight-lane SDR formats, 8D-8D-8D with data strobe, 16-bit opcodes, registers `ospi_opext` and `ospi_cap`, the strobe clock domain, TEST-017 to TEST-020. |
+| 1.1 | 2026-12-24 | RTL rule check clean without a change of function (section 14.3). An illegal parameter now stops elaboration through a missing module that names it (section 8). Timing and area estimates updated. |
 
 The numbers BUG-001 to BUG-050 in this document refer to the bug report of `017_QSPI_Controller`; the fixes are part of the inherited RTL. Decisions dated 2026-11 and 2026-12-22/23 were made for that IP and are kept unless DEC-022 or DEC-023 changes them.
 
@@ -527,7 +528,7 @@ No internal power-domain sequencing, retention, isolation, or power-state contro
 | CFG-BASE | Defaults from rows above; AXI widths/max burst and controller CS count may be overridden | APB4, AXI4 XIP, separate controller/target engines sharing serial pads, TX/RX buffering | `m_ospi` and submodules in Section 14.2 | Elaborate each `PARA_SPI_MODE`; validate each parameter set for address, data, FIFO and CDC constraints |
 
 
-Every parameter range above is checked during elaboration: an out-of-range value stops elaboration with an `$error` naming the parameter; `TC_TOP_PARAM` checks a value just outside every range and both range ends. `PARA_XIP_BASE_ADDR` is zero-extended to `PARA_AXI_ADDR_W` (BUG-029).
+Every parameter range above is checked during elaboration: an out-of-range value instantiates a module that does not exist, `m_ospi_illegal_para_<name>`, so elaboration stops with an unknown-module error that names the parameter; `TC_TOP_PARAM` checks a value just outside every range and both range ends. `PARA_XIP_BASE_ADDR` is zero-extended to `PARA_AXI_ADDR_W` (BUG-029).
 
 ## 9. Data representation and arithmetic
 
@@ -721,7 +722,7 @@ Sources in other clock domains reach APB through synchronizers, so `busy` follow
 | Metric ID | Metric | Target / limit | Conditions | Measurement method | Hard / goal |
 |---|---|---|---|---|---|
 | PPA-001 | Maximum AXI/APB/core frequency and maximum generated SCLK | 600 MHz for `i_clk_apb`, `i_clk_axi` and `i_clk_serial`; SCLK `f_serial / 2` = 300 MHz for SDR at divisor 0 and `f_serial / 4` = 150 MHz for 8D-8D-8D at divisor 1 (IP side) | FreePDK45 `gscl45nm.lib` (1.1 V), pre-layout | `syn/run_syn.sh`, `TC_TIMING_600`; sign-off STA with `sdc/m_ospi.sdc` by the integrator | Estimate: met in all nine builds with at most 14 cells per path; flash profile limits SCLK (DEC-005) |
-| PPA-002 | Standard-cell area | No limit set (DEC-005) | FreePDK45, cells only, no utilization; FIFO storage in flops | `syn/run_syn.sh` | Estimate for `PARA_SPI_MODE = 2`: default 93 186 µm², XIP window on 123 085 µm², largest configuration 285 622 µm². Default with mode 1: 78 395 µm²; mode 0: 76 658 µm² |
+| PPA-002 | Standard-cell area | No limit set (DEC-005) | FreePDK45, cells only, no utilization; FIFO storage in flops | `syn/run_syn.sh` | Estimate for `PARA_SPI_MODE = 2`: default 93 188 µm², XIP window on 123 035 µm², largest configuration 286 536 µm². Default with mode 1: 78 335 µm²; mode 0: 76 620 µm² |
 | PPA-003 | Dynamic and leakage power | No limit set (DEC-005) | Needs a workload and a target library | By the integrator with a documented activity file | Not estimated |
 | PERF-001 | XIP first-beat latency and sustained read bandwidth | No target set (DEC-005) | Table below | RTL simulation; no wire, pad or flash delay | Measured, 16-beat bursts: 8-8-8 at 300 MHz SCLK 97 ns and 215 MB/s; 8D-8D-8D at 150 MHz SCLK 134 ns and 191 MB/s |
 
@@ -730,15 +731,15 @@ Sources in other clock domains reach APB through synchronizers, so `busy` follow
 
 | Build | Configuration | Worst register-to-register path (delay / most cells) |
 |---|---|---|
-| `PARA_SPI_MODE = 2` | Default | 1137 ps / 13 |
-| `PARA_SPI_MODE = 2` | XIP window on | 1085 ps / 13 |
-| `PARA_SPI_MODE = 2` | Largest | 1143 ps / 13 |
-| `PARA_SPI_MODE = 1` | Default | 1080 ps / 12 |
-| `PARA_SPI_MODE = 1` | XIP window on | 1089 ps / 13 |
-| `PARA_SPI_MODE = 1` | Largest | 1193 ps / 14 |
-| `PARA_SPI_MODE = 0` | Default | 1054 ps / 12 |
-| `PARA_SPI_MODE = 0` | XIP window on | 1353 ps / 13 |
-| `PARA_SPI_MODE = 0` | Largest | 1101 ps / 13 |
+| `PARA_SPI_MODE = 2` | Default | 1239 ps / 14 |
+| `PARA_SPI_MODE = 2` | XIP window on | 1159 ps / 14 |
+| `PARA_SPI_MODE = 2` | Largest | 1373 ps / 13 |
+| `PARA_SPI_MODE = 1` | Default | 1193 ps / 14 |
+| `PARA_SPI_MODE = 1` | XIP window on | 1136 ps / 13 |
+| `PARA_SPI_MODE = 1` | Largest | 1102 ps / 13 |
+| `PARA_SPI_MODE = 0` | Default | 1020 ps / 13 |
+| `PARA_SPI_MODE = 0` | XIP window on | 1297 ps / 13 |
+| `PARA_SPI_MODE = 0` | Largest | 1097 ps / 13 |
 
 **XIP latency and bandwidth.** Measured 2026-12-24 in RTL simulation with all three clocks near 600 MHz and drifting phases, 32-bit AXI data, RREADY high, three address bytes (four in 8-8-8 and 8D-8D-8D), 8 dummy cycles (16 in 1-8-8), and CS setup, hold and high fields 0. Latency runs from ARVALID to the first R beat. Bandwidth is for back-to-back bursts; 1 MB is 10^6 bytes.
 
@@ -814,7 +815,7 @@ Module and instance names are those of the RTL. Cells of `000_Common` (synchroni
 | Parameters/configuration | AXI address/data/ID widths and maximum XIP burst are parameters with user-selected defaults; controller CS count is parameterized; legal values are checked at elaboration |
 | Libraries/corners | No library-specific RTL constructs; SoC integration supplies target library, corners and RC. The reproducible estimate uses `syn/run_syn.sh` with FreePDK45 (`syn/SYN_REPORT_2026-12-24.md`). |
 | Memory flow | All FIFO storage is flops in `m_ospi_fifo_mem` and `m_ospi_dqs_capture`; no memory macro is used or inferred |
-| Lint and rule check | Verilator on `rtl/filelist.f` with `VLSIT_SYNTHESIS`: 0 errors, 47, 47 and 42 warnings for `PARA_SPI_MODE` 0, 1 and 2, none about widths or latches. VLSIT rule check: 58 errors and 48 warnings, none of the errors in the three new modules; it is not clean. `lint/LINT_REPORT_2026-12-24.md` lists every group with its reason. |
+| Lint and rule check | Verilator on `rtl/filelist.f` with `VLSIT_SYNTHESIS`: 0 errors, 47, 47 and 42 warnings for `PARA_SPI_MODE` 0, 1 and 2, none about widths or latches. VLSIT rule check: 0 errors and 48 warnings. `lint/LINT_REPORT_2026-12-24.md` lists every group with its reason. |
 
 ## 15. Verification specification
 

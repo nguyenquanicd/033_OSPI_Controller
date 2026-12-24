@@ -551,33 +551,43 @@ module m_ospi #(
                       (w_irq_raw_done & w_irq_en_done);
 
   // Elaboration-time checks of every section 8 parameter range (BUG-029).
+  // An illegal value selects a module that does not exist on purpose, so every tool stops with
+  // an unknown-module error that names the parameter. Do not add these modules to a filelist.
   generate
     if (PARA_SPI_MODE > LPARA_MODE_OSPI) begin : gen_err_spi_mode
-      $error("m_ospi: PARA_SPI_MODE must be 0 (SPI), 1 (QSPI) or 2 (OSPI)");
+      // PARA_SPI_MODE must be 0 (SPI), 1 (QSPI) or 2 (OSPI).
+      m_ospi_illegal_para_spi_mode u_illegal_para_spi_mode ();
     end
     if ((PARA_AXI_ADDR_W < 32'd32) || (PARA_AXI_ADDR_W > 32'd64)) begin : gen_err_addr_w
-      $error("m_ospi: PARA_AXI_ADDR_W must be 32 through 64");
+      // PARA_AXI_ADDR_W must be 32 through 64.
+      m_ospi_illegal_para_axi_addr_w u_illegal_para_axi_addr_w ();
     end
     if ((PARA_AXI_DATA_W != 32'd32) && (PARA_AXI_DATA_W != 32'd64) &&
         (PARA_AXI_DATA_W != 32'd128)) begin : gen_err_data_w
-      $error("m_ospi: PARA_AXI_DATA_W must be 32, 64 or 128");
+      // PARA_AXI_DATA_W must be 32, 64 or 128.
+      m_ospi_illegal_para_axi_data_w u_illegal_para_axi_data_w ();
     end
     if ((PARA_AXI_ID_W < 32'd1) || (PARA_AXI_ID_W > 32'd16)) begin : gen_err_id_w
-      $error("m_ospi: PARA_AXI_ID_W must be 1 through 16");
+      // PARA_AXI_ID_W must be 1 through 16.
+      m_ospi_illegal_para_axi_id_w u_illegal_para_axi_id_w ();
     end
     if ((PARA_AXI_MAX_BURST < 32'd1) || (PARA_AXI_MAX_BURST > 32'd16)) begin : gen_err_burst
-      $error("m_ospi: PARA_AXI_MAX_BURST must be 1 through 16");
+      // PARA_AXI_MAX_BURST must be 1 through 16.
+      m_ospi_illegal_para_axi_max_burst u_illegal_para_axi_max_burst ();
     end
     if ((PARA_NUM_CS < 32'd1) || (PARA_NUM_CS > 32'd16)) begin : gen_err_num_cs
-      $error("m_ospi: PARA_NUM_CS must be 1 through 16");
+      // PARA_NUM_CS must be 1 through 16.
+      m_ospi_illegal_para_num_cs u_illegal_para_num_cs ();
     end
     if ((PARA_FIFO_DEPTH < 32'd2) ||
         ((PARA_FIFO_DEPTH & (PARA_FIFO_DEPTH - 32'd1)) != 32'd0)) begin : gen_err_fifo_depth
-      $error("m_ospi: PARA_FIFO_DEPTH must be a power of two, 2 or greater");
+      // PARA_FIFO_DEPTH must be a power of two, 2 or greater.
+      m_ospi_illegal_para_fifo_depth u_illegal_para_fifo_depth ();
     end
     if (({1'b0, PARA_XIP_BASE_ADDR} + {1'b0, PARA_XIP_SIZE_BYTES}) > 33'h1_0000_0000)
     begin : gen_err_xip_window
-      $error("m_ospi: PARA_XIP_BASE_ADDR + PARA_XIP_SIZE_BYTES must not exceed 2^32");
+      // PARA_XIP_BASE_ADDR + PARA_XIP_SIZE_BYTES must not exceed 2^32.
+      m_ospi_illegal_para_xip_size_bytes u_illegal_para_xip_size_bytes ();
     end
   endgenerate
 

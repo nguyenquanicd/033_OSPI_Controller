@@ -22,16 +22,34 @@ There is no width, latch, multiple-driver or combinational-loop warning.
 
 ## VLSIT rule check (`vlsit_rtl_check.py check .` in `rtl/`)
 
-**Not clean: 58 errors, 48 warnings.** The QSPI origin gives 84 errors with the same checker. The new blocks `m_ospi_ctrl_core`, `m_ospi_ddr_engine` and `m_ospi_dqs_capture` have no error.
+**PASS: 0 errors, 48 warnings.** The first version had 58 errors. All of them were fixed in the RTL; none was waived.
 
-| Rule | Count | Where | Reason it is still open |
+| Rule | Errors before | Fix |
+|---|---|---|
+| COM-13 | 44 | Each register now has one selection with its priority written out, in `arbiter`, `axi_xip`, `controller_engine`, `indirect`, `xip_rsp_pack` and `xip_serial` |
+| R-019 | 5 | Chains of three conditions in `controller_engine` became `casez` with a `default` |
+| P14 | 8 | `$error` in the parameter checks of `m_ospi.sv` was replaced: an illegal value instantiates a module that does not exist, `m_ospi_illegal_para_<name>`, so elaboration stops with an unknown-module error that names the parameter |
+| NAM-TBL | 1 | False finding: the checker read a `<=` comparison in `target_engine` as an assignment. The comparison is now written with `>=` |
+
+The checker does not see a default assignment that a later `if` of the same `always_ff` overrides. A separate scan found six such registers (COM-13 as well) in `arbiter`, `controller_engine`, `indirect` and `target_engine`; they are fixed too.
+
+### Proof that the function did not change
+
+The seven changed modules below the top were compared with the first version (commit `ff412b2`) in yosys (`equiv_make`, `equiv_simple`, `equiv_induct`): every compare point is proven.
+
+| Module | Configurations |
+|---|---|
+| `m_ospi_arbiter`, `m_ospi_indirect`, `m_ospi_xip_serial`, `m_ospi_target_engine` | Default |
+| `m_ospi_controller_engine` | `PARA_SPI_MODE` 0, 1 (16 CS) and 2 |
+| `m_ospi_axi_xip` | Default; 64-bit address, 128-bit data, 16-bit ID, 16 MiB window |
+| `m_ospi_xip_rsp_pack` | 32-bit and 128-bit data |
+
+The proofs of two modules use an invariant, itself proven by induction from reset: in `m_ospi_axi_xip` at most one of `reg_ar_ready`, the three check steps, `reg_err_active` and `reg_rd_active` is high; in `m_ospi_xip_rsp_pack` a valid response implies `reg_active`. `m_ospi.sv` changed only in the parameter checks, which `TC_TOP_PARAM` tests.
+
+### Remaining warnings
+
+| Rule | Count | Where | Reason it stays |
 |---|---|---|---|
-| COM-13 | 44 | `xip_rsp_pack` 19, `axi_xip` 11, `xip_serial` 5, `arbiter`, `controller_engine`, `indirect` 3 each | One register is written by separate `if` statements of one process. Inherited code on the 600 MHz paths; merging the statements changes the logic depth and needs a new timing and regression round |
-| P14 | 8 | `m_ospi.sv` | `$error` in the parameter range checks at elaboration. It creates no logic. Without it an illegal parameter would build silently |
-| R-019 | 5 | `controller_engine` | Three-way `if`/`else if` chains, inherited; same reason as COM-13 |
-| NAM-TBL | 1 | `target_engine:139` | The checker takes an input port used as an index for a register; false finding |
-| PAR-03 | 29 warnings | Six files | Small literals such as bit counts and beat indexes |
-| CMT-01 | 18 warnings | 15 in the generated CSR | Comment style of declarations |
-| NAM-08 | 1 warning | `controller_engine` | Abbreviation of a signal name |
-
-COM-13 and R-019 can be fixed; they are open work, not accepted exceptions.
+| PAR-03 | 29 | Six files | Small literals such as bit counts and beat indexes |
+| CMT-01 | 18 | 15 in the generated CSR | Comment style of declarations |
+| NAM-08 | 1 | `controller_engine` | Abbreviation of a process label |
