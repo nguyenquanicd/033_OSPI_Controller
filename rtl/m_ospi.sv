@@ -343,6 +343,9 @@ module m_ospi #(
   logic w_ind_err_event_apb;
   logic w_ind_cmd_valid_apb;
   logic w_ind_cmd_ready_apb;
+  logic w_ind_mbx_valid_apb;
+  logic w_ind_mbx_ready_apb;
+  logic w_ctrl_mbx_idle;
   logic [LPARA_CMD_DATA_W-1:0] w_ind_cmd_data_apb;
   logic w_ind_cmd_valid_serial;
   logic w_ind_cmd_ready_serial;
@@ -662,6 +665,12 @@ module m_ospi #(
       reg_ctrl_init_apb <= 1'b0;
     end
   end
+
+  // A command enters its own mailbox only when the serial domain has acknowledged the newest CTRL
+  // value, so it cannot overtake the enable or role it depends on (BUG-052).
+  assign w_ctrl_mbx_idle     = w_ctrl_mbx_ready & ~w_ctrl_mbx_valid;
+  assign w_ind_mbx_valid_apb = w_ind_cmd_valid_apb & w_ctrl_mbx_idle;
+  assign w_ind_cmd_ready_apb = w_ind_mbx_ready_apb & w_ctrl_mbx_idle;
 
   m_ospi_mailbox #(
     .PARA_DATA_W (LPARA_CTRL_CFG_W)
@@ -1028,9 +1037,11 @@ module m_ospi #(
   end
 
   // Target enable and framing follow the CSR only while the synchronized target CS is inactive,
-  // so they stay stable across an external frame (BUG-036).
-  always_ff @(posedge i_clk_apb, negedge w_rst_n_apb) begin : p_ff_tgt_frame_cfg
-    if (!w_rst_n_apb) begin
+  // so they stay stable across an external frame (BUG-036). They use the target reset, which is
+  // also released on i_clk_apb: the enable is then 0 when the target flops leave reset, so a frame
+  // that is already running is ignored (BUG-051).
+  always_ff @(posedge i_clk_apb, negedge w_rst_n_target) begin : p_ff_tgt_frame_cfg
+    if (!w_rst_n_target) begin
       reg_tgt_en_apb        <= 1'b0;
       reg_tgt_lsb_first_apb <= 1'b0;
       reg_tgt_word_bits_apb <= 6'd8;
@@ -1281,8 +1292,8 @@ module m_ospi #(
     .i_rst_n_axi           (w_rst_n_axi),
     .i_clk_serial          (i_clk_serial),
     .i_rst_n_serial        (w_rst_n_serial),
-    .i_ind_cmd_valid_apb   (w_ind_cmd_valid_apb),
-    .o_ind_cmd_ready_apb   (w_ind_cmd_ready_apb),
+    .i_ind_cmd_valid_apb   (w_ind_mbx_valid_apb),
+    .o_ind_cmd_ready_apb   (w_ind_mbx_ready_apb),
     .i_ind_cmd_data_apb    (w_ind_cmd_data_apb),
     .o_ind_cmd_valid_serial(w_ind_cmd_valid_serial),
     .i_ind_cmd_ready_serial(w_ind_cmd_ready_serial),

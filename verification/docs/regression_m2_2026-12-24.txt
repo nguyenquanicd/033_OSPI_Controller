@@ -1,8 +1,8 @@
 Specification test regression of m_ospi, PARA_SPI_MODE 2
-date      2026-12-24 19:02:25 +0700
+date      2026-12-24 23:35:31 +0700
 tool      Icarus Verilog version 14.0 (devel) (s20260301-1708-geb2f75a2a-dirty)
-commit    ff412b2971056c7fd40ca21ed3c57c0dcd17890f
-rtl       rtl/, MODIFIED:  M rtl/m_ospi.sv  M rtl/m_ospi_arbiter.sv  M rtl/m_ospi_axi_xip.sv  M rtl/m_ospi_controller_engine.sv  M rtl/m_ospi_indirect.sv  M rtl/m_ospi_target_engine.sv  M rtl/m_ospi_xip_rsp_pack.sv  M rtl/m_ospi_xip_serial.sv 
+commit    e4f3878f619835663f8c6c2213d163cbeade2a87
+rtl       rtl/, MODIFIED:  M rtl/m_ospi.sv 
 bench     sha256 0dbcdd95c172d618 (tb_ospi.sv, verification/env and verification/models)
 seed      offset 0; the seed of every run is in its line
 
@@ -177,6 +177,7 @@ TEST TC_TGT_PARTIAL PASS
 TEST TC_TGT_TX_ORDER PASS
 TEST TC_TIMING_600 PASS
 TEST TC_TOP_BUSY PASS
+TEST TC_TOP_CMD_ORDER PASS
 TEST TC_TOP_CTRL_CDC PASS
 TEST TC_TOP_ERR_CLASS PASS
 TEST TC_TOP_FLUSH PASS
@@ -190,6 +191,7 @@ TEST TC_TOP_STATUS PASS
 TEST TC_TOP_TGT_CLKSEL PASS
 TEST TC_TOP_TGT_ERR PASS
 TEST TC_TOP_TGT_EVENTS PASS
+TEST TC_TOP_TGT_LATE_RST PASS
 TEST TC_TOP_XIP_ABYTES PASS
 TEST TC_TOP_XIP_CDC PASS
 TEST TC_TOP_XIP_CFG PASS

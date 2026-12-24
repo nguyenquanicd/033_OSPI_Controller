@@ -71,7 +71,7 @@ The RTL also needs the sibling folders `000_Common` and `001_AsyncGrayFIFO`. Com
 
 ## Verification status
 
-The specification tests passed in all builds with 0 failed runs, 0 checker violations and no empty coverage bin: 136 runs for `PARA_SPI_MODE = 2`, 122 runs for `PARA_SPI_MODE = 1`, 117 runs for `PARA_SPI_MODE = 0`. The 44 tests of the inherited fixes, including `TC_TIMING_600`, passed in each build. The estimate meets 600 MHz on FreePDK45, pre-layout.
+The specification tests passed in all builds with 0 failed runs, 0 checker violations and no empty coverage bin: 136 runs for `PARA_SPI_MODE = 2`, 122 runs for `PARA_SPI_MODE = 1`, 117 runs for `PARA_SPI_MODE = 0`. The 46 tests of the inherited fixes, including `TC_TIMING_600`, passed in each build. The estimate meets 600 MHz on FreePDK45, pre-layout.
 
 Not done: commercial simulator, CDC and RDC tools, sign-off STA, gate-level simulation, formal proofs, and a vendor flash model or real flash. The VLSIT rule check has 0 errors and 48 warnings ([lint/LINT_REPORT_2026-12-24.md](lint/LINT_REPORT_2026-12-24.md)).
 
@@ -112,6 +112,6 @@ Cấu trúc thư mục và danh sách file: xem phần tiếng Anh ở trên.
 
 ## Trạng thái kiểm tra
 
-Test theo đặc tả đạt ở cả ba cấu hình, không có lần chạy lỗi, không có vi phạm checker và không còn bin coverage trống: 136 lần chạy với `PARA_SPI_MODE = 2`, 122 lần chạy với `PARA_SPI_MODE = 1`, 117 lần chạy với `PARA_SPI_MODE = 0`. 44 test của các lỗi đã sửa trước đây, gồm `TC_TIMING_600`, đạt ở từng cấu hình. Ước lượng trên FreePDK45 trước layout đạt 600 MHz.
+Test theo đặc tả đạt ở cả ba cấu hình, không có lần chạy lỗi, không có vi phạm checker và không còn bin coverage trống: 136 lần chạy với `PARA_SPI_MODE = 2`, 122 lần chạy với `PARA_SPI_MODE = 1`, 117 lần chạy với `PARA_SPI_MODE = 0`. 46 test của các lỗi đã sửa trước đây, gồm `TC_TIMING_600`, đạt ở từng cấu hình. Ước lượng trên FreePDK45 trước layout đạt 600 MHz.
 
 Chưa làm: chạy simulator thương mại, công cụ CDC và RDC, STA sign-off, mô phỏng gate-level, formal, và kiểm tra với mô hình flash của hãng hoặc flash thật. Rule check VLSIT: 0 lỗi, 48 cảnh báo ([lint/LINT_REPORT_2026-12-24.md](lint/LINT_REPORT_2026-12-24.md)).

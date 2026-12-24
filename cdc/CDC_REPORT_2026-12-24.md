@@ -6,7 +6,12 @@ Manual analysis of the RTL. No CDC tool was run and this is not a sign-off.
 
 The crossings between APB, AXI, serial and target clocks use the same structures as 017_QSPI_Controller: mailboxes, dual-clock FIFOs, event synchronizers and library two-flop cells. That IP has a CDC review of 2026-12-23 with 23 crossings, X-01 to X-23. Two things changed here: the command bundle and the XIP profile bundle are wider, and both still cross as one mailbox word. `TC_TOP_XIP_CDC` and `TC_TOP_CTRL_CDC` run them with a synchronizer model that adds jitter.
 
-Findings F-01 (status bits synchronised twice) and F-02 (the external controller must keep the CS-to-SCLK time) of that review are inherited. They were waived for the QSPI IP; the engineer has not decided them for this IP.
+The two findings of that review are inherited. The engineer decided them for this IP on 2026-12-24, as for the QSPI IP:
+
+| Finding | Decision | The waiver ends when |
+|---|---|---|
+| F-01 One source goes through two synchronisers in the same domain | Waive | New logic combines both copies in one decision |
+| F-02 The target frame start relies on the CS-to-SCLK time | Waive | The external controller cannot keep the time of specification section 6.6 (three `i_clk_apb` cycles plus the flop resolution time) |
 
 ## New domain: data strobe (`PARA_SPI_MODE = 2`)
 
