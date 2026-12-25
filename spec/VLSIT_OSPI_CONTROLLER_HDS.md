@@ -3,7 +3,7 @@ document_type: asic_ip_design_specification
 document_id: "VLSIT-OSPI-SPEC"
 title: "OSPI Controller and Target IP Design Specification"
 ip_name: "OSPI Controller and Target IP"
-version: "1.2"
+version: "1.3"
 status: "Draft"
 language: "SystemVerilog IEEE 1800-2017"
 rtl_rules: "VLSIT_RTL_Design_Rule.md"
@@ -25,8 +25,9 @@ csr_spec: "VLSIT_CSR_Specification_Template.xlsx"
 | 1.0 | 2026-12-24 | First version. Derived from the QSPI controller specification 0.13 of `017_QSPI_Controller`. Added: `PARA_SPI_MODE`, eight-lane SDR formats, 8D-8D-8D with data strobe, 16-bit opcodes, registers `ospi_opext` and `ospi_cap`, the strobe clock domain, TEST-017 to TEST-020. |
 | 1.1 | 2026-12-24 | RTL rule check clean without a change of function (section 14.3). An illegal parameter now stops elaboration through a missing module that names it (section 8). Timing and area estimates updated. |
 | 1.2 | 2026-12-24 | CDC and RDC findings of the QSPI IP decided for this IP (15.4). BUG-051: the target ignores a frame that is running when its reset is released. BUG-052: a command waits for the newest CTRL value. New integration rules: last SCLK edge to CS rising (6.6), common reset overlap and software start after reset (7.3), XIP settling time (11.2). SDC: CS-rise margin and reset exceptions (17.1.3). |
+| 1.3 | 2026-12-25 | Bus access right after reset (7.3): AXI address READY stays 0 until the internal reset is released (OBUG-001), and an APB transfer that starts in that time is completed (OBUG-002). XIP settling time measured on this IP (11.2). Timing estimates updated. |
 
-The numbers BUG-001 to BUG-052 in this document refer to the bug report of `017_QSPI_Controller`; the fixes are part of the inherited RTL. Decisions dated 2026-11 and 2026-12-22/23 were made for that IP and are kept unless DEC-022 or DEC-023 changes them.
+The numbers BUG-001 to BUG-052 in this document refer to the bug report of `017_QSPI_Controller`; the fixes are part of the inherited RTL. Decisions dated 2026-11 and 2026-12-22/23 were made for that IP and are kept unless DEC-022 or DEC-023 changes them. OBUG-001 and OBUG-002 are defects found on this IP; see `verification/docs/VERIFICATION_REPORT_2026-12-24.md`.
 
 ## Document map
 
@@ -502,12 +503,17 @@ Every synchroniser in the IP is a library cell: `VLSIT_CELL_SYNC_2FF_RN`, or `VL
 
 | Reset ID | Port | Polarity / assertion | Sync or async | Scope | Deassertion | Reset value |
 |---|---|---|---|---|---|---|
-| RST-APB | `i_rst_n_apb` | Active-low | Asynchronous assertion; synchronous release to APB domain | APB decoder, generated CSR and APB-side FIFO logic | Synchronized to `i_clk_apb` | APB response inactive; CSR resets per workbook |
-| RST-AXI | `i_rst_n_axi` | Active-low | Asynchronous assertion; synchronous release to AXI domain | AXI adapter and AXI-side request/response queues | Synchronized to `i_clk_axi` | AXI VALID outputs inactive; an open burst or write is dropped without a response (in-flight rule below) |
+| RST-APB | `i_rst_n_apb` | Active-low | Asynchronous assertion; synchronous release to APB domain | APB decoder, generated CSR and APB-side FIFO logic | Synchronized to `i_clk_apb` | APB response inactive, PREADY 0; CSR resets per workbook |
+| RST-AXI | `i_rst_n_axi` | Active-low | Asynchronous assertion; synchronous release to AXI domain | AXI adapter and AXI-side request/response queues | Synchronized to `i_clk_axi` | AXI VALID outputs inactive; address READY outputs 0; an open burst or write is dropped without a response (in-flight rule below) |
 | RST-ALL | all reset inputs | Integration rule (BUG-016) | — | Whole IP | The SoC asserts `i_rst_n_apb`, `i_rst_n_axi` and `i_rst_n_serial` together: all three are LOW at the same time for at least the minimum reset pulse width of the cell library. Releases may differ, in any order. Resetting one domain alone while the others run is not supported, because mailboxes and FIFOs that cross domains would keep half of a transfer | — |
 | RST-SERIAL/TARGET | `i_rst_n_serial` and `i_rst_n_apb` | Active-low | Asynchronous assertion; controller release synchronized to `i_clk_serial`; target release synchronized to `i_clk_apb` and shared by target sample/shift and FIFO domains | Controller engine and controller-side queues; target engine and target-side queues | Target reset is released by `m_vlsit_rst_sync` clocked from APB; it does not wait for external SCLK edges | Controller idle; CS inactive; IO output enables disabled; target outputs released; FIFO contents invalid |
 
 **In-flight rule.** Reset drops all work in progress: queued and running commands, open AXI bursts and writes, target frames, FIFO contents and sticky causes. The IP gives no response or event for dropped work after reset, so the SoC resets the APB and AXI requesters together with the IP (RST-ALL). CS goes inactive and all output enables go to 0 immediately, without the programmed CS hold time. The external flash is not reset: a program or erase operation it has already started continues, and firmware checks or resets the flash before the first command.
+
+**Bus access after reset.** Each internal reset ends a few clock cycles after its reset pin rises. A requester may start in that time:
+
+- `o_axi_arready` and `o_axi_awready` stay 0 until the internal AXI reset is released, so no request is accepted and lost (OBUG-001). The settling rule for XIP reads still applies.
+- An APB transfer waits with PREADY 0 until the internal APB reset is released and then completes normally, with a few extra ACCESS cycles (OBUG-002).
 
 **Start after reset.** Software may write CTRL and start an indirect command, or enable the target, before all resets are released:
 
@@ -667,7 +673,7 @@ Workbook requirements:
 
 Software uses the names from the CSR workbook. Startup loads the chosen flash profile before enabling XIP; indirect program/erase uses the FIFO windows and command controls; role changes follow section 5.5. Firmware enters/exits QPI through indirect commands before selecting 4-4-4 framing. Detailed command sequences depend on the selected flash part.
 
-**XIP settling time.** CTRL and the XIP profile reach the AXI and serial domains through mailboxes, and an AXI read does not wait for them. After the last reset release and after each write to `ospi_ctrl`, `ospi_clkdiv`, `ospi_cs_cfg`, `ospi_opext` or the XIP registers, software shall wait 12 `i_clk_apb` cycles plus 12 cycles of the slower of `i_clk_axi` and `i_clk_serial` before the next XIP read. An earlier read uses the previous profile, or returns SLVERR without a flash access when XIP is not yet enabled in both domains; such a read may be repeated. The value comes from the QSPI IP, whose mailboxes are the same: 8 cycles of each clock were always enough in its simulation, and the rest is margin. It was not measured again on this IP. Indirect commands need no wait (BUG-052).
+**XIP settling time.** CTRL and the XIP profile reach the AXI and serial domains through mailboxes, and an AXI read does not wait for them. After the last reset release and after each write to `ospi_ctrl`, `ospi_clkdiv`, `ospi_cs_cfg`, `ospi_opext` or the XIP registers, software shall wait 12 `i_clk_apb` cycles plus 12 cycles of the slower of `i_clk_axi` and `i_clk_serial` before the next XIP read. An earlier read uses the previous profile, or returns SLVERR without a flash access when XIP is not yet enabled in both domains; such a read may be repeated. In simulation of this IP 10 cycles of each clock were always enough; the longest case is an AXI reset released last. The rest is margin. Indirect commands need no wait (BUG-052).
 
 ### 11.3 CSR connection to the design
 
@@ -743,15 +749,15 @@ Sources in other clock domains reach APB through synchronizers, so `busy` follow
 
 | Build | Configuration | Worst register-to-register path (delay / most cells) |
 |---|---|---|
-| `PARA_SPI_MODE = 2` | Default | 1240 ps / 13 |
-| `PARA_SPI_MODE = 2` | XIP window on | 1165 ps / 13 |
-| `PARA_SPI_MODE = 2` | Largest | 1233 ps / 14 |
-| `PARA_SPI_MODE = 1` | Default | 1213 ps / 13 |
-| `PARA_SPI_MODE = 1` | XIP window on | 1045 ps / 13 |
-| `PARA_SPI_MODE = 1` | Largest | 1316 ps / 14 |
-| `PARA_SPI_MODE = 0` | Default | 1051 ps / 13 |
-| `PARA_SPI_MODE = 0` | XIP window on | 1068 ps / 13 |
-| `PARA_SPI_MODE = 0` | Largest | 1190 ps / 14 |
+| `PARA_SPI_MODE = 2` | Default | 1220 ps / 13 |
+| `PARA_SPI_MODE = 2` | XIP window on | 1201 ps / 13 |
+| `PARA_SPI_MODE = 2` | Largest | 1221 ps / 13 |
+| `PARA_SPI_MODE = 1` | Default | 1181 ps / 14 |
+| `PARA_SPI_MODE = 1` | XIP window on | 1056 ps / 13 |
+| `PARA_SPI_MODE = 1` | Largest | 1190 ps / 13 |
+| `PARA_SPI_MODE = 0` | Default | 1111 ps / 13 |
+| `PARA_SPI_MODE = 0` | XIP window on | 1241 ps / 12 |
+| `PARA_SPI_MODE = 0` | Largest | 1251 ps / 14 |
 
 **XIP latency and bandwidth.** Measured 2026-12-24 in RTL simulation with all three clocks near 600 MHz and drifting phases, 32-bit AXI data, RREADY high, three address bytes (four in 8-8-8 and 8D-8D-8D), 8 dummy cycles (16 in 1-8-8), and CS setup, hold and high fields 0. Latency runs from ARVALID to the first R beat. Bandwidth is for back-to-back bursts; 1 MB is 10^6 bytes.
 
@@ -833,7 +839,7 @@ Module and instance names are those of the RTL. Cells of `000_Common` (synchroni
 
 ### 15.1 Scope and strategy
 
-**Evidence today.** Two suites run with Icarus Verilog. The specification tests passed in all builds with 0 failed runs, 0 checker violations and no empty coverage bin: 136 runs for `PARA_SPI_MODE = 2`, 122 runs for `PARA_SPI_MODE = 1`, 117 runs for `PARA_SPI_MODE = 0`. The 46 tests of the inherited fixes, including `TC_TIMING_600`, passed in each build. Results: `verification/docs/VERIFICATION_REPORT_2026-12-24.md`.
+**Evidence today.** Two suites run with Icarus Verilog. The specification tests passed in all builds with 0 failed runs, 0 checker violations and no empty coverage bin: 136 runs for `PARA_SPI_MODE = 2`, 122 runs for `PARA_SPI_MODE = 1`, 117 runs for `PARA_SPI_MODE = 0`. The 48 tests of the inherited fixes and of OBUG-001 and OBUG-002, including `TC_TIMING_600`, passed in each build. Results: `verification/docs/VERIFICATION_REPORT_2026-12-24.md`.
 
 Not done: a run with a commercial simulator, code coverage, gate-level simulation, formal proofs, CDC and RDC tool runs, and any test with a vendor flash model or real flash.
 

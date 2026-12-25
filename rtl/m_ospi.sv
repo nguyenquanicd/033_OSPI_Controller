@@ -763,6 +763,8 @@ module m_ospi #(
 
   // Decode CSR, FIFO-data, and target-head APB accesses into one subordinate response.
   m_ospi_apb_decode u_apb_decode (
+    .i_clk_apb           (i_clk_apb),
+    .i_rst_n_apb         (w_rst_n_apb),
     .i_apb_psel          (i_apb_psel),
     .i_apb_penable       (i_apb_penable),
     .i_apb_pwrite        (i_apb_pwrite),

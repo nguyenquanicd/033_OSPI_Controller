@@ -166,6 +166,8 @@ module m_ospi_axi_xip #(
   logic reg_chk_add;
   logic reg_chk_cmp;
   logic reg_ar_ready;
+  logic reg_aw_ready;
+  logic w_ar_idle;
   logic [1:0] reg_ar_burst;
   logic reg_ar_lock;
   logic reg_ar_cfg_ok;
@@ -253,7 +255,7 @@ module m_ospi_axi_xip #(
 
   // AXI output decode is registered-state based; only CDC queue response signals pass through.
   always_comb begin : p_com_axi_out
-    o_axi_awready = ~reg_wr_active & ~reg_bvalid;
+    o_axi_awready = reg_aw_ready;
     o_axi_wready  = reg_wr_active;
     o_axi_bid     = reg_wr_id;
     o_axi_bresp   = LPARA_AXI_RESP_SLVERR[1:0];
@@ -296,6 +298,7 @@ module m_ospi_axi_xip #(
     w_w_handshake = reg_wr_active & i_axi_wvalid;
     w_aw_accept = i_axi_awvalid & o_axi_awready;
     w_w_last = w_w_handshake & (i_axi_wlast | (reg_wr_beats_left == 9'd1));
+    w_ar_idle = ~(reg_chk_decode | reg_chk_add | reg_chk_cmp | reg_rd_active | reg_err_active);
     w_err_last = w_r_err_handshake & (reg_err_beats_left == 9'd1);
     w_rd_last = w_r_data_handshake & i_xip_rsp_last;
   end
@@ -308,7 +311,8 @@ module m_ospi_axi_xip #(
       reg_err_active       <= 1'b0;
       reg_err_beats_left   <= 9'd0;
       reg_rd_id          <= '0;
-      reg_ar_ready         <= 1'b1;
+      reg_ar_ready         <= 1'b0;
+      reg_aw_ready         <= 1'b0;
       reg_rsp_addr         <= '0;
       reg_req_len          <= 8'd0;
       reg_req_size         <= 3'd0;
@@ -360,10 +364,12 @@ module m_ospi_axi_xip #(
       endcase
 
       // Read side: one burst at a time, answered by the serial side or by error beats.
-      if (w_err_last || w_rd_last)
-        reg_ar_ready <= 1'b1;
-      else if (w_ar_accept)
+      // READY is 0 in reset and rises when the channel is idle: the internal reset ends after the
+      // reset pin, and a request accepted before that would be lost (OBUG-001).
+      if (w_ar_accept)
         reg_ar_ready <= 1'b0;
+      else if (w_err_last || w_rd_last || w_ar_idle)
+        reg_ar_ready <= 1'b1;
       if (reg_req_pending && i_xip_req_ready)
         reg_req_pending <= 1'b0;
       else if (reg_chk_cmp && !w_ar_bad)
@@ -382,6 +388,10 @@ module m_ospi_axi_xip #(
         reg_err_beats_left <= {1'b0, reg_req_len} + 9'd1;
 
       // Write side: the data beats are drained, then answered once.
+      if (w_aw_accept)
+        reg_aw_ready <= 1'b0;
+      else if (!reg_wr_active && (!reg_bvalid || i_axi_bready))
+        reg_aw_ready <= 1'b1;
       if (w_aw_accept)
         reg_wr_id <= i_axi_awid;
       if (w_aw_accept)

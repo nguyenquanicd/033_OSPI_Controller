@@ -17,18 +17,19 @@ sh verification/tests/run_bug_tests.sh -m 2 TC_TIMING_600
 ## Results
 
 Worst path over all clocks, inputs and outputs. No end point is over a limit.
+Values of 2026-12-25, with the fixes of OBUG-001 and OBUG-002; they add two flops.
 
 | `PARA_SPI_MODE` | Configuration | Worst delay | Most cells on a path | Flops | Cells | Area (µm²) |
 |---|---|---|---|---|---|---|
-| 2 | Default | 1240 ps | 13 | 4 848 | 23 691 | 93 086 |
-| 2 | XIP window 16 MiB | 1165 ps | 13 | 6 463 | 30 873 | 122 988 |
-| 2 | Largest: XIP, AXI address 64 / data 128 / ID 16, 16 chip selects, FIFO depth 64 | 1233 ps | 14 | 14 982 | 74 159 | 285 666 |
-| 1 | Default | 1213 ps | 13 | 4 082 | 19 877 | 78 518 |
-| 1 | XIP window 16 MiB | 1045 ps | 13 | 5 697 | 26 996 | 108 345 |
-| 1 | Largest | 1316 ps | 14 | 14 186 | 70 254 | 271 512 |
-| 0 | Default | 1051 ps | 13 | 4 069 | 19 210 | 76 747 |
-| 0 | XIP window 16 MiB | 1068 ps | 13 | 5 684 | 26 302 | 106 495 |
-| 0 | Largest | 1190 ps | 14 | 14 173 | 69 517 | 269 574 |
+| 2 | Default | 1220 ps | 13 | 4 850 | 23 651 | 93 088 |
+| 2 | XIP window 16 MiB | 1201 ps | 13 | 6 465 | 30 934 | 123 236 |
+| 2 | Largest: XIP, AXI address 64 / data 128 / ID 16, 16 chip selects, FIFO depth 64 | 1221 ps | 13 | 14 984 | 74 132 | 285 712 |
+| 1 | Default | 1181 ps | 14 | 4 084 | 19 840 | 78 421 |
+| 1 | XIP window 16 MiB | 1056 ps | 13 | 5 699 | 27 032 | 108 431 |
+| 1 | Largest | 1190 ps | 13 | 14 188 | 70 009 | 270 882 |
+| 0 | Default | 1111 ps | 13 | 4 071 | 19 214 | 76 721 |
+| 0 | XIP window 16 MiB | 1241 ps | 12 | 5 686 | 26 633 | 107 302 |
+| 0 | Largest | 1251 ps | 14 | 14 175 | 69 612 | 269 823 |
 
 Area is the sum of cell areas with the buffers `sta.py` inserts. The 8D engine and the strobe capture cost about 15 000 µm². The SPI build is only 2 % smaller than the QSPI build, because FIFOs, CSR and clock crossings are the same.
 
