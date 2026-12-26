@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="690" height="442" viewBox="180 78 690 442" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="180" y="78" width="690" height="442" fill="#FFFFFF"/>
+<rect x="220" y="110" width="240" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="147" text-anchor="middle">inputs of m_vlsit_tie</text>
+<rect x="240" y="270" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="296" text-anchor="middle">u_dont_touch_tieh</text>
+<text x="340" y="318" text-anchor="middle">VLSIT_CELL_TIEH</text>
+<rect x="640" y="270" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="740" y="296" text-anchor="middle">u_dont_touch_tiel</text>
+<text x="740" y="318" text-anchor="middle">VLSIT_CELL_TIEL</text>
+<rect x="210" y="430" width="260" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="467" text-anchor="middle">outputs of m_vlsit_tie</text>
+<text x="377" y="358" text-anchor="middle">o_tie</text>
+<text x="777" y="358" text-anchor="middle">o_tie</text>
+<text x="402" y="198" text-anchor="middle">not traced</text>
+<text x="524" y="128" text-anchor="middle">not traced</text>
+<path d="M 340 330 L 340 430" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="340,430 334,418 346,418" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 740 330 L 740 400 L 400 400 L 400 430" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,430 394,418 406,418" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 340 170 L 340 270" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="340,270 334,258 346,258" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 140 L 740 140 L 740 270" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="740,270 734,258 746,258" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

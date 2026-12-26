@@ -1,0 +1,36 @@
+{
+  "title": "Children of m_ospi_sync_bus (rtl/m_ospi_sync_bus.sv)",
+  "out_name": "l1_m_ospi_sync_bus.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_ospi_sync_bus"
+    },
+    {
+      "id": "I_u_dont_touch_cfg_sync",
+      "kind": "block",
+      "text": "u_dont_touch_cfg_sync\nVLSIT_CELL_SYNC_2FF_RN"
+    },
+    {
+      "id": "POUT",
+      "kind": "end",
+      "text": "outputs of m_ospi_sync_bus"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_cfg_sync",
+      "label": "i_clk_dst, i_data_src +1"
+    },
+    {
+      "src": "I_u_dont_touch_cfg_sync",
+      "dst": "POUT",
+      "label": "o_data_dst"
+    }
+  ]
+}

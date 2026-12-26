@@ -43,6 +43,8 @@ module m_ospi_dqs_capture #(
   output logic [LPARA_PAIR_W-1:0] o_pair_data
 );
 
+  logic [LPARA_PAIR_W-1:0] reg_pair_data;
+
   // Strobe-domain clocks and reset.
   logic w_dqs_n;
   logic w_clk_dqs_rise;
@@ -62,11 +64,10 @@ module m_ospi_dqs_capture #(
   logic [PARA_PTR_W:0] w_rd_ptr_nxt;
   logic [PARA_PTR_W:0] w_wr_gray_sync;
 
-  // Pointer arithmetic, availability and the show-ahead read data.
+  // Pointer arithmetic and availability.
   assign w_wr_ptr_nxt = reg_wr_ptr + {{PARA_PTR_W{1'b0}}, 1'b1};
   assign w_rd_ptr_nxt = reg_rd_ptr + {{PARA_PTR_W{1'b0}}, 1'b1};
   assign o_pair_avail = (w_wr_gray_sync != reg_rd_gray);
-  assign o_pair_data  = reg_mem[reg_rd_ptr[PARA_PTR_W-1:0]];
 
   // The first byte of a pair arrives with the rising strobe edge. It has no reset: it is used only
   // by the falling edge that follows.
@@ -103,6 +104,15 @@ module m_ospi_dqs_capture #(
       reg_rd_ptr  <= w_rd_ptr_nxt;
       reg_rd_gray <= w_rd_ptr_nxt ^ (w_rd_ptr_nxt >> 1);
     end
+  end
+
+  // The popped pair enters the controller clock here and stays until the next pop, so the engine
+  // and its lockstep copy use one captured value (HSR-04).
+  always_ff @(posedge i_clk_serial, negedge i_rst_n_serial) begin : p_ff_pair_data
+    if (!i_rst_n_serial)
+      reg_pair_data <= '0;
+    else if (i_pair_pop)
+      reg_pair_data <= reg_mem[reg_rd_ptr[PARA_PTR_W-1:0]];
   end
 
   m_ospi_sync_bus #(
@@ -142,5 +152,8 @@ module m_ospi_dqs_capture #(
     .S  (i_scan_mode),
     .Z  (w_rst_n_dqs)
   );
+
+  // Registered pair.
+  assign o_pair_data = reg_pair_data;
 
 endmodule

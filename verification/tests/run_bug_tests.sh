@@ -4,6 +4,7 @@
 #   default: all testcases on ../../rtl, output ../sim/bug_m<mode>. The BUG numbers are those of the
 #   bug report of 017_QSPI_Controller, from which this IP and these testcases are derived.
 #   -m <mode> PARA_SPI_MODE of the DUT: 2 OSPI (default), 1 QSPI, 0 SPI
+#   -a <target> PARA_ASIL_TARGET of the DUT: 0 none (default), 1 ASIL B set, 2 ASIL D set
 #   -r <dir>  take the m_ospi*.sv files from <dir> (for example an unmodified copy)
 #   -old      build the unit benches with OLD_RTL (pre-BUG-007 port lists) for fail-before runs
 # Controller engine bench: TC_INVALID_CMD TC_CMD_ONLY TC_WRITE_MODES TC_TX_UNDERFLOW TC_PHASE_EDGE
@@ -18,12 +19,15 @@
 #   TC_TIMING_600 (syn/run_syn.sh: 600 MHz and 15 cells per path, needs yosys and Python),
 #   TC_SDC_PERIODS (sdc/m_ospi.sdc loaded by sdc_check.tcl with tclsh),
 #   TC_AFIFO_PIN (checked-out 001_AsyncGrayFIFO commit equals the pin in rtl/filelist.f)
+#   TC_DCLS_STRUCT (dcls_check.py, only with -a 1 or 2: each lockstep region has one clock, no
+#   synchroniser, and inputs from flops or ports of the same clock)
 # FIFO contract bench: TC_AFIFO_CONTRACT (m_ospi_async_fifo semantics OSPI relies on)
 HERE=$(cd "$(dirname "$0")" && pwd)
 RTL=$HERE/../../rtl
 WS=$HERE/../../..
 OUT=
 MODE=2
+ASIL=0
 TCS=""
 DEF=""
 while [ $# -gt 0 ]; do
@@ -31,6 +35,7 @@ while [ $# -gt 0 ]; do
     -o) OUT=$2; shift 2 ;;
     -r) RTL=$2; shift 2 ;;
     -m) MODE=$2; shift 2 ;;
+    -a) ASIL=$2; shift 2 ;;
     -sdc) SDC_ARG=$2; shift 2 ;;
     -old) DEF="-DOLD_RTL"; shift ;;
     *) TCS="$TCS $1"; shift ;;
@@ -48,9 +53,11 @@ STRUCT_TCS="TC_CDC_SYNC_CELLS TC_NO_LATCH TC_SDC_PERIODS TC_AFIFO_PIN TC_FILELIS
  TC_TIMING_600"
 FIFO_TCS="TC_AFIFO_CONTRACT"
 SDC=$HERE/../../sdc/m_ospi.sdc
+[ "$ASIL" = 0 ] || STRUCT_TCS="$STRUCT_TCS TC_DCLS_STRUCT"
 [ -z "$TCS" ] && TCS="$ENG_TCS $TGT_TCS $TOP_TCS $FIFO_TCS $STRUCT_TCS"
 [ -n "$SDC_ARG" ] && SDC=$SDC_ARG
-: "${OUT:=$HERE/../sim/bug_m$MODE}"
+S=; [ "$ASIL" = 0 ] || S=_a$ASIL
+: "${OUT:=$HERE/../sim/bug_m$MODE$S}"
 mkdir -p "$OUT"
 AFIFO="$WS/000_Common/rtl_lib/m_vlsit_afifo_cell_sync.sv $WS/000_Common/rtl_cells/VLSIT_CELL_SYNC_2FF_RN.sv \
  $WS/001_AsyncGrayFIFO/rtl/m_vlsit_afifo_mem.sv $WS/001_AsyncGrayFIFO/rtl/m_vlsit_afifo_sync.sv \
@@ -58,6 +65,9 @@ AFIFO="$WS/000_Common/rtl_lib/m_vlsit_afifo_cell_sync.sv $WS/000_Common/rtl_cell
  $WS/001_AsyncGrayFIFO/rtl/m_vlsit_afifo_top.sv"
 # An RTL copy without scan ports (before BUG-043) is built with NO_SCAN.
 grep -q i_scan_mode "$RTL/m_ospi.sv" || DEF="$DEF -DNO_SCAN"
+# An RTL copy without PARA_ASIL_TARGET is version 1.0: no safety ports, and no such parameter to set.
+PA=PARA_ASIL_TARGET; SAMPLER=$RTL/m_ospi_sdr_sampler.sv
+grep -q $PA "$RTL/m_ospi.sv" || { DEF="$DEF -DNO_ASIL"; PA=; SAMPLER=; }
 CSR=$HERE/../../rtl/csr; [ -d "$RTL/csr" ] && CSR=$RTL/csr
 # Top-level file set: shared cells and libraries, the AFIFO, then every m_ospi*.sv and the CSR.
 TOP_FILES="$(ls "$WS"/000_Common/rtl_cells/*.sv "$WS"/000_Common/rtl_lib/*.sv) \
@@ -100,7 +110,7 @@ for TC in $TCS; do
   elif [ "$TC" = "TC_TIMING_600" ]; then
     # BUG-038..BUG-041: no path over 1667 ps or 15 cells in three configurations (syn/run_syn.sh).
     for C in def xip max; do
-      sh "$HERE/../../syn/run_syn.sh" $C "$OUT/$TC.$C" -m $MODE -r "$RTL" > "$OUT/$TC.$C.txt" 2>&1 &
+      sh "$HERE/../../syn/run_syn.sh" $C "$OUT/$TC.$C" -m $MODE ${PA:+-a $ASIL} -r "$RTL" > "$OUT/$TC.$C.txt" 2>&1 &
     done
     wait
     for C in def xip max; do echo "$C: $(tail -n 1 "$OUT/$TC.$C.txt")"; done > "$LOG"
@@ -112,7 +122,7 @@ for TC in $TCS; do
     FL=$(tr -d '\r' < "$RTL/filelist.f" | sed '/^ *#/d;/^ *\/\//d;/\.sv/!d' | sed "s|^\.\./\.\./|$WS/|;t;s|^|$RTL/|")
     : > "$LOG"; R="TEST $TC PASS"
     for D in "" "-DVLSIT_SYNTHESIS"; do
-      iverilog -g2012 $D -Pm_ospi.PARA_SPI_MODE=$MODE -s m_ospi -o "$OUT/$TC.vvp" $FL > "$LOG.one" 2>&1 || R="TEST $TC FAIL (${D:-no define}: \
+      iverilog -g2012 $D -Pm_ospi.PARA_SPI_MODE=$MODE ${PA:+-Pm_ospi.$PA=$ASIL} -s m_ospi -o "$OUT/$TC.vvp" $FL > "$LOG.one" 2>&1 || R="TEST $TC FAIL (${D:-no define}: \
 $(grep -c 'referenced .* times' "$LOG.one") modules missing)"
       cat "$LOG.one" >> "$LOG"
     done
@@ -126,7 +136,7 @@ $(grep -c 'referenced .* times' "$LOG.one") modules missing)"
       set -- $M; J=$D/$TC.$1
       cat > "$J.ys" <<Y
 plugin -i slang
-read_slang --top m_ospi -G PARA_XIP_SIZE_BYTES=32'h01000000 -G PARA_SPI_MODE=$MODE -D VLSIT_SYNTHESIS $(echo $F)
+read_slang --top m_ospi -G PARA_XIP_SIZE_BYTES=32'h01000000 -G PARA_SPI_MODE=$MODE ${PA:+-G $PA=$ASIL} -D VLSIT_SYNTHESIS $(echo $F)
 hierarchy -check -top m_ospi
 proc
 memory_map
@@ -141,6 +151,22 @@ Y
     cat "$OUT/$TC.scan.txt" "$OUT/$TC.func.txt" > "$LOG"
     if [ "$(grep -c '^SCAN_CHECK .* PASS' "$LOG")" = 2 ]; then R="TEST $TC PASS"
     else R="TEST $TC FAIL (see $LOG)"; fi
+    echo "$R" >> "$LOG"
+  elif [ "$TC" = "TC_DCLS_STRUCT" ]; then
+    F=$TOP_FILES; command -v cygpath > /dev/null 2>&1 && F=$(cygpath -m $TOP_FILES)
+    J=$OUT/$TC; command -v cygpath > /dev/null 2>&1 && J=$(cygpath -m "$J")
+    cat > "$J.ys" <<Y
+plugin -i slang
+read_slang --top m_ospi -G PARA_SPI_MODE=$MODE -G PARA_ASIL_TARGET=$ASIL -G PARA_XIP_SIZE_BYTES=32'h01000000 -D VLSIT_SYNTHESIS --keep-hierarchy $(echo $F)
+hierarchy -check -top m_ospi
+proc
+memory_map
+simplemap
+flatten
+write_json $J.json
+Y
+    { yosys -Q -q "$J.ys" && "${PYTHON:-python}" "$HERE/dcls_check.py" "$J.json" $ASIL; } > "$LOG" 2>&1
+    if grep -q '^DCLS_CHECK PASS' "$LOG"; then R="TEST $TC PASS"; else R="TEST $TC FAIL (see $LOG)"; fi
     echo "$R" >> "$LOG"
   elif [ "$TC" = "TC_SDC_PERIODS" ]; then
     tclsh "$HERE/sdc_check.tcl" "$SDC" > "$LOG" 2>&1
@@ -158,7 +184,8 @@ Y
       "bad XIP_SIZE_BYTES=32'h80000001 XIP_BASE_ADDR=32'h80000000" \
       "ok AXI_ADDR_W=32 AXI_DATA_W=32 AXI_ID_W=1 AXI_MAX_BURST=1 NUM_CS=1 FIFO_DEPTH=2" \
       "ok AXI_ADDR_W=64 AXI_DATA_W=128 AXI_ID_W=16 AXI_MAX_BURST=16 NUM_CS=16 FIFO_DEPTH=64" \
-      "ok XIP_SIZE_BYTES=32'h80000000 XIP_BASE_ADDR=32'h80000000" "ok SPI_MODE=0" "ok SPI_MODE=1"; do
+      "ok XIP_SIZE_BYTES=32'h80000000 XIP_BASE_ADDR=32'h80000000" "ok SPI_MODE=0" "ok SPI_MODE=1" \
+      ${PA:+"bad ASIL_TARGET=3" "ok ASIL_TARGET=1" "ok ASIL_TARGET=2"}; do
       set -- $V; KIND=$1; NAME=${2%%=*}; shift; P=""
       for X in "$@"; do P="$P -G PARA_$X"; done
       I=$((I + 1)); O=$OUT/$TC.$I
@@ -187,10 +214,10 @@ Y
              $AFIFO $WS/000_Common/rtl_cells/VLSIT_CELL_SYNC_2FF_SN.sv \
              $WS/000_Common/rtl_cells/VLSIT_CELL_MUX2.sv $(ls "$RTL"/m_ospi_async_fifo.sv "$RTL"/m_ospi_fifo_mem.sv 2>/dev/null) "$RTL/m_ospi_target_engine.sv" > "$LOG" 2>&1 ;;
       top) F="$TOP_FILES"; case "$TC" in TC_TOP_XIP_CDC|TC_TOP_CTRL_CDC) F="$JIT_FILES" ;; esac
-           iverilog -g2012 $DEF -Ptb_ospi_top_bugs.SPIM=$MODE -s tb_ospi_top_bugs -o "$OUT/$TC.vvp" "$HERE/tb_ospi_top_bugs.sv" \
+           iverilog -g2012 $DEF -Ptb_ospi_top_bugs.SPIM=$MODE -Ptb_ospi_top_bugs.ASIL=$ASIL -s tb_ospi_top_bugs -o "$OUT/$TC.vvp" "$HERE/tb_ospi_top_bugs.sv" "$HERE/../env/ospi_bus_code.sv" \
              $F > "$LOG" 2>&1 ;;
       *)   iverilog -g2012 $DEF -Ptb_ospi_ctrl_engine_bugs.SPIM=$MODE -s tb_ospi_ctrl_engine_bugs -o "$OUT/$TC.vvp" "$HERE/tb_ospi_ctrl_engine_bugs.sv" \
-             "$RTL/m_ospi_controller_engine.sv" > "$LOG" 2>&1 ;;
+             "$RTL/m_ospi_controller_engine.sv" $SAMPLER > "$LOG" 2>&1 ;;
     esac
     vvp -n "$OUT/$TC.vvp" +TC=$TC >> "$LOG" 2>&1
     R=$(grep "^TEST $TC " "$LOG")

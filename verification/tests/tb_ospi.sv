@@ -2,11 +2,17 @@
 // Requirement tests TEST-001..TEST-020 of the design specification, section 15.2.
 //   +TEST=<1..20> +SEED=<n> +CLK=<0..3>; +PART=<0..3> runs one SPI mode of the long matrices of
 //   TEST-001, 005 and 006 (four parallel runs make the whole test); +LIGHT=1 samples a quarter of them; elaboration parameters select the DUT configuration.
+// ASIL sets PARA_ASIL_TARGET. MITER adds the RTL of version 1.0 beside the design and compares all outputs.
 // Expected values come from the specification and the register workbook, never from the RTL.
 module tb_ospi #(
-  parameter integer AW = 32, DW = 32, IDW = 1, MAXB = 16, NCS = 1, DEPTH = 16, SPIM = 2,
+  parameter integer AW = 32, DW = 32, IDW = 1, MAXB = 16, NCS = 1, DEPTH = 16, SPIM = 2, ASIL = 0,
   parameter [31:0] XBASE = 32'h6000_0000, XSIZE = 32'h0002_0000
 );
+`ifdef NO_ASIL
+  localparam [31:0] ID_EXP = 32'h4F53_0100;
+`else
+  localparam [31:0] ID_EXP = 32'h4F53_0101;
+`endif
 `include "tb_ospi_env.svh"
   integer part = -1, light = 0, test_id = 1;
   function on(input integer mode); on = (part < 0) || (part == mode); endfunction
@@ -25,8 +31,8 @@ module tb_ospi #(
       for (q = 0; q < cnt + 3; q = q + 1) pb[q] = rnd32(0);
       flash_wren; set_div(imax(cur_div, (cnt > 4 * DEPTH) ? stream_div(slanes(fmt)) : 0));
       write_cmd(opc, fmt, ab, ad, cnt); finish_op(R_DONE, "page program"); flash_wait(busy_seen);
-      for (q = 0; q < cnt; q = q + 1) refm[ad + q] = refm[ad + q] & pb[q];
-      for (q = -4; q < cnt + 4; q = q + 1) if (ad + q >= 0 && ad + q < FLASH_SZ) `CHK(flash.mem[ad + q], refm[ad + q], "flash byte after program");
+      for (q = 0; q < cnt; q = q + 1) mdl.refm[ad + q] = mdl.refm[ad + q] & pb[q];
+      for (q = -4; q < cnt + 4; q = q + 1) if (ad + q >= 0 && ad + q < FLASH_SZ) `CHK(flash.mem[ad + q], mdl.refm[ad + q], "flash byte after program");
     end
   endtask
   function integer imax(input integer x, input integer y); imax = (x > y) ? x : y; endfunction
@@ -102,7 +108,7 @@ module tb_ospi #(
         axi_err(0, 0, 2, 1, 0, E_BELOW); if (AW > 32) axi_err({32'd1, XBASE}, 0, 2, 1, 0, E_ABOVE);
         axi_err(XBASE, MAXB, 0, 1, 0, E_LEN); axi_err(XBASE, 255, 0, 1, 0, E_LEN); xip_ok;
         axi_rd(XBASE + XSIZE - 4, 0, 2, 1, 0, 100, 0); `CHK(rs[0], 0, "last word of the window");
-        for (i = 0; i < 4; i = i + 1) `CHK(rq[0][8 * (((XSIZE - 4) % BB) + i) +: 8], refm[XSIZE - 4 + i], "last word data");
+        for (i = 0; i < 4; i = i + 1) `CHK(rq[0][8 * (((XSIZE - 4) % BB) + i) +: 8], mdl.refm[XSIZE - 4 + i], "last word data");
         if (MAXB > 1) begin axi_rd(XBASE + 4088, 1, 2, 1, 0, 100, 0); `CHK(rs[1], 0, "burst ending at a 4 KiB boundary"); end
         set_xip(0, 8'h0B, 0, 0, 8, 0, 0); axi_err(XBASE, 2, 2, 1, 0, E_XDIS); xip_ok;
         set_xip(1, 8'h0B, 6, 0, 8, 0, 0); axi_err(XBASE, 2, 2, 1, 0, E_XFMT); set_xip(1, 8'h0B, 7, 0, 8, 0, 0); axi_err(XBASE, 0, 0, 1, 0, E_XFMT); xip_ok;
@@ -129,7 +135,7 @@ module tb_ospi #(
       wr(A_IEN, 32'hF); set_mode(0, 0); set_div(2); set_cs(rnd(0, NCS - 1), 2, 2, 4);
       // Without WREN the flash ignores the program; the IP still reports the serial command as done.
       pb[0] = 0; pb[1] = 0; pb[2] = 0; pb[3] = 0; write_cmd(8'h02, 0, 3, 32'h100, 4); finish_op(R_DONE, "program without WREN");
-      `CHK(flash.n_noaccept, 1, "program ignored by the flash"); `CHK(flash.mem[32'h100], refm[32'h100], "byte after ignored program");
+      `CHK(flash.n_noaccept, 1, "program ignored by the flash"); `CHK(flash.mem[32'h100], mdl.refm[32'h100], "byte after ignored program");
       program_check(8'h02, 0, 3, 32'h0000_1000, 256); program_check(8'h12, 0, 4, 32'h0001_2203, 5);
       if (SPIM > 0) begin program_check(8'hA2, 1, 3, 32'h0000_3010, 64);  program_check(8'hD2, 2, 3, 32'h0000_4001, 7); end
       program_check((SPIM > 0) ? 8'h32 : 8'h02, (SPIM > 0) ? 3 : 0, 3, 32'h0000_5000, 256); if (SPIM > 0) program_check(8'h38, 4, 3, 32'h0000_6004, 33);
@@ -137,9 +143,9 @@ module tb_ospi #(
       if (SPIM > 0) begin set_qpi(1); program_check(8'h02, 5, 3, 32'h0000_7000, 19); set_qpi(0); end
       // Read back through both paths.
       set_div(stream_div(1)); read_cmd(8'h03, 0, 3, 32'h1000, 0, 256); finish_op(R_DONE, "read back");
-      for (i = 0; i < 256; i = i + 1) `CHK(qb[i], refm[32'h1000 + i], "indirect read back");
+      for (i = 0; i < 256; i = i + 1) `CHK(qb[i], mdl.refm[32'h1000 + i], "indirect read back");
       set_xip(1, 8'h0B, 0, 0, 8, 0, 0); axi_rd(XBASE + 32'h5000, MAXB - 1, 2, 1, 0, 100, 0);
-      for (i = 0; i < 4 * MAXB; i = i + 1) `CHK(rq[i / 4][8 * ((32'h5000 + i) % BB) +: 8], refm[32'h5000 + i], "XIP read back");
+      for (i = 0; i < 4 * MAXB; i = i + 1) `CHK(rq[i / 4][8 * ((32'h5000 + i) % BB) +: 8], mdl.refm[32'h5000 + i], "XIP read back");
       `CHK(flash.n_viol, 0, "flash protocol violations");
     end
   endtask
@@ -149,8 +155,8 @@ module tb_ospi #(
     reg [31:0] b; begin
       flash_wren; cmd(opc, fmt, 0, ab, ad, 0, 0); finish_op(R_DONE, "erase command");
       `CHK(flash.wip, 1, "flash busy when the command is done"); flash_wait(busy_seen); `CHK(busy_seen > 0, 1, "status polling saw WIP");
-      b = ad & ~(sz - 1); for (j = 0; j < sz; j = j + 1) refm[b + j] = 8'hFF;
-      for (j = -8; j < sz + 8; j = j + 1) if (b + j < FLASH_SZ && $signed(b + j) >= 0) `CHK(flash.mem[b + j], refm[b + j], "flash byte after erase");
+      b = ad & ~(sz - 1); for (j = 0; j < sz; j = j + 1) mdl.refm[b + j] = 8'hFF;
+      for (j = -8; j < sz + 8; j = j + 1) if (b + j < FLASH_SZ && $signed(b + j) >= 0) `CHK(flash.mem[b + j], mdl.refm[b + j], "flash byte after erase");
     end
   endtask
   task test_004;
@@ -229,7 +235,7 @@ module tb_ospi #(
         a = rnd(0, FLASH_SZ - 64); n = rnd(1, imin(32, 4 * DEPTH)); if (i == 5) set_qpi(1);
         case (i) 0: read_cmd(8'h03, 0, 3, a, 0, n); 1: read_cmd(8'h3B, 1, 3, a, 8, n); 2: read_cmd(8'hBB, 2, 3, a, 4, n);
           3: read_cmd(8'h6B, 3, 3, a, 8, n); 4: read_cmd(8'hEB, 4, 3, a, 6, n); default: read_cmd(8'hEB, 5, 3, a, 6, n); endcase
-        finish_op(R_DONE, "flash read"); for (j = 0; j < n; j = j + 1) `CHK(qb[j], refm[a + j], "flash byte, indirect read");
+        finish_op(R_DONE, "flash read"); for (j = 0; j < n; j = j + 1) `CHK(qb[j], mdl.refm[a + j], "flash byte, indirect read");
       end
       set_qpi(0); `CHK(flash.n_viol, 0, "flash protocol violations");
       // Multi-lane formats are byte-counted, and formats 6 and 7 are reserved.
@@ -270,7 +276,7 @@ module tb_ospi #(
       set_div(20); set_mode(0, 0); set_xip(XSIZE != 0, 8'h0B, 0, 0, 8, 0, 0);
       // Controller busy: the role write is refused, other fields apply, fl_err is set.
       cmd(8'h03, 0, 1, 3, 32'h40, 0, 8); wr(A_CTRL, 32'h13); hit(E_VETO); rd_chk(A_CTRL, 32'h11, "CTRL after a role write while busy");
-      finish_op(R_DONE | R_FL, "role write while busy"); for (i = 0; i < 2; i = i + 1) pop_chk({refm[32'h43 + 4 * i], refm[32'h42 + 4 * i], refm[32'h41 + 4 * i], refm[32'h40 + 4 * i]}, "read data of the running command");
+      finish_op(R_DONE | R_FL, "role write while busy"); for (i = 0; i < 2; i = i + 1) pop_chk({mdl.refm[32'h43 + 4 * i], mdl.refm[32'h42 + 4 * i], mdl.refm[32'h41 + 4 * i], mdl.refm[32'h40 + 4 * i]}, "read data of the running command");
       // An XIP burst also locks the role.
       if (XSIZE != 0) begin set_mode(0, 0); #(20.0 * (Tapb + Taxi)); fork axi_rd(XBASE + 32'h80, (MAXB >= 4) ? 3 : 0, 2, 1, 0, 100, 0); begin #(20.0 * (Tapb + Taxi) + 60.0 * Tser); wr(A_CTRL, 3); rd_chk(A_CTRL, 1, "CTRL after a role write during XIP"); end join
         `CHK(rs[rn - 1], 0, "XIP burst during the role write"); finish_op(R_FL, "role write during XIP"); end
@@ -289,7 +295,7 @@ module tb_ospi #(
       apb(1, A_HEAD, 5, 4'hF); `CHK(last_err, 1, "head write in controller role"); hit(E_HROLE);
       for (i = 0; i < 12; i = i + 1) begin           // alternate roles with traffic in each
         tgt_op(rnd(0, 3), rnd(0, 1), rnd(4, 32), 1); to_ctrl; set_mode(0, 0); set_div(1); a = rnd(0, FLASH_SZ - 9); read_cmd(8'h03, 0, 3, a, 0, 5); finish_op(R_DONE, "read after a role change");
-        for (j = 0; j < 5; j = j + 1) `CHK(qb[j], refm[a + j], "flash byte after a role change"); end
+        for (j = 0; j < 5; j = j + 1) `CHK(qb[j], mdl.refm[a + j], "flash byte after a role change"); end
     end
   endtask
 
@@ -297,10 +303,7 @@ module tb_ospi #(
   reg [31:0] rm [0:16], mk [0:16];
   task test_009;
     begin
-      for (i = 0; i < 17; i = i + 1) begin rm[i] = 0; mk[i] = 0; end
-      rm[1] = 32'hFFFF; rm[2] = 7; rm[3] = 32'h300; rm[8] = 32'h14; rm[14] = 32'h4F53_0100; rm[16] = (SPIM == 0) ? 32'h10 : (SPIM == 1) ? 32'h41 : 32'h86;
-      mk[0] = 32'h1F; mk[1] = 32'hFFFF; mk[2] = 32'h3F; mk[3] = 32'h7FFF_FF01; mk[4] = 32'h1FFF; mk[5] = 32'hFF_FFFF; mk[6] = 32'hFFFF_FFFF;
-      mk[7] = 32'hFFFF; mk[10] = 32'hF; mk[13] = 32'h0FFF_FFFF; mk[15] = 32'h01FF_01FF;
+      for (i = 0; i < 17; i = i + 1) begin rm[i] = mdl.reg_reset(i); mk[i] = mdl.reg_mask(i); end
       for (i = 0; i < 17; i = i + 1) rd_chk(4 * i, rm[i], "register reset value");
       for (n = 0; n < 600; n = n + 1) begin
         i = rnd(0, 16); v = rnd32(0); if (i == 5) v[31] = 0; if (i == 11) i = 13;
@@ -309,7 +312,7 @@ module tb_ospi #(
           3: rd_chk(4 * i, rm[i], "register");
           4: begin apb(1, 4 * i, v, rnd(0, 14)); `CHK(last_err, 1, "PSLVERR of a partial write"); hit(E_PSTRB); rd_chk(4 * i, rm[i], "register after a partial write"); end
           5: begin apb(rnd(0, 1), 4 * i + rnd(1, 3), v, 4'hF); `CHK(last_err, 1, "PSLVERR of a misaligned access"); hit(E_PMIS); rd_chk(4 * i, rm[i], "register after a misaligned access"); end
-          6: begin a = 4 * rnd(17, 1023); wr(a, v); rd_chk(a, 0, "unmapped register"); hit(E_PUNM); end
+          6: begin a = 4 * rnd((ASIL == 0) ? 17 : 24, 1023); wr(a, v); rd_chk(a, 0, "unmapped register"); hit(E_PUNM); end
           default: begin a = (rnd(0, 1) ? 32'h100C : 32'h2000) + 4 * rnd(0, 60); apb(rnd(0, 1), a, v, 4'hF); `CHK(last_err, 1, "PSLVERR outside the windows"); hit(E_POUT); end
         endcase
       end
@@ -385,15 +388,24 @@ module tb_ospi #(
     if (a_x) begin g_x = g_x + 1; if (dut.u_arb.i_indirect_valid) begin g_streak = g_streak + 1; hit(E_OVXIP); end if (g_streak > g_max) g_max = g_streak; end
     if (a_i) begin g_i = g_i + 1; g_streak = 0; if (dut.u_arb.i_xip_valid) hit(E_OVIND); end
   end
+  // The same rule from the pins alone: after the write that starts an indirect read (opcode 03h), at most
+  // one XIP read (0Bh) begins before it. A frame that begins shortly after the write was granted earlier.
+  reg p_on = 0, p_wait = 0; integer p_n = 0, p_cnt = 0; realtime p_t = 0, p_fall = 0;
+  always @(posedge clk_apb) if (p_on && psel && penable && pready && !pslverr && pwrite && paddr == A_CMD && pwdata[31]) begin p_wait = 1; p_n = 0; p_t = $realtime; end
+  always @(negedge cs_n[0]) p_fall = $realtime;
+  always @(posedge cs_n[0]) if (p_wait) begin
+    if (sva23.op == 8'h0B && p_fall > p_t + 4.0 * Tapb + 12.0 * Tser) p_n = p_n + 1;
+    if (sva23.op == 8'h03) begin p_wait = 0; p_cnt = p_cnt + 1; `CHK(p_n <= 1, 1, "pins: at most one XIP read before a waiting command"); end
+  end
   task test_011;
     integer x_n; begin
-      set_mode(0, 0); set_div(0); set_cs(0, 0, 0, 0); set_xip(1, 8'h0B, 0, 0, 8, 0, 0); c0 = n_cs; x_n = 0; go = 1;
+      set_mode(0, 0); set_div(0); set_cs(0, 0, 0, 0); set_xip(1, 8'h0B, 0, 0, 8, 0, 0); c0 = n_cs; x_n = 0; go = 1; p_on = 1;
       fork
         while (go) begin xip_flash_read(rnd(30, 100), 0); x_n = x_n + 1; if (rnd(0, 3) == 0) #(Taxi * rnd(1, 300)); end
         begin
           for (n = 0; n < 60; n = n + 1) begin
             a = rnd(0, FLASH_SZ - 20); k = rnd(1, imin(12, 4 * DEPTH)); cmd(8'h03, 0, 1, 3, a, 0, k); finish_op(R_DONE, "indirect read during XIP");
-            for (j = 0; j < (k + 3) / 4; j = j + 1) begin rd(A_RXF, v); for (i = 0; i < 4; i = i + 1) if (4 * j + i < k) `CHK(v[8 * i +: 8], refm[a + 4 * j + i], "indirect byte during XIP"); end
+            for (j = 0; j < (k + 3) / 4; j = j + 1) begin rd(A_RXF, v); for (i = 0; i < 4; i = i + 1) if (4 * j + i < k) `CHK(v[8 * i +: 8], mdl.refm[a + 4 * j + i], "indirect byte during XIP"); end
             if (rnd(0, 2) == 0) #(Tapb * rnd(1, 100));
           end
           go = 0;
@@ -403,17 +415,18 @@ module tb_ospi #(
       // A continuous XIP load: a waiting command is served next.
       for (n = 0; n < 12; n = n + 1) begin
         fork begin axi_rd(XBASE, 3, 2, 1, 0, 100, 0); axi_rd(XBASE + 64, 0, 2, 1, 0, 100, 0); end begin #(Taxi * 4 + Tser * rnd(1, 200)); cmd(8'h03, 0, 1, 3, 32'h20, 0, 4); end join
-        finish_op(R_DONE, "command between bursts"); pop_chk({refm[32'h23], refm[32'h22], refm[32'h21], refm[32'h20]}, "data between bursts");
+        finish_op(R_DONE, "command between bursts"); pop_chk({mdl.refm[32'h23], mdl.refm[32'h22], mdl.refm[32'h21], mdl.refm[32'h20]}, "data between bursts");
       end
       // Both requests reach the idle arbiter together; the start offset follows the measured difference.
       g_d = 0;
       for (n = 0; n < 48; n = n + 1) begin
-        if (n % 2) axi_rd(XBASE, 0, 2, 1, 0, 100, 0); else begin cmd(8'h03, 0, 1, 3, 32'h20, 0, 4); finish_op(R_DONE, "command before the pair"); pop_chk({refm[32'h23], refm[32'h22], refm[32'h21], refm[32'h20]}, "data before the pair"); end
+        if (n % 2) axi_rd(XBASE, 0, 2, 1, 0, 100, 0); else begin cmd(8'h03, 0, 1, 3, 32'h20, 0, 4); finish_op(R_DONE, "command before the pair"); pop_chk({mdl.refm[32'h23], mdl.refm[32'h22], mdl.refm[32'h21], mdl.refm[32'h20]}, "data before the pair"); end
         wait_idle; #(20.0 * (Tapb + Taxi + Tser));
         fork begin if (g_d > 0) #(g_d); axi_rd(XBASE + 64, 0, 2, 1, 0, 100, 0); end begin if (g_d < 0) #(-g_d); cmd(8'h03, 0, 1, 3, 32'h20, 0, 4); end join
-        `CHK(rs[0], 0, "XIP read of the pair"); finish_op(R_DONE, "command of the pair"); pop_chk({refm[32'h23], refm[32'h22], refm[32'h21], refm[32'h20]}, "data of the pair");
+        `CHK(rs[0], 0, "XIP read of the pair"); finish_op(R_DONE, "command of the pair"); pop_chk({mdl.refm[32'h23], mdl.refm[32'h22], mdl.refm[32'h21], mdl.refm[32'h20]}, "data of the pair");
         g_d = g_d - (g_tx - g_ti) + rnd(0, 4) - 2.0;
       end
+      p_on = 0; `CHK(p_cnt, 60 + 12 + 24 + 48, "commands judged from the pins");
       // en = 0 while a request waits behind a running one: the running one ends normally, the waiting one is flushed (section 5.5).
       for (n = 0; n < 4; n = n + 1) begin
         set_mode(0, 0); set_div(20 + n); #(20.0 * (Tapb + Taxi)); wait_idle; c0 = n_cs; a = rnd(0, 64) * 4;
@@ -421,7 +434,7 @@ module tb_ospi #(
           cmd(8'h03, 0, 1, 3, a, 0, 4); wait (!cs_n[0]);
           fork axi_rd(XBASE, imin(MAXB, 4) - 1, 2, 1, 0, 100, 0); begin #(40.0 * (Tapb + Taxi + Tser)); wr(A_CTRL, 0); end join
           for (i = 0; i < rn; i = i + 1) `CHK(rs[i], 2, "RRESP of a flushed XIP burst"); `CHK(rn, imin(MAXB, 4), "beats of a flushed XIP burst"); hit(E_FLXIP);
-          finish_op(R_DONE, "running command with en = 0"); pop_chk({refm[a + 3], refm[a + 2], refm[a + 1], refm[a]}, "data of the running command with en = 0");
+          finish_op(R_DONE, "running command with en = 0"); pop_chk({mdl.refm[a + 3], mdl.refm[a + 2], mdl.refm[a + 1], mdl.refm[a]}, "data of the running command with en = 0");
         end else begin
           fork axi_rd(XBASE + a, imin(MAXB, 4) - 1, 2, 1, 0, 100, 0); begin wait (!cs_n[0]); cmd(8'h03, 0, 1, 3, 0, 0, 4); #(40.0 * (Tapb + Taxi + Tser)); wr(A_CTRL, 0); end join
           for (i = 0; i < rn; i = i + 1) `CHK(rs[i], 0, "RRESP of the running burst with en = 0"); finish_op(R_FL, "flushed indirect command"); hit(E_FLIND);
@@ -502,8 +515,8 @@ module tb_ospi #(
       set_mode(0, 0); set_div(1); set_xip(1, 8'h0B, 0, 0, 8, 0, 0); c0 = n_cs;
       axi_err(32'h6000_0101, 0, 1, 1, 0, E_MISH); `CHK(&cs_n, 1, "controller CS"); `CHK(sclk, 0, "SCLK");
       for (n = 0; n < 30; n = n + 1) begin a = XBASE + 4 * rnd(0, 900); if (rnd(0, 1)) axi_err(a + 1 + 2 * rnd(0, 1), rnd(0, MAXB - 1), 1, 1, 0, E_MISH); else axi_err(a + rnd(1, 3), rnd(0, MAXB - 1), 2, 1, 0, E_MISW); end
-      `CHK(n_cs - c0, 0, "flash commands"); axi_rd(32'h6000_0101, 0, 0, 1, 0, 100, 0); `CHK(rs[0], 0, "byte read at the same address"); `CHK(rq[0][8 * (32'h101 % BB) +: 8], refm[32'h101], "byte at the same address");
-      axi_rd(32'h6000_0102, 0, 1, 1, 0, 100, 0); `CHK(rs[0], 0, "aligned halfword read"); `CHK(rq[0][8 * (32'h102 % BB) +: 16], {refm[32'h103], refm[32'h102]}, "aligned halfword"); rd_chk(A_RAW, 0, "IRQ_RAW");
+      `CHK(n_cs - c0, 0, "flash commands"); axi_rd(32'h6000_0101, 0, 0, 1, 0, 100, 0); `CHK(rs[0], 0, "byte read at the same address"); `CHK(rq[0][8 * (32'h101 % BB) +: 8], mdl.refm[32'h101], "byte at the same address");
+      axi_rd(32'h6000_0102, 0, 1, 1, 0, 100, 0); `CHK(rs[0], 0, "aligned halfword read"); `CHK(rq[0][8 * (32'h102 % BB) +: 16], {mdl.refm[32'h103], mdl.refm[32'h102]}, "aligned halfword"); rd_chk(A_RAW, 0, "IRQ_RAW");
     end
   endtask
 
@@ -543,12 +556,12 @@ module tb_ospi #(
       // Extended SPI against the flash, then 8-8-8 with the opcode extension.
       for (n = 0; n < 2; n = n + 1) begin
         set_mode(3 * n, 0);
-        read_cmd(8'h8B, 11, 3, 32'h1235, 8, 4 * DEPTH); finish_op(R_DONE, "1-1-8 read"); for (i = 0; i < 4 * DEPTH; i = i + 1) `CHK(qb[i], refm[32'h1235 + i], "1-1-8 byte");
-        read_cmd(8'hCC, 12, 4, 32'h1_0007, 16, 7); finish_op(R_DONE, "1-8-8 read"); for (i = 0; i < 7; i = i + 1) `CHK(qb[i], refm[32'h1_0007 + i], "1-8-8 byte");
+        read_cmd(8'h8B, 11, 3, 32'h1235, 8, 4 * DEPTH); finish_op(R_DONE, "1-1-8 read"); for (i = 0; i < 4 * DEPTH; i = i + 1) `CHK(qb[i], mdl.refm[32'h1235 + i], "1-1-8 byte");
+        read_cmd(8'hCC, 12, 4, 32'h1_0007, 16, 7); finish_op(R_DONE, "1-8-8 read"); for (i = 0; i < 7; i = i + 1) `CHK(qb[i], mdl.refm[32'h1_0007 + i], "1-8-8 byte");
         program_check(8'h82, 11, 3, 32'h9000 + 512 * n, 77); set_div(1); program_check(8'hC2, 12, 3, 32'hA001 + 512 * n, 5);
         if (XSIZE != 0) begin run_xip_profile(8'h8B, 11, 0, 8, 0, 6); run_xip_profile(8'hCC, 12, 1, 16, 0, 6); end
         set_opi(1); erase_check(8'h21, 13, 4, 32'h1_4000, 4096); program_check(8'h12, 13, 4, 32'h1_4013, 21); set_div(0);
-        read_cmd(8'hEC, 13, 4, 32'h1_4010, 8, 4 * DEPTH); finish_op(R_DONE, "8-8-8 read"); for (i = 0; i < 4 * DEPTH; i = i + 1) `CHK(qb[i], refm[32'h1_4010 + i], "8-8-8 byte");
+        read_cmd(8'hEC, 13, 4, 32'h1_4010, 8, 4 * DEPTH); finish_op(R_DONE, "8-8-8 read"); for (i = 0; i < 4 * DEPTH; i = i + 1) `CHK(qb[i], mdl.refm[32'h1_4010 + i], "8-8-8 byte");
         if (XSIZE != 0) for (i = 0; i < 4; i = i + 1) begin set_div(i); run_xip_profile(8'hEC, 13, 1, 8, 0, 6); ohit(O_XSDR); end
         set_opi(0); set_div(1);
       end
@@ -568,7 +581,7 @@ module tb_ospi #(
   task ddr_read(input [31:0] ad, input integer cnt);
     begin
       read_cmd(8'hEC, 29, 4, ad, 8, cnt); finish_op(R_DONE, "8D read");
-      for (i = 0; i < cnt; i = i + 1) `CHK(qb[i], refm[ad + i], "8D byte");
+      for (i = 0; i < cnt; i = i + 1) `CHK(qb[i], mdl.refm[ad + i], "8D byte");
       k = 48 + (imin(cur_div, 3) - 1) * 4 + ad[0] * 2 + ((ad + cnt) & 1); cv_oct[k] = cv_oct[k] + 1;
     end
   endtask
@@ -588,7 +601,7 @@ module tb_ospi #(
       for (n = 0; n < 3; n = n + 1) begin program_check(8'h12, 29, 4, 32'h1_0000 + 256 * n, 256); ddr_div(cur_div); end
       // SDR and 8D commands alternate, so the two engines hand the pads over.
       for (n = 0; n < 4; n = n + 1) begin
-        eye_on = 0; set_opi(0); set_div(n); read_cmd(8'h03, 0, 3, 32'h77 + n, 0, 5); finish_op(R_DONE, "SDR read between 8D reads"); for (i = 0; i < 5; i = i + 1) `CHK(qb[i], refm[32'h77 + n + i], "SDR byte");
+        eye_on = 0; set_opi(0); set_div(n); read_cmd(8'h03, 0, 3, 32'h77 + n, 0, 5); finish_op(R_DONE, "SDR read between 8D reads"); for (i = 0; i < 5; i = i + 1) `CHK(qb[i], mdl.refm[32'h77 + n + i], "SDR byte");
         set_opi(2); ddr_div(1 + n); eye_on = 1; ddr_read(32'h177 + n, 6);
       end
       eye_on = 0; set_opi(0); `CHK(n_eye, 0, "8D transmit eye violations"); `CHK(n_eyechk > 100, 1, "8D transmit edges checked");
@@ -610,14 +623,14 @@ module tb_ospi #(
       // The longest burst with a master that stops: SCLK pauses and no byte is lost.
       for (n = 0; n < 6; n = n + 1) begin
         v0 = n_pause; axi_rd(XBASE + 32'h400 * n, MAXB - 1, 2, 1, 0, 40, 1500);
-        for (i = 0; i < 4 * MAXB; i = i + 1) `CHK(rq[i / 4][8 * ((32'h400 * n + i) % BB) +: 8], refm[32'h400 * n + i], "byte of a stalled burst");
+        for (i = 0; i < 4 * MAXB; i = i + 1) `CHK(rq[i / 4][8 * ((32'h400 * n + i) % BB) +: 8], mdl.refm[32'h400 * n + i], "byte of a stalled burst");
         if (n_pause > v0) ohit(O_PAUSE);
       end
       // XIP and indirect 8D reads at the same time.
       ddr_div(2); go = 1;
       fork
-        while (go) begin axi_rd(XBASE + 32'h80, 0, 2, 1, 0, rnd(20, 100), 0); `CHK(rs[0], 0, "RRESP, XIP with indirect reads"); `CHK(rq[0][8 * (32'h80 % BB) +: 32], {refm[32'h83], refm[32'h82], refm[32'h81], refm[32'h80]}, "XIP word"); end
-        begin for (n = 0; n < 20; n = n + 1) begin a = 4 * rnd(0, 5000) + n % 2; cmd(8'hEC, 29, 1, 4, a, 8, 4); finish_op(R_DONE, "indirect 8D read during XIP"); pop_chk({refm[a + 3], refm[a + 2], refm[a + 1], refm[a]}, "indirect word during XIP"); end go = 0; end
+        while (go) begin axi_rd(XBASE + 32'h80, 0, 2, 1, 0, rnd(20, 100), 0); `CHK(rs[0], 0, "RRESP, XIP with indirect reads"); `CHK(rq[0][8 * (32'h80 % BB) +: 32], {mdl.refm[32'h83], mdl.refm[32'h82], mdl.refm[32'h81], mdl.refm[32'h80]}, "XIP word"); end
+        begin for (n = 0; n < 20; n = n + 1) begin a = 4 * rnd(0, 5000) + n % 2; cmd(8'hEC, 29, 1, 4, a, 8, 4); finish_op(R_DONE, "indirect 8D read during XIP"); pop_chk({mdl.refm[a + 3], mdl.refm[a + 2], mdl.refm[a + 1], mdl.refm[a]}, "indirect word during XIP"); end go = 0; end
       join
       eye_on = 0; set_opi(0); `CHK(flash.n_viol, 0, "flash protocol violations"); rd_chk(A_RAW, 0, "IRQ_RAW");
     end
@@ -674,7 +687,7 @@ module tb_ospi #(
           push(32'h4433_2211); cmd(8'h12, 29, 0, 4, 32'h40, 0, 12); finish_op(R_TX, "8D TX underflow"); `CHK(flash.nbyte, 4, "bytes sent before the underflow"); ohit(O_TXUND);
           cmd(8'h12, 29, 0, 4, 32'h40, 0, 4); finish_op(R_TX, "8D write with an empty FIFO"); `CHK(flash.nbyte, 0, "bytes sent from an empty FIFO");
           // RX overflow: the stored words survive.
-          cmd(8'hEC, 29, 1, 4, 32'h200, 8, 4 * DEPTH + 8); finish_op(R_RX, "8D RX overflow"); for (i = 0; i < DEPTH; i = i + 1) pop_chk({refm[32'h203 + 4 * i], refm[32'h202 + 4 * i], refm[32'h201 + 4 * i], refm[32'h200 + 4 * i]}, "word before the overflow");
+          cmd(8'hEC, 29, 1, 4, 32'h200, 8, 4 * DEPTH + 8); finish_op(R_RX, "8D RX overflow"); for (i = 0; i < DEPTH; i = i + 1) pop_chk({mdl.refm[32'h203 + 4 * i], mdl.refm[32'h202 + 4 * i], mdl.refm[32'h201 + 4 * i], mdl.refm[32'h200 + 4 * i]}, "word before the overflow");
           apb(0, A_RXF, 0, 0); `CHK(last_err, 1, "no word after the overflow"); ohit(O_RXOVF);
           ddr_read(32'h300 + n, 3);
         end
@@ -689,6 +702,12 @@ module tb_ospi #(
     end
   endtask
 
+`ifndef NO_ASIL
+`include "tb_ospi_safety.svh"
+`else
+  task test_021; errors = errors + 1; endtask
+`endif
+
   // ---------------------------------------------------------------- control
   initial begin
     if (!$value$plusargs("TEST=%d", test_id)) test_id = 1; if (!$value$plusargs("SEED=%d", seed0)) seed0 = 1; if (!$value$plusargs("PART=%d", part)) part = -1; if (!$value$plusargs("LIGHT=%d", light)) light = 0;
@@ -698,7 +717,11 @@ module tb_ospi #(
     case (test_id)
       1: test_001; 2: test_002; 3: test_003; 4: test_004; 5: test_005; 6: test_006; 7: test_007; 8: test_008; 9: test_009; 10: test_010;
       11: test_011; 12: test_012; 13: test_013; 14: test_014; 15: test_015; 16: test_016;
-      17: test_017; 18: test_018; 19: test_019; 20: test_020; default: errors = errors + 1;
+      17: test_017; 18: test_018; 19: test_019; 20: test_020; 21: test_021;
+`ifdef SAFE
+      23: test_023; 24: test_024; 25: test_025; 26: test_026; 27: test_027; 28: test_028; 29: test_029; 30: test_030; 31: test_031;
+`endif
+      default: errors = errors + 1;
     endcase
     #(50.0 * (Tapb + Taxi + Tser)); report(0);
   end
@@ -709,12 +732,17 @@ module tb_ospi #(
   always @(posedge clk_axi) if ((arvalid && arready) || (rvalid && rready) || (awvalid && awready) || (wvalid && wready) || (bvalid && bready)) t_prog = $realtime;
   always @(posedge clk_apb) if (psel && penable && pready && (pwrite || paddr != A_STS)) t_prog = $realtime;
   always #1000 if ($realtime - t_prog > 200_000) begin $display("  CHECK FAIL %0d: no progress for 200 us, the design hangs", $time); report(1); end
+  integer n_mit = 0;
   task report(input to);
     begin
+`ifdef MITER
+      n_mit = n_miter; if (n_cmp < 500) n_mit = n_mit + 1; $display("MITER compared %0d cycles, %0d differences", n_cmp, n_miter);
+`endif
       cov_print;
+      $display("ROLE model: %0d role writes predicted, %0d not decided from the pins", mdl.n_known, mdl.n_open);
       $display("SVA sva001 %0d sva_apb %0d sva002_003 %0d r_beats %0d b %0d apb %0d commands %0d edges %0d", sva1.n_err, sva_apb.n_err, sva23.n_err, sva1.n_r, sva1.n_b, sva_apb.n_xfer, sva23.n_cmd, sva23.n_edge);
-      if (to || errors + sva1.n_err + sva_apb.n_err + sva23.n_err != 0 || checks < 10)
-        $display("RESULT TEST-%03d FAIL errors %0d checks %0d%s", test_id, errors + sva1.n_err + sva_apb.n_err + sva23.n_err, checks, to ? " timeout" : "");
+      if (to || errors + sva1.n_err + sva_apb.n_err + sva23.n_err + n_alarm + n_code + n_mit != 0 || checks < 10)
+        $display("RESULT TEST-%03d FAIL errors %0d checks %0d%s", test_id, errors + sva1.n_err + sva_apb.n_err + sva23.n_err + n_alarm + n_code + n_mit, checks, to ? " timeout" : "");
       else $display("RESULT TEST-%03d PASS checks %0d", test_id, checks);
       $finish;
     end

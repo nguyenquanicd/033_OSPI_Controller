@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2958" height="562" viewBox="180 58 2958 562" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="180" y="58" width="2958" height="562" fill="#FFFFFF"/>
+<rect x="220" y="110" width="240" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="147" text-anchor="middle">inputs of m_ospi_cdc</text>
+<rect x="210" y="330" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="356" text-anchor="middle">u_indirect_cmd_mailbox</text>
+<text x="340" y="378" text-anchor="middle">m_ospi_mailbox</text>
+<rect x="1010" y="330" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1140" y="356" text-anchor="middle">u_indirect_rsp_mailbox</text>
+<text x="1140" y="378" text-anchor="middle">m_ospi_mailbox</text>
+<rect x="1800" y="330" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1900" y="356" text-anchor="middle">u_xip_req_mailbox</text>
+<text x="1900" y="378" text-anchor="middle">m_ospi_mailbox</text>
+<rect x="2540" y="330" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="2640" y="356" text-anchor="middle">u_xip_rsp_fifo</text>
+<text x="2640" y="378" text-anchor="middle">m_ospi_async_fifo</text>
+<rect x="220" y="530" width="240" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="567" text-anchor="middle">outputs of m_ospi_cdc</text>
+<text x="482" y="198" text-anchor="middle">i_clk_apb, i_clk_serial +5</text>
+<text x="604" y="108" text-anchor="middle">i_clk_apb, i_clk_serial +5</text>
+<text x="1316" y="128" text-anchor="middle">i_clk_axi, i_clk_serial +5</text>
+<text x="604" y="228" text-anchor="middle">i_clk_axi, i_clk_serial +5</text>
+<text x="577" y="418" text-anchor="middle">o_ind_cmd_data_serial, o_ind_cmd_ready_apb +1</text>
+<text x="1377" y="418" text-anchor="middle">o_ind_rsp_data_apb, o_ind_rsp_ready_serial +1</text>
+<text x="2137" y="418" text-anchor="middle">o_xip_req_data_serial, o_xip_req_ready_axi +1</text>
+<text x="2877" y="418" text-anchor="middle">o_xip_rsp_afull_serial, o_xip_rsp_data_axi +2</text>
+<path d="M 340 170 L 340 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="340,330 334,318 346,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 120 L 1140 120 L 1140 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1140,330 1134,318 1146,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 140 L 1134 140 A 6 6 0 0 1 1146 140 L 1900 140 L 1900 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1900,330 1894,318 1906,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 160 L 1134 160 A 6 6 0 0 1 1146 160 L 1894 160 A 6 6 0 0 1 1906 160 L 2640 160 L 2640 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="2640,330 2634,318 2646,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 340 390 L 340 530" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="340,530 334,518 346,518" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1140 390 L 1140 500 L 370 500 L 370 530" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="370,530 364,518 376,518" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1900 390 L 1900 480 L 1146 480 A 6 6 0 0 0 1134 480 L 400 480 L 400 494 A 6 6 0 0 0 400 506 L 400 530" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,530 394,518 406,518" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 2640 390 L 2640 520 L 480 520 L 480 510 L 440 510 L 440 506 A 6 6 0 0 1 440 494 L 440 490 L 430 490 L 430 494 A 6 6 0 0 0 430 506 L 430 530" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="430,530 424,518 436,518" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

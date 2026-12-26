@@ -1,0 +1,210 @@
+Specification test regression of m_ospi, PARA_SPI_MODE 2, PARA_ASIL_TARGET 2
+date      2026-12-26 14:50:30 +0700
+tool      Icarus Verilog version 14.0 (devel) (s20260301-1684-g435daee2c-dirty)
+commit    e1cf4f78ad7732f26ab1605a0d4fe4a1845871bf
+rtl       rtl/, MODIFIED:  M rtl/csr/m_vlsit_csr_ospi.sv  M rtl/csr/m_vlsit_csr_sync.sv  M rtl/filelist.f  M rtl/m_ospi.sv  M rtl/m_ospi_apb_decode.sv  M rtl/m_ospi_arbiter.sv  M rtl/m_ospi_axi_xip.sv  M rtl/m_ospi_cdc.sv  M rtl/m_ospi_controller_engine.sv  M rtl/m_ospi_ctrl_core.sv  M rtl/m_ospi_ddr_engine.sv  M rtl/m_ospi_dqs_capture.sv  M rtl/m_ospi_indirect.sv  M rtl/m_ospi_xip_rsp_pack.sv  M rtl/m_ospi_xip_serial.sv ?? rtl/m_ospi_capture_dup.sv ?? rtl/m_ospi_crc.sv ?? rtl/m_ospi_csr_guard.sv ?? rtl/m_ospi_dcls_apb.sv ?? rtl/m_ospi_dcls_axi.sv ?? rtl/m_ospi_dcls_cmp.sv ?? rtl/m_ospi_dcls_serial.sv ?? rtl/m_ospi_edc_seq.sv ?? rtl/m_ospi_err_inj.sv ?? rtl/m_ospi_fault.sv ?? rtl/m_ospi_indirect_rsp.sv ?? rtl/m_ospi_pad_mon.sv ?? rtl/m_ospi_sdr_sampler.sv ?? rtl/m_ospi_watchdog.sv 
+bench     sha256 bfe7381ba9b733ed (tb_ospi.sv, verification/env and verification/models)
+seed      offset 0; the seed of every run is in its line
+
+configuration test part seed clock-set result
+def    TEST-001 0    seed 1   clk 0  PASS checks 2094
+def    TEST-001 1    seed 1   clk 0  PASS checks 920
+def    TEST-001 2    seed 1   clk 0  PASS checks 501
+def    TEST-001 3    seed 1   clk 0  PASS checks 2312
+wide   TEST-001 0    seed 2   clk 1  PASS checks 2271
+wide   TEST-001 1    seed 2   clk 1  PASS checks 360
+wide   TEST-001 2    seed 2   clk 1  PASS checks 223
+wide   TEST-001 3    seed 2   clk 1  PASS checks 2000
+max    TEST-001 0    seed 3   clk 2  PASS checks 2226
+max    TEST-001 1    seed 3   clk 2  PASS checks 446
+max    TEST-001 2    seed 3   clk 2  PASS checks 133
+max    TEST-001 3    seed 3   clk 2  PASS checks 2048
+min    TEST-001 0    seed 4   clk 3  PASS checks 452
+min    TEST-001 1    seed 4   clk 3  PASS checks 101
+min    TEST-001 2    seed 4   clk 3  PASS checks 38
+min    TEST-001 3    seed 4   clk 3  PASS checks 447
+def    TEST-002 all  seed 1   clk 0  PASS checks 1837
+wide   TEST-002 all  seed 2   clk 1  PASS checks 1838
+max    TEST-002 all  seed 3   clk 2  PASS checks 2146
+min    TEST-002 all  seed 4   clk 3  PASS checks 887
+noxip  TEST-002 all  seed 5   clk 0  PASS checks 54
+def    TEST-003 all  seed 1   clk 0  PASS checks 8619
+wide   TEST-003 all  seed 2   clk 1  PASS checks 14476
+max    TEST-003 all  seed 3   clk 2  PASS checks 4303
+min    TEST-003 all  seed 4   clk 3  PASS checks 14013
+def    TEST-004 all  seed 1   clk 0  PASS checks 83699
+wide   TEST-004 all  seed 2   clk 1  PASS checks 88912
+max    TEST-004 all  seed 3   clk 2  PASS checks 82998
+min    TEST-004 all  seed 4   clk 3  PASS checks 88910
+def    TEST-005 0    seed 1   clk 0  PASS checks 7570
+def    TEST-005 1    seed 1   clk 0  PASS checks 8063
+def    TEST-005 2    seed 1   clk 0  PASS checks 7678
+def    TEST-005 3    seed 1   clk 0  PASS checks 8015
+wide   TEST-005 0    seed 2   clk 1  PASS checks 4793
+wide   TEST-005 1    seed 2   clk 1  PASS checks 3854
+wide   TEST-005 2    seed 2   clk 1  PASS checks 3714
+wide   TEST-005 3    seed 2   clk 1  PASS checks 4412
+max    TEST-005 0    seed 3   clk 2  PASS checks 1577
+max    TEST-005 1    seed 3   clk 2  PASS checks 1818
+max    TEST-005 2    seed 3   clk 2  PASS checks 1743
+max    TEST-005 3    seed 3   clk 2  PASS checks 1602
+min    TEST-005 0    seed 4   clk 3  PASS checks 3898
+min    TEST-005 1    seed 4   clk 3  PASS checks 3601
+min    TEST-005 2    seed 4   clk 3  PASS checks 3946
+min    TEST-005 3    seed 4   clk 3  PASS checks 3614
+noxip  TEST-005 0    seed 5   clk 0  PASS checks 2913
+noxip  TEST-005 1    seed 5   clk 0  PASS checks 3563
+noxip  TEST-005 2    seed 5   clk 0  PASS checks 3401
+noxip  TEST-005 3    seed 5   clk 0  PASS checks 3129
+def    TEST-006 0    seed 1   clk 0  PASS checks 2089
+def    TEST-006 1    seed 1   clk 0  PASS checks 2049
+def    TEST-006 2    seed 1   clk 0  PASS checks 1997
+def    TEST-006 3    seed 1   clk 0  PASS checks 2065
+wide   TEST-006 0    seed 2   clk 1  PASS checks 757
+wide   TEST-006 1    seed 2   clk 1  PASS checks 704
+wide   TEST-006 2    seed 2   clk 1  PASS checks 728
+wide   TEST-006 3    seed 2   clk 1  PASS checks 717
+max    TEST-006 0    seed 3   clk 2  PASS checks 776
+max    TEST-006 1    seed 3   clk 2  PASS checks 781
+max    TEST-006 2    seed 3   clk 2  PASS checks 817
+max    TEST-006 3    seed 3   clk 2  PASS checks 833
+min    TEST-006 0    seed 4   clk 3  PASS checks 644
+min    TEST-006 1    seed 4   clk 3  PASS checks 632
+min    TEST-006 2    seed 4   clk 3  PASS checks 640
+min    TEST-006 3    seed 4   clk 3  PASS checks 609
+noxip  TEST-006 0    seed 5   clk 0  PASS checks 773
+noxip  TEST-006 1    seed 5   clk 0  PASS checks 849
+noxip  TEST-006 2    seed 5   clk 0  PASS checks 848
+noxip  TEST-006 3    seed 5   clk 0  PASS checks 800
+def    TEST-007 all  seed 1   clk 0  PASS checks 5486
+wide   TEST-007 all  seed 2   clk 1  PASS checks 7310
+max    TEST-007 all  seed 3   clk 2  PASS checks 3411
+min    TEST-007 all  seed 4   clk 3  PASS checks 5968
+noxip  TEST-007 all  seed 5   clk 0  PASS checks 5769
+def    TEST-008 all  seed 1   clk 0  PASS checks 1608
+wide   TEST-008 all  seed 2   clk 1  PASS checks 2219
+max    TEST-008 all  seed 3   clk 2  PASS checks 931
+min    TEST-008 all  seed 4   clk 3  PASS checks 2216
+noxip  TEST-008 all  seed 5   clk 0  PASS checks 1583
+def    TEST-009 all  seed 1   clk 0  PASS checks 2195
+wide   TEST-009 all  seed 2   clk 1  PASS checks 2492
+max    TEST-009 all  seed 3   clk 2  PASS checks 1824
+min    TEST-009 all  seed 4   clk 3  PASS checks 2480
+noxip  TEST-009 all  seed 5   clk 0  PASS checks 2192
+def    TEST-010 all  seed 1   clk 0  PASS checks 7946
+wide   TEST-010 all  seed 2   clk 1  PASS checks 4048
+max    TEST-010 all  seed 3   clk 2  PASS checks 14832
+min    TEST-010 all  seed 4   clk 3  PASS checks 3531
+noxip  TEST-010 all  seed 5   clk 0  PASS checks 10235
+def    TEST-011 all  seed 1   clk 0  PASS checks 15087
+wide   TEST-011 all  seed 2   clk 1  PASS checks 18663
+max    TEST-011 all  seed 3   clk 2  PASS checks 18156
+min    TEST-011 all  seed 4   clk 3  PASS checks 6901
+def    TEST-012 all  seed 1   clk 0  PASS checks 1100
+wide   TEST-012 all  seed 2   clk 1  PASS checks 1115
+max    TEST-012 all  seed 3   clk 2  PASS checks 1089
+min    TEST-012 all  seed 4   clk 3  PASS checks 333
+noxip  TEST-012 all  seed 5   clk 0  PASS checks 126
+def    TEST-013 all  seed 1   clk 0  PASS checks 1044
+wide   TEST-013 all  seed 2   clk 1  PASS checks 1547
+max    TEST-013 all  seed 3   clk 2  PASS checks 404
+min    TEST-013 all  seed 4   clk 3  PASS checks 1674
+noxip  TEST-013 all  seed 5   clk 0  PASS checks 1047
+def    TEST-014 all  seed 1   clk 0  PASS checks 307
+wide   TEST-014 all  seed 2   clk 1  PASS checks 211
+max    TEST-014 all  seed 3   clk 2  PASS checks 691
+min    TEST-014 all  seed 4   clk 3  PASS checks 195
+noxip  TEST-014 all  seed 5   clk 0  PASS checks 307
+def    TEST-015 all  seed 1   clk 0  PASS checks 376
+wide   TEST-015 all  seed 2   clk 1  PASS checks 354
+max    TEST-015 all  seed 3   clk 2  PASS checks 371
+min    TEST-015 all  seed 4   clk 3  PASS checks 174
+def    TEST-016 all  seed 1   clk 0  PASS checks 1611
+wide   TEST-016 all  seed 2   clk 1  PASS checks 1611
+max    TEST-016 all  seed 3   clk 2  PASS checks 1611
+min    TEST-016 all  seed 4   clk 3  PASS checks 1611
+noxip  TEST-016 all  seed 5   clk 0  PASS checks 1611
+def    TEST-017 all  seed 1   clk 0  PASS checks 17131
+wide   TEST-017 all  seed 2   clk 1  PASS checks 20358
+max    TEST-017 all  seed 3   clk 2  PASS checks 18076
+min    TEST-017 all  seed 4   clk 3  PASS checks 18717
+noxip  TEST-017 all  seed 5   clk 0  PASS checks 15900
+def    TEST-018 all  seed 1   clk 0  PASS checks 17343
+wide   TEST-018 all  seed 2   clk 1  PASS checks 22096
+max    TEST-018 all  seed 3   clk 2  PASS checks 17270
+min    TEST-018 all  seed 4   clk 3  PASS checks 20775
+noxip  TEST-018 all  seed 5   clk 0  PASS checks 17589
+def    TEST-019 all  seed 1   clk 0  PASS checks 3662
+wide   TEST-019 all  seed 2   clk 1  PASS checks 4081
+max    TEST-019 all  seed 3   clk 2  PASS checks 6338
+min    TEST-019 all  seed 4   clk 3  PASS checks 2151
+def    TEST-020 all  seed 1   clk 0  PASS checks 1891
+wide   TEST-020 all  seed 2   clk 1  PASS checks 2035
+max    TEST-020 all  seed 3   clk 2  PASS checks 1872
+min    TEST-020 all  seed 4   clk 3  PASS checks 1826
+noxip  TEST-020 all  seed 5   clk 0  PASS checks 1632
+def    TEST-021 all  seed 1   clk 0  PASS checks 286
+wide   TEST-021 all  seed 2   clk 1  PASS checks 286
+max    TEST-021 all  seed 3   clk 2  PASS checks 286
+min    TEST-021 all  seed 4   clk 3  PASS checks 286
+noxip  TEST-021 all  seed 5   clk 0  PASS checks 286
+def    TEST-023 all  seed 1   clk 0  PASS checks 3252
+wide   TEST-023 all  seed 2   clk 1  PASS checks 4275
+max    TEST-023 all  seed 3   clk 2  PASS checks 2067
+min    TEST-023 all  seed 4   clk 3  PASS checks 2910
+def    TEST-024 0    seed 1   clk 0  PASS checks 905
+def    TEST-024 1    seed 1   clk 0  PASS checks 905
+def    TEST-024 2    seed 1   clk 0  PASS checks 905
+def    TEST-024 3    seed 1   clk 0  PASS checks 905
+wide   TEST-024 0    seed 2   clk 1  PASS checks 1094
+wide   TEST-024 1    seed 2   clk 1  PASS checks 1094
+wide   TEST-024 2    seed 2   clk 1  PASS checks 1094
+wide   TEST-024 3    seed 2   clk 1  PASS checks 1094
+max    TEST-024 0    seed 3   clk 2  PASS checks 691
+max    TEST-024 1    seed 3   clk 2  PASS checks 691
+max    TEST-024 2    seed 3   clk 2  PASS checks 691
+max    TEST-024 3    seed 3   clk 2  PASS checks 691
+min    TEST-024 0    seed 4   clk 3  PASS checks 1031
+min    TEST-024 1    seed 4   clk 3  PASS checks 1031
+min    TEST-024 2    seed 4   clk 3  PASS checks 1031
+min    TEST-024 3    seed 4   clk 3  PASS checks 1031
+def    TEST-025 all  seed 1   clk 0  PASS checks 2373
+wide   TEST-025 all  seed 2   clk 1  PASS checks 2108
+max    TEST-025 all  seed 3   clk 2  PASS checks 1671
+min    TEST-025 all  seed 4   clk 3  PASS checks 1646
+def    TEST-026 all  seed 1   clk 0  PASS checks 4039
+wide   TEST-026 all  seed 2   clk 1  PASS checks 4898
+max    TEST-026 all  seed 3   clk 2  PASS checks 3304
+min    TEST-026 all  seed 4   clk 3  PASS checks 4544
+def    TEST-027 all  seed 1   clk 0  PASS checks 1761
+wide   TEST-027 all  seed 2   clk 1  PASS checks 2223
+max    TEST-027 all  seed 3   clk 2  PASS checks 2574
+min    TEST-027 all  seed 4   clk 3  PASS checks 1860
+def    TEST-028 all  seed 1   clk 0  PASS checks 1112
+wide   TEST-028 all  seed 2   clk 1  PASS checks 1136
+max    TEST-028 all  seed 3   clk 2  PASS checks 1085
+min    TEST-028 all  seed 4   clk 3  PASS checks 1127
+def    TEST-029 all  seed 1   clk 0  PASS checks 1105
+wide   TEST-029 all  seed 2   clk 1  PASS checks 1105
+max    TEST-029 all  seed 3   clk 2  PASS checks 1105
+min    TEST-029 all  seed 4   clk 3  PASS checks 961
+def    TEST-030 all  seed 1   clk 0  PASS checks 2166
+wide   TEST-030 all  seed 2   clk 1  PASS checks 1918
+max    TEST-030 all  seed 3   clk 2  PASS checks 1001
+min    TEST-030 all  seed 4   clk 3  PASS checks 1074
+def    TEST-031 all  seed 1   clk 0  PASS checks 6939
+wide   TEST-031 all  seed 2   clk 1  PASS checks 8269
+max    TEST-031 all  seed 3   clk 2  PASS checks 3368
+min    TEST-031 all  seed 4   clk 3  PASS checks 6895
+
+coverage ctrl_multi 80 of 80 bins hit
+coverage ctrl_std   464 of 464 bins hit
+coverage event      51 of 51 bins hit
+coverage octal_8d   15 of 15 bins hit
+coverage octal_event 11 of 11 bins hit
+coverage octal_sdr  48 of 48 bins hit
+coverage tgt        232 of 232 bins hit
+coverage xip        48 of 48 bins hit
+coverage empty bins 0
+checkers  SVA-001 0, APB protocol 0, SVA-002/003 0 violations over 21767 AXI read beats, 412375 APB transfers, 10259 SPI commands
+TOTAL PASS: 189 runs, 0 failed, 0 empty coverage bins

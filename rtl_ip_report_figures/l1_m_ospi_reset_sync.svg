@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2148" height="340" viewBox="170 80 2148 340" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="170" y="80" width="2148" height="340" fill="#FFFFFF"/>
+<rect x="240" y="110" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="136" text-anchor="middle">u_rst_sync_apb</text>
+<text x="340" y="158" text-anchor="middle">m_vlsit_rst_sync</text>
+<rect x="800" y="110" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="900" y="136" text-anchor="middle">u_rst_sync_axi</text>
+<text x="900" y="158" text-anchor="middle">m_vlsit_rst_sync</text>
+<rect x="1380" y="110" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1480" y="136" text-anchor="middle">u_rst_sync_serial</text>
+<text x="1480" y="158" text-anchor="middle">m_vlsit_rst_sync</text>
+<rect x="1980" y="110" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="2080" y="136" text-anchor="middle">u_rst_sync_target</text>
+<text x="2080" y="158" text-anchor="middle">m_vlsit_rst_sync</text>
+<rect x="200" y="330" width="280" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="356" text-anchor="middle">u_dont_touch_scan_rst_apb</text>
+<text x="340" y="378" text-anchor="middle">VLSIT_CELL_MUX2</text>
+<rect x="760" y="330" width="280" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="900" y="356" text-anchor="middle">u_dont_touch_scan_rst_axi</text>
+<text x="900" y="378" text-anchor="middle">VLSIT_CELL_MUX2</text>
+<rect x="1320" y="330" width="320" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1480" y="356" text-anchor="middle">u_dont_touch_scan_rst_serial</text>
+<text x="1480" y="378" text-anchor="middle">VLSIT_CELL_MUX2</text>
+<rect x="1920" y="330" width="320" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="2080" y="356" text-anchor="middle">u_dont_touch_scan_rst_target</text>
+<text x="2080" y="378" text-anchor="middle">VLSIT_CELL_MUX2</text>
+<text x="432" y="198" text-anchor="middle">w_rst_n_apb_sync</text>
+<text x="992" y="198" text-anchor="middle">w_rst_n_axi_sync</text>
+<text x="1587" y="198" text-anchor="middle">w_rst_n_serial_sync</text>
+<text x="2187" y="198" text-anchor="middle">w_rst_n_target_sync</text>
+<path d="M 340 170 L 340 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="340,330 334,318 346,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 900 170 L 900 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="900,330 894,318 906,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1480 170 L 1480 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1480,330 1474,318 1486,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 2080 170 L 2080 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="2080,330 2074,318 2086,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

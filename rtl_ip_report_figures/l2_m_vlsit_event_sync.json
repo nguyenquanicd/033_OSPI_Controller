@@ -1,0 +1,36 @@
+{
+  "title": "Children of m_vlsit_event_sync (rtl_lib/m_vlsit_event_sync.sv)",
+  "out_name": "l2_m_vlsit_event_sync.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_vlsit_event_sync"
+    },
+    {
+      "id": "I_u_vlsit_afifo_cell_sync_0",
+      "kind": "block",
+      "text": "u_vlsit_afifo_cell_sync_0\nm_vlsit_afifo_cell_sync"
+    },
+    {
+      "id": "I_u_vlsit_afifo_cell_sync_1",
+      "kind": "block",
+      "text": "u_vlsit_afifo_cell_sync_1\nm_vlsit_afifo_cell_sync"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_vlsit_afifo_cell_sync_0",
+      "label": "i_clk_src, i_rst_n_src"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_vlsit_afifo_cell_sync_1",
+      "label": "i_clk_dst, i_rst_n_dst"
+    }
+  ]
+}

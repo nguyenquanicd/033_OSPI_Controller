@@ -1,0 +1,26 @@
+{
+  "title": "Children of m_ospi_target_tx_head (rtl/m_ospi_target_tx_head.sv)",
+  "out_name": "l1_m_ospi_target_tx_head.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_ospi_target_tx_head"
+    },
+    {
+      "id": "I_u_dont_touch_ack_sync",
+      "kind": "block",
+      "text": "u_dont_touch_ack_sync\nVLSIT_CELL_SYNC_2FF_RN"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_ack_sync",
+      "label": "i_clk_apb, i_rst_n_apb"
+    }
+  ]
+}

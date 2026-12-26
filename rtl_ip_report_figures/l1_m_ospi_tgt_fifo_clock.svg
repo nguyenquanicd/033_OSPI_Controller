@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2178" height="590" viewBox="170 70 2178 590" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="170" y="70" width="2178" height="590" fill="#FFFFFF"/>
+<rect x="220" y="110" width="280" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="136" text-anchor="middle">u_dont_touch_sam_sel_inv</text>
+<text x="360" y="158" text-anchor="middle">VLSIT_CELL_INV</text>
+<rect x="830" y="110" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="960" y="136" text-anchor="middle">u_dont_touch_cs_clk_inv</text>
+<text x="960" y="158" text-anchor="middle">VLSIT_CELL_CKINV</text>
+<rect x="820" y="340" width="280" height="80" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="960" y="376" text-anchor="middle">u_dont_touch_scan_cs_clk</text>
+<text x="960" y="398" text-anchor="middle">VLSIT_CELL_CKMUX2</text>
+<rect x="1390" y="570" width="340" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1560" y="596" text-anchor="middle">u_dont_touch_tgt_head_valid_ff</text>
+<text x="1560" y="618" text-anchor="middle">VLSIT_CELL_DFF_RN</text>
+<rect x="790" y="570" width="340" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="960" y="596" text-anchor="middle">u_dont_touch_tgt_head_token_ff</text>
+<text x="960" y="618" text-anchor="middle">VLSIT_CELL_DFF_RN</text>
+<rect x="1410" y="100" width="300" height="80" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1560" y="136" text-anchor="middle">u_dont_touch_sclk_inverter</text>
+<text x="1560" y="158" text-anchor="middle">VLSIT_CELL_CKINV</text>
+<rect x="2000" y="350" width="280" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="2140" y="376" text-anchor="middle">u_dont_touch_tgt_clk_mux</text>
+<text x="2140" y="398" text-anchor="middle">VLSIT_CELL_CKMUX2</text>
+<rect x="220" y="350" width="280" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="376" text-anchor="middle">u_dont_touch_sam_clk_mux</text>
+<text x="360" y="398" text-anchor="middle">VLSIT_CELL_CKMUX2</text>
+<rect x="1990" y="570" width="300" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="2140" y="596" text-anchor="middle">u_dont_touch_scan_shift_clk</text>
+<text x="2140" y="618" text-anchor="middle">VLSIT_CELL_CKMUX2</text>
+<rect x="200" y="570" width="320" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="596" text-anchor="middle">u_dont_touch_scan_sample_clk</text>
+<text x="360" y="618" text-anchor="middle">VLSIT_CELL_CKMUX2</text>
+<text x="1037" y="198" text-anchor="middle">w_clk_cs_func</text>
+<text x="457" y="438" text-anchor="middle">w_clk_sample_func</text>
+<text x="462" y="198" text-anchor="middle">w_sample_edge_rise</text>
+<text x="1047" y="448" text-anchor="middle">w_clk_cs_active</text>
+<text x="1189" y="368" text-anchor="middle">w_clk_cs_active</text>
+<text x="1647" y="208" text-anchor="middle">w_clk_spi_tgt_n</text>
+<text x="1799" y="128" text-anchor="middle">w_clk_spi_tgt_n</text>
+<text x="2232" y="438" text-anchor="middle">w_clk_shift_func</text>
+<path d="M 960 170 L 960 340" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="960,340 954,328 966,328" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 410 L 360 570" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,570 354,558 366,558" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 170 L 360 350" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,350 354,338 366,338" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 960 420 L 960 570" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="960,570 954,558 966,558" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1100 380 L 1560 380 L 1560 570" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1560,570 1554,558 1566,558" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1560 180 L 1560 320 L 966 320 A 6 6 0 0 0 954 320 L 430 320 L 430 350" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="430,350 424,338 436,338" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1710 140 L 2140 140 L 2140 350" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="2140,350 2134,338 2146,338" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 2140 410 L 2140 570" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="2140,570 2134,558 2146,558" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

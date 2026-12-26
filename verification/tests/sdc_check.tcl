@@ -81,7 +81,17 @@ source $sdc
 if {[info exists ::clk(CLK_DQS)] || [llength $::indly] != 0} { fail "strobe constraints in mode 1" }
 if {[llength $::maxd] < 12} { fail "[llength $::maxd] max_delay commands in mode 1, expected 12 or more" }
 unset OSPI_SPI_MODE
-# 3. Defaults
+# 3. The second strobe capture exists only with a safety target, and only in mode 2
+foreach {t m n} {0 2 0 1 2 1 2 2 1 1 1 0 2 0 0} {
+  reset_db; array unset OSPI_DOM; set OSPI_ASIL_TARGET $t; set OSPI_SPI_MODE $m
+  source $sdc
+  if {[info exists ::clk(CLK_DQS_DUP_N)] != $n} { fail "CLK_DQS_DUP_N in mode $m, safety target $t: expected $n" }
+  set k 0
+  foreach d $::maxd { if {[string match "*CLK_DQS_DUP_N*" $d]} { incr k } }
+  if {($k > 0) != $n} { fail "$k bounds of CLK_DQS_DUP_N in mode $m, safety target $t" }
+}
+unset OSPI_SPI_MODE OSPI_ASIL_TARGET; array unset OSPI_DOM
+# 4. Defaults
 foreach v {OSPI_APB_PERIOD OSPI_AXI_PERIOD OSPI_SERIAL_PERIOD OSPI_TGT_PERIOD OSPI_DQS_PERIOD OSPI_DQS_SU OSPI_DQS_HO} { unset $v }
 reset_db
 if {[catch {source $sdc} e]} { fail "SDC does not load with defaults: $e" }

@@ -1,0 +1,193 @@
+{
+  "ip": "OSPI Controller",
+  "spec_revision": "1.4",
+  "rtl": [
+    "rtl"
+  ],
+  "models": [
+    {
+      "id": "MDL-01",
+      "name": "Serial NOR flash, up to 8D-8D-8D with strobe",
+      "language": "SystemVerilog",
+      "origin": "self-written",
+      "sources": [
+        "verification/models/nor_flash_model.sv"
+      ],
+      "derived_from": [
+        "spec/VLSIT_OSPI_CONTROLLER_HDS.md sections 6.6, 6.7 and 7"
+      ],
+      "requirements": [
+        "REQ-MODE-005"
+      ],
+      "qualification": "verification/docs/VERIFICATION_REPORT_2026-12-24.md, fault detection table (7 faulty RTL copies, TEST-017 to TEST-020)"
+    },
+    {
+      "id": "MDL-02",
+      "name": "Generic serial device for every mode, bit order and word length",
+      "language": "SystemVerilog",
+      "origin": "self-written",
+      "sources": [
+        "verification/env/ospi_dev_bfm.sv"
+      ],
+      "derived_from": [
+        "spec/VLSIT_OSPI_CONTROLLER_HDS.md section 7"
+      ],
+      "requirements": [
+        "REQ-MODE-006",
+        "REQ-MODE-007"
+      ],
+      "qualification": "verification/docs/VERIFICATION_REPORT_2026-12-24.md, fault detection table (7 faulty RTL copies, TEST-017 to TEST-020)"
+    },
+    {
+      "id": "MDL-03",
+      "name": "Expected flash content, register map and role of the pads",
+      "language": "SystemVerilog",
+      "origin": "self-written",
+      "sources": [
+        "verification/models/ospi_ref_model.sv"
+      ],
+      "derived_from": [
+        "spec/VLSIT_OSPI_CONTROLLER_HDS.md sections 5.5, 6.7 and 8"
+      ],
+      "requirements": [
+        "REQ-IF-001",
+        "REQ-IF-002",
+        "REQ-ARCH-002"
+      ],
+      "qualification": "Faulty RTL copies, 2026-12-26: role lock removed (TEST-008, 3 errors) and wrong reset value of ospi_clkdiv (TEST-009, 29 errors) are found; the good design passes"
+    },
+    {
+      "id": "MDL-04",
+      "name": "External SPI controller for the target role",
+      "language": "SystemVerilog",
+      "origin": "self-written",
+      "sources": [
+        "verification/models/ospi_host_bfm.svh"
+      ],
+      "derived_from": [
+        "spec/VLSIT_OSPI_CONTROLLER_HDS.md section 7"
+      ],
+      "requirements": [
+        "REQ-MODE-002",
+        "REQ-MODE-011"
+      ],
+      "qualification": "Faulty RTL copies, 2026-12-26: pin multiplexer ignores the role (TEST-008, 27 errors; TEST-016, 85 errors) is found; the good design passes"
+    },
+    {
+      "id": "MDL-05",
+      "name": "CRC-8 of the bus ports as a polynomial division",
+      "language": "SystemVerilog",
+      "origin": "self-written",
+      "sources": [
+        "verification/env/ospi_bus_code.sv"
+      ],
+      "derived_from": [
+        "spec/VLSIT_OSPI_CONTROLLER_HDS.md section 18"
+      ],
+      "requirements": [
+        "REQ-SAFE-008"
+      ],
+      "qualification": "TEST-029 changes code bits and expects the alarm"
+    },
+    {
+      "id": "MDL-06",
+      "name": "AXI4, APB4 and pad protocol checkers",
+      "language": "SystemVerilog",
+      "origin": "self-written",
+      "sources": [
+        "verification/env/ospi_checkers.sv"
+      ],
+      "derived_from": [
+        "AXI4 (IHI 0022)",
+        "APB4 (IHI 0024)",
+        "spec/VLSIT_OSPI_CONTROLLER_HDS.md section 6"
+      ],
+      "requirements": [
+        "REQ-IF-001",
+        "REQ-IF-003",
+        "REQ-ARCH-001"
+      ],
+      "qualification": "Faulty RTL copy, 2026-12-26: target drives a second lane (TEST-008 and TEST-016, reported by SVA-002) is found; the good design passes. AXI4 and APB4 checkers: no fault was injected"
+    }
+  ],
+  "links": [
+    {
+      "id": "LNK-01",
+      "function": "XIP read: AXI address to flash data",
+      "dut": "tb_ospi.dut (m_ospi)",
+      "peer": "nor_flash_model",
+      "peer_kind": "model",
+      "models": [
+        "MDL-01",
+        "MDL-03"
+      ],
+      "compared": "data bytes, response, beat count and order",
+      "sampled_at": "AXI R channel"
+    },
+    {
+      "id": "LNK-02",
+      "function": "Indirect commands: APB to flash or serial device",
+      "dut": "tb_ospi.dut (m_ospi)",
+      "peer": "nor_flash_model, ospi_dev_bfm",
+      "peer_kind": "model",
+      "models": [
+        "MDL-01",
+        "MDL-02",
+        "MDL-03"
+      ],
+      "compared": "opcode, address, mode and dummy phases, data, flash content after program and erase",
+      "sampled_at": "pads and APB"
+    },
+    {
+      "id": "LNK-03",
+      "function": "SPI target role: external controller to APB",
+      "dut": "tb_ospi.dut (m_ospi)",
+      "peer": "ospi_host_bfm",
+      "peer_kind": "bfm",
+      "models": [
+        "MDL-04"
+      ],
+      "compared": "received and sent words, IO1 drive, head and FIFO flags",
+      "sampled_at": "pads and APB"
+    },
+    {
+      "id": "LNK-04",
+      "function": "Register access and events",
+      "dut": "tb_ospi.dut (m_ospi)",
+      "peer": "none",
+      "peer_kind": "none",
+      "models": [
+        "MDL-03",
+        "MDL-06"
+      ],
+      "compared": "reset value, writable bits, PSLVERR, interrupt",
+      "sampled_at": "APB pins"
+    },
+    {
+      "id": "LNK-05",
+      "function": "Bus protocol and pad ownership",
+      "dut": "tb_ospi.dut (m_ospi)",
+      "peer": "none",
+      "peer_kind": "none",
+      "models": [
+        "MDL-03",
+        "MDL-06"
+      ],
+      "compared": "AXI4 and APB4 rules, lane enables of each phase, role",
+      "sampled_at": "AXI, APB and pads"
+    },
+    {
+      "id": "LNK-06",
+      "function": "Bus codes, PARA_ASIL_TARGET 2",
+      "dut": "tb_ospi.dut (m_ospi)",
+      "peer": "none",
+      "peer_kind": "none",
+      "models": [
+        "MDL-05"
+      ],
+      "compared": "code of every AXI and APB transfer",
+      "sampled_at": "AXI and APB pins"
+    }
+  ],
+  "discrepancies": []
+}

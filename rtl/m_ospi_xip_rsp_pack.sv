@@ -38,6 +38,10 @@ module m_ospi_xip_rsp_pack #(
   input  wire                           i_fifo_empty,
   output logic                          o_fifo_pop,
 
+  // Word with a wrong code (SM-04) and fail-stop (SM-07); both 0 when PARA_ASIL_TARGET is 0
+  input  wire                           i_word_bad,
+  input  wire                           i_abort,
+
   // AXI response stream toward the XIP subordinate
   output logic                          o_rsp_valid,
   input  wire                           i_rsp_ready,
@@ -89,7 +93,7 @@ module m_ospi_xip_rsp_pack #(
     w_rsp_handshake = reg_rsp_valid & i_rsp_ready;
     w_burst_load = i_burst_active & ~reg_active;
     w_fifo_word_err = i_fifo_data[LPARA_FIFO_DATA_W-1] |
-                      (i_fifo_data[LPARA_FIFO_COUNT_LSB +: LPARA_COUNT_W] == 3'd0);
+                      (i_fifo_data[LPARA_FIFO_COUNT_LSB +: LPARA_COUNT_W] == 3'd0) | i_word_bad;
     o_rsp_valid = reg_rsp_valid;
     o_rsp_data = reg_rsp_data;
     o_rsp_resp = reg_rsp_resp;
@@ -132,7 +136,7 @@ module m_ospi_xip_rsp_pack #(
         reg_beats_left <= (reg_beats_left == 9'd1) ? 9'd0 : (reg_beats_left - 9'd1);
       if (w_burst_load)
         reg_stream_err <= 1'b0;
-      else if (w_fifo_pop && w_fifo_word_err)
+      else if ((w_fifo_pop && w_fifo_word_err) || i_abort)
         reg_stream_err <= 1'b1;
 
       // The word in hand: taken from the FIFO, then used up byte by byte.

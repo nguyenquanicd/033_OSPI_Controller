@@ -5,7 +5,8 @@
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
  * Date         : 2026-11-03
  * Description  : Captures APB indirect commands and transfers command/status bundles through
- *                request/acknowledge mailboxes between APB and controller-clock domains.
+ *                request/acknowledge mailboxes between APB and controller-clock domains. This
+ *                is the APB side; m_ospi_indirect_rsp is the serial side.
  */
 `timescale 1ns/1ps
 
@@ -55,28 +56,18 @@ module m_ospi_indirect #(
   input  wire                         i_cmd_src_ready,
   output logic [LPARA_CMD_DATA_W-1:0] o_cmd_src_data,
 
-  // Serial-side response mailbox interface
-  input  wire                         i_clk_serial,
-  input  wire                         i_rst_n_serial,
-  input  wire                         i_serial_cmd_done,
-  input  wire                         i_serial_cmd_err,
-  input  wire                         i_serial_cmd_flush,
-  output logic                        o_rsp_src_valid,
-  input  wire                         i_rsp_src_ready,
-  output logic [LPARA_RSP_DATA_W-1:0] o_rsp_src_data,
-
   // APB-side response mailbox interface
   input  wire                         i_rsp_dst_valid,
   input  wire  [LPARA_RSP_DATA_W-1:0] i_rsp_dst_data,
-  output logic                        o_rsp_dst_ready
+  output logic                        o_rsp_dst_ready,
+
+  // Fail-stop: end the running command with an error (SM-07); 0 when PARA_ASIL_TARGET is 0
+  input  wire                         i_abort
 );
 
   logic reg_start_seen;
   logic reg_cmd_pending;
   logic reg_busy_apb;
-  logic reg_rsp_pending;
-  logic reg_rsp_err;
-  logic reg_rsp_flush;
   logic w_start_event;
   logic w_start_accept;
   logic [LPARA_CMD_DATA_W-1:0] reg_cmd_data_apb;
@@ -129,27 +120,10 @@ module m_ospi_indirect #(
         reg_cmd_pending <= 1'b1;
       else if (reg_cmd_pending && i_cmd_src_ready)
         reg_cmd_pending <= 1'b0;
-      if (i_rsp_dst_valid && o_rsp_dst_ready)
+      if ((i_rsp_dst_valid && o_rsp_dst_ready) || i_abort)
         reg_busy_apb <= 1'b0;
       else if (w_start_accept)
         reg_busy_apb <= 1'b1;
-    end
-  end
-
-  // Convert the one-bit command completion into a held cross-domain status response.
-  always_ff @(posedge i_clk_serial, negedge i_rst_n_serial) begin : p_ff_indirect_rsp_src
-    if (!i_rst_n_serial) begin
-      reg_rsp_pending <= 1'b0;
-      reg_rsp_err <= 1'b0;
-      reg_rsp_flush <= 1'b0;
-    end else begin
-      if (!reg_rsp_pending && (i_serial_cmd_done || i_serial_cmd_err)) begin
-        reg_rsp_pending <= 1'b1;
-        reg_rsp_err <= i_serial_cmd_err;
-        reg_rsp_flush <= i_serial_cmd_flush;
-      end else if (reg_rsp_pending && i_rsp_src_ready) begin
-        reg_rsp_pending <= 1'b0;
-      end
     end
   end
 
@@ -161,11 +135,9 @@ module m_ospi_indirect #(
     o_done_event = i_rsp_dst_valid & ~i_rsp_dst_data[1];
     o_err_event = (w_start_event & (reg_busy_apb | reg_cmd_pending | ~i_ctrl_en |
                   i_ctrl_role | i_tgt_cs_active)) |
-                  (i_rsp_dst_valid & i_rsp_dst_data[0]);
+                  (i_rsp_dst_valid & i_rsp_dst_data[0]) | (i_abort & reg_busy_apb);
     o_cmd_src_valid = reg_cmd_pending;
     o_cmd_src_data = reg_cmd_data_apb;
-    o_rsp_src_valid = reg_rsp_pending;
-    o_rsp_src_data = {reg_rsp_err, reg_rsp_flush};
     o_rsp_dst_ready = 1'b1;
   end
 

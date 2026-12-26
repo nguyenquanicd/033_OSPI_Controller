@@ -1,0 +1,125 @@
+<mxfile host="vlsit_flow_diagram.py">
+  <diagram name="FLOWCHART" id="FLOWCHART">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="1654" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="N_PIN__2" value="inputs of m_ospi_cdc" style="rounded=1;whiteSpace=wrap;html=1;strokeWidth=2;fontSize=18;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="33" vlsit_library_cell="2" vlsit_library_instance="N_PIN">
+          <mxGeometry width="240" height="60" as="geometry" x="220" y="110" />
+        </mxCell>
+        <mxCell id="N_I_u_indirect_cmd_mailbox__2" value="u_indirect_cmd_mailbox&lt;br&gt;m_ospi_mailbox" style="rounded=0;whiteSpace=wrap;html=1;fontSize=18;strokeWidth=2;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="32" vlsit_library_cell="2" vlsit_library_instance="N_I_u_indirect_cmd_mailbox">
+          <mxGeometry width="260" height="60" as="geometry" x="210" y="330" />
+        </mxCell>
+        <mxCell id="N_I_u_indirect_rsp_mailbox__2" value="u_indirect_rsp_mailbox&lt;br&gt;m_ospi_mailbox" style="rounded=0;whiteSpace=wrap;html=1;fontSize=18;strokeWidth=2;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="32" vlsit_library_cell="2" vlsit_library_instance="N_I_u_indirect_rsp_mailbox">
+          <mxGeometry width="260" height="60" as="geometry" x="1010" y="330" />
+        </mxCell>
+        <mxCell id="N_I_u_xip_req_mailbox__2" value="u_xip_req_mailbox&lt;br&gt;m_ospi_mailbox" style="rounded=0;whiteSpace=wrap;html=1;fontSize=18;strokeWidth=2;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="32" vlsit_library_cell="2" vlsit_library_instance="N_I_u_xip_req_mailbox">
+          <mxGeometry width="200" height="60" as="geometry" x="1800" y="330" />
+        </mxCell>
+        <mxCell id="N_I_u_xip_rsp_fifo__2" value="u_xip_rsp_fifo&lt;br&gt;m_ospi_async_fifo" style="rounded=0;whiteSpace=wrap;html=1;fontSize=18;strokeWidth=2;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="32" vlsit_library_cell="2" vlsit_library_instance="N_I_u_xip_rsp_fifo">
+          <mxGeometry width="200" height="60" as="geometry" x="2540" y="330" />
+        </mxCell>
+        <mxCell id="N_POUT__2" value="outputs of m_ospi_cdc" style="rounded=1;whiteSpace=wrap;html=1;strokeWidth=2;fontSize=18;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="33" vlsit_library_cell="2" vlsit_library_instance="N_POUT">
+          <mxGeometry width="240" height="60" as="geometry" x="220" y="530" />
+        </mxCell>
+        <mxCell id="E_0__2" value="" style="endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;jumpStyle=arc;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="1" vlsit_library_cell="2" vlsit_library_instance="E_0" source="N_PIN__2" target="N_I_u_indirect_cmd_mailbox__2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="340" y="170" as="sourcePoint" />
+            <mxPoint x="340" y="330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="E_1__2" value="" style="endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;exitX=1;exitY=0.1667;entryX=0.5;entryY=0;jumpStyle=arc;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="1" vlsit_library_cell="2" vlsit_library_instance="E_1" source="N_PIN__2" target="N_I_u_indirect_rsp_mailbox__2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="460" y="120" as="sourcePoint" />
+            <mxPoint x="1140" y="330" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="1140" y="120" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="E_2__2" value="" style="endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.5;entryY=0;jumpStyle=arc;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="1" vlsit_library_cell="2" vlsit_library_instance="E_2" source="N_PIN__2" target="N_I_u_xip_req_mailbox__2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="460" y="140" as="sourcePoint" />
+            <mxPoint x="1900" y="330" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="1900" y="140" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="E_3__2" value="" style="endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;exitX=1;exitY=0.8333;entryX=0.5;entryY=0;jumpStyle=arc;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="1" vlsit_library_cell="2" vlsit_library_instance="E_3" source="N_PIN__2" target="N_I_u_xip_rsp_fifo__2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="460" y="160" as="sourcePoint" />
+            <mxPoint x="2640" y="330" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="2640" y="160" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="E_4__2" value="" style="endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;jumpStyle=arc;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="1" vlsit_library_cell="2" vlsit_library_instance="E_4" source="N_I_u_indirect_cmd_mailbox__2" target="N_POUT__2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="340" y="390" as="sourcePoint" />
+            <mxPoint x="340" y="530" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="E_5__2" value="" style="endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.625;entryY=0;jumpStyle=arc;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="1" vlsit_library_cell="2" vlsit_library_instance="E_5" source="N_I_u_indirect_rsp_mailbox__2" target="N_POUT__2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1140" y="390" as="sourcePoint" />
+            <mxPoint x="370" y="530" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="1140" y="500" />
+              <mxPoint x="370" y="500" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="E_6__2" value="" style="endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.75;entryY=0;jumpStyle=arc;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="1" vlsit_library_cell="2" vlsit_library_instance="E_6" source="N_I_u_xip_req_mailbox__2" target="N_POUT__2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1900" y="390" as="sourcePoint" />
+            <mxPoint x="400" y="530" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="1900" y="480" />
+              <mxPoint x="400" y="480" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="E_7__2" value="" style="endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.875;entryY=0;jumpStyle=arc;exitPerimeter=0;entryPerimeter=0;" edge="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="1" vlsit_library_cell="2" vlsit_library_instance="E_7" source="N_I_u_xip_rsp_fifo__2" target="N_POUT__2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="2640" y="390" as="sourcePoint" />
+            <mxPoint x="430" y="530" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="2640" y="520" />
+              <mxPoint x="480" y="520" />
+              <mxPoint x="480" y="510" />
+              <mxPoint x="440" y="510" />
+              <mxPoint x="440" y="490" />
+              <mxPoint x="430" y="490" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="L_0__2" value="i_clk_apb, i_clk_serial +5" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="L_0">
+          <mxGeometry width="272" height="26" as="geometry" x="346" y="178" />
+        </mxCell>
+        <mxCell id="L_1__2" value="i_clk_apb, i_clk_serial +5" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="L_1">
+          <mxGeometry width="272" height="26" as="geometry" x="468" y="88" />
+        </mxCell>
+        <mxCell id="L_2__2" value="i_clk_axi, i_clk_serial +5" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="L_2">
+          <mxGeometry width="272" height="26" as="geometry" x="1180" y="108" />
+        </mxCell>
+        <mxCell id="L_3__2" value="i_clk_axi, i_clk_serial +5" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="L_3">
+          <mxGeometry width="272" height="26" as="geometry" x="468" y="208" />
+        </mxCell>
+        <mxCell id="L_4__2" value="o_ind_cmd_data_serial, o_ind_cmd_ready_apb +1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="L_4">
+          <mxGeometry width="462" height="26" as="geometry" x="346" y="398" />
+        </mxCell>
+        <mxCell id="L_5__2" value="o_ind_rsp_data_apb, o_ind_rsp_ready_serial +1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="L_5">
+          <mxGeometry width="462" height="26" as="geometry" x="1146" y="398" />
+        </mxCell>
+        <mxCell id="L_6__2" value="o_xip_req_data_serial, o_xip_req_ready_axi +1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="L_6">
+          <mxGeometry width="462" height="26" as="geometry" x="1906" y="398" />
+        </mxCell>
+        <mxCell id="L_7__2" value="o_xip_rsp_afull_serial, o_xip_rsp_data_axi +2" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="L_7">
+          <mxGeometry width="462" height="26" as="geometry" x="2646" y="398" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

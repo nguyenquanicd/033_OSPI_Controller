@@ -39,7 +39,7 @@
 //   TC_TOP_APB_RST     APB transfers that start at the first clock edges after the reset pins rise all end
 //                      with PREADY and take effect; later ones have no added wait state (OBUG-002)
 // The run script defines NO_SCAN when the RTL under test has no scan ports.
-module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2);
+module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
   localparam logic [31:0] XIP_BASE = 32'h8000_0000;
   localparam logic [31:0] FIFO_DEPTH = 32'd4;
 
@@ -79,11 +79,23 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2);
   logic awvalid = 1'b0, wvalid = 1'b0;
   wire awready, wready, bid, bvalid; wire [1:0] bresp;
 
+`ifdef NO_ASIL
+  localparam [31:0] ID_EXP = 32'h4F53_0100;
+`else
+  localparam [31:0] ID_EXP = 32'h4F53_0101;
+`endif
+  wire alarm_p; wire [7:0] ar_code, a_code, w_code;
+  ospi_bus_code #(47) bc_ar (.d({araddr, 1'b0, arlen, arsize, 2'b01, 1'b0}), .c(ar_code));
+  ospi_bus_code #(20) bc_a (.d({3'b000, pwrite, paddr}), .c(a_code));
+  ospi_bus_code #(36) bc_w (.d({4'hF, pwdata}), .c(w_code));
   m_ospi #(
     .PARA_SPI_MODE      (SPIM),
     .PARA_XIP_BASE_ADDR (XIP_BASE),
     .PARA_XIP_SIZE_BYTES(32'h0100_0000),
     .PARA_FIFO_DEPTH    (FIFO_DEPTH)
+`ifndef NO_ASIL
+    , .PARA_ASIL_TARGET (ASIL)
+`endif
   ) dut (
     .i_clk_apb(clk_apb), .i_rst_n_apb(rst_n), .i_clk_axi(clk_axi), .i_rst_n_axi(rst_n),
     .i_clk_serial(clk_ser), .i_rst_n_serial(rst_ser_n),
@@ -106,7 +118,12 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2);
     .o_axi_rvalid(rvalid), .i_axi_rready(rready),
     .o_clk_spi_ctrl(sclk_ctrl), .i_clk_spi_tgt(sclk_tgt), .i_spi_cs_tgt_n(cs_tgt_n),
     .i_spi_io_i(io_i8[IOW-1:0]), .i_spi_dqs(1'b0), .o_spi_io_o(pin_o), .o_spi_io_oe(pin_oe), .o_spi_cs_ctrl_n(cs_ctrl_n),
-    .o_int_ospi(irq));
+    .o_int_ospi(irq)
+`ifndef NO_ASIL
+    , .o_safety_alarm_p(alarm_p), .o_safety_alarm_n(), .o_rst_n_apb_mon(), .o_rst_n_axi_mon(), .o_rst_n_serial_mon(),
+    .i_axi_ar_code(ar_code), .o_axi_r_code(), .i_apb_a_code(a_code), .i_apb_w_code(w_code), .o_apb_r_code()
+`endif
+    );
 
   // ---------------------------------------------------------------- flash responder (mode 0, STD)
   // Bit k after CS fall is bit (7 - k%8) of byte (k/8): every data byte equals its byte position
@@ -154,13 +171,15 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2);
   logic ctrl_cdc_mon = 1'b0;
   integer ctrl_cdc_bad = 0, ctrl_cdc_a = 0, ctrl_cdc_b = 0;
   always @(posedge clk_ser) if (ctrl_cdc_mon) begin
-    if (dut.w_cfg_serial_bus_sync === 3'b010) ctrl_cdc_a++;
-    else if (dut.w_cfg_serial_bus_sync === 3'b101) ctrl_cdc_b++;
+    if (dut.w_cfg_serial_bus_sync[2:0] === 3'b010) ctrl_cdc_a++;
+    else if (dut.w_cfg_serial_bus_sync[2:0] === 3'b101) ctrl_cdc_b++;
     else ctrl_cdc_bad++;
   end
 
   // ---------------------------------------------------------------- APB and AXI drivers
   integer errors;
+  // No test of this bench causes a hardware fault, so the safety alarm stays off.
+  always @(posedge alarm_p) begin errors++; $display("  CHECK FAIL: safety alarm without a fault at %0t", $time); end
   string  tc;
 
   // ---------------------------------------------------------------- scan observation
@@ -553,10 +572,10 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2);
       "TC_TOP_ID": begin
         apb_rd(A_ID, v);
         $display("  [id] 0x%0h", v);
-        expect_eq(v, 32'h4F53_0100, "ospi_id");
+        expect_eq(v, ID_EXP, "ospi_id");
         apb_wr(A_CS_CFG, 32'h0012_3450);
         apb_wr(A_ID, 32'hFFFF_FFFF);
-        apb_rd(A_ID, v); expect_eq(v, 32'h4F53_0100, "ospi_id after a write");
+        apb_rd(A_ID, v); expect_eq(v, ID_EXP, "ospi_id after a write");
         apb_rd(A_CS_CFG, v); expect_eq(v, 32'h0012_3450, "ospi_cs_cfg after a write to ospi_id");
       end
       "TC_TOP_BUSY": begin
@@ -730,10 +749,10 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2);
         #1; psel = 1'b0; penable = 1'b0; pwrite = 1'b0;
         $display("  [apb reset] case %0d after edge %0d: %s, %0d ACCESS cycles", i, k, seen_bad ? "no PREADY" : "done", used);
         expect_eq(seen_bad, 0, "missing PREADY after reset");
-        if (k == 7) expect_eq(used, (i < 2) ? 2 : 1, "ACCESS cycles of a transfer long after the reset");
+        if (k == 7) expect_eq(used, ((i < 2) ? 2 : 1) + (ASIL == 2), "ACCESS cycles of a transfer long after the reset");
         if (!seen_bad) begin
           expect_eq(v2, (i == 3) ? 1 : 0, "PSLVERR after reset");
-          if (i == 1) expect_eq(v, 32'h4F53_0100, "identification register after reset");
+          if (i == 1) expect_eq(v, ID_EXP, "identification register after reset");
           if (i == 0) begin apb_rd(A_CS_CFG, v); expect_eq(v, 32'h5, "register written right after reset"); end
           if (i == 2) begin apb_rd(A_STS, v); expect_eq(v[2], 0, "STS.tx_empty after a push right after reset"); end
         end

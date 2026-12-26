@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2040" height="1082" viewBox="180 58 2040 1082" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="180" y="58" width="2040" height="1082" fill="#FFFFFF"/>
+<rect x="210" y="110" width="300" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="147" text-anchor="middle">inputs of m_vlsit_rst_sync</text>
+<rect x="260" y="320" width="200" height="160" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="396" text-anchor="middle">u_dont_touch_tieh</text>
+<text x="360" y="418" text-anchor="middle">VLSIT_CELL_TIEH</text>
+<rect x="230" y="630" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="656" text-anchor="middle">u_dont_touch_dff_0</text>
+<text x="360" y="678" text-anchor="middle">VLSIT_CELL_SYNC_DFF_RN</text>
+<rect x="230" y="850" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="876" text-anchor="middle">u_dont_touch_dff_1</text>
+<text x="360" y="898" text-anchor="middle">VLSIT_CELL_SYNC_DFF_RN</text>
+<rect x="810" y="630" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="940" y="656" text-anchor="middle">u_dont_touch_sync2ff</text>
+<text x="940" y="678" text-anchor="middle">VLSIT_CELL_SYNC_2FF_RN</text>
+<rect x="1370" y="630" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1500" y="656" text-anchor="middle">u_dont_touch_sync3ff</text>
+<text x="1500" y="678" text-anchor="middle">VLSIT_CELL_SYNC_3FF_RN</text>
+<rect x="1930" y="630" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="2060" y="656" text-anchor="middle">u_dont_touch_sync4ff</text>
+<text x="2060" y="678" text-anchor="middle">VLSIT_CELL_SYNC_4FF_RN</text>
+<rect x="210" y="1050" width="300" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="1087" text-anchor="middle">outputs of m_vlsit_rst_sync</text>
+<text x="586" y="270" text-anchor="middle">i_clk_dst, i_rst_n_src</text>
+<text x="582" y="198" text-anchor="middle">i_clk_dst, i_rst_n_src</text>
+<text x="634" y="108" text-anchor="middle">i_clk_dst, i_rst_n_src</text>
+<text x="1101" y="128" text-anchor="middle">i_clk_dst, i_rst_n_src</text>
+<text x="634" y="228" text-anchor="middle">i_clk_dst, i_rst_n_src</text>
+<text x="397" y="718" text-anchor="middle">w_mid</text>
+<text x="412" y="508" text-anchor="middle">w_tie_hi</text>
+<text x="566" y="348" text-anchor="middle">w_tie_hi</text>
+<text x="566" y="388" text-anchor="middle">w_tie_hi</text>
+<text x="566" y="428" text-anchor="middle">w_tie_hi</text>
+<text x="427" y="938" text-anchor="middle">o_rst_n_dst</text>
+<text x="1007" y="740" text-anchor="middle">o_rst_n_dst</text>
+<text x="1567" y="740" text-anchor="middle">o_rst_n_dst</text>
+<text x="2127" y="718" text-anchor="middle">o_rst_n_dst</text>
+<text x="298" y="198" text-anchor="middle">not traced</text>
+<path d="M 410 170 L 410 300 L 480 300 L 480 600 L 420 600 L 420 630" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="420,630 414,618 426,618" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 170 L 460 280 L 510 280 L 510 820 L 420 820 L 420 850" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="420,850 414,838 426,838" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 510 120 L 900 120 L 900 630" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="900,630 894,618 906,618" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 510 140 L 894 140 A 6 6 0 0 1 906 140 L 1460 140 L 1460 630" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1460,630 1454,618 1466,618" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 510 160 L 894 160 A 6 6 0 0 1 906 160 L 1454 160 A 6 6 0 0 1 1466 160 L 2020 160 L 2020 630" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="2020,630 2014,618 2026,618" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 690 L 360 850" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,850 354,838 366,838" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 480 L 360 630" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,630 354,618 366,618" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 360 L 474 360 A 6 6 0 0 1 486 360 L 504 360 A 6 6 0 0 1 516 360 L 894 360 A 6 6 0 0 1 906 360 L 980 360 L 980 630" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="980,630 974,618 986,618" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 400 L 474 400 A 6 6 0 0 1 486 400 L 504 400 A 6 6 0 0 1 516 400 L 894 400 A 6 6 0 0 1 906 400 L 974 400 A 6 6 0 0 1 986 400 L 1454 400 A 6 6 0 0 1 1466 400 L 1540 400 L 1540 630" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1540,630 1534,618 1546,618" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 440 L 474 440 A 6 6 0 0 1 486 440 L 504 440 A 6 6 0 0 1 516 440 L 790 440 L 790 710 L 1910 710 L 1910 600 L 2014 600 A 6 6 0 0 1 2026 600 L 2100 600 L 2100 630" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="2100,630 2094,618 2106,618" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 910 L 360 1050" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,1050 354,1038 366,1038" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 940 690 L 940 704 A 6 6 0 0 0 940 716 L 940 1020 L 400 1020 L 400 1050" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,1050 394,1038 406,1038" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 1500 690 L 1500 704 A 6 6 0 0 0 1500 716 L 1500 1000 L 946 1000 A 6 6 0 0 0 934 1000 L 440 1000 L 440 1014 A 6 6 0 0 0 440 1026 L 440 1050" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="440,1050 434,1038 446,1038" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 2060 690 L 2060 1040 L 530 1040 L 530 1030 L 480 1030 L 480 1026 A 6 6 0 0 1 480 1014 L 480 1010 L 470 1010 L 470 1014 A 6 6 0 0 0 470 1026 L 470 1050" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="470,1050 464,1038 476,1038" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 170 L 360 320" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,320 354,308 366,308" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

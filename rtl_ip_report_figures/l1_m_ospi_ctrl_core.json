@@ -1,0 +1,81 @@
+{
+  "title": "Children of m_ospi_ctrl_core (rtl/m_ospi_ctrl_core.sv)",
+  "out_name": "l1_m_ospi_ctrl_core.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_ospi_ctrl_core"
+    },
+    {
+      "id": "I_u_controller_engine",
+      "kind": "block",
+      "text": "u_controller_engine\nm_ospi_controller_engine"
+    },
+    {
+      "id": "I_u_dont_touch_sclk_mux",
+      "kind": "block",
+      "text": "u_dont_touch_sclk_mux\nVLSIT_CELL_CKMUX2"
+    },
+    {
+      "id": "I_u_ddr_engine",
+      "kind": "block",
+      "text": "u_ddr_engine\nm_ospi_ddr_engine"
+    },
+    {
+      "id": "I_u_dqs_capture",
+      "kind": "block",
+      "text": "u_dqs_capture\nm_ospi_dqs_capture"
+    },
+    {
+      "id": "POUT",
+      "kind": "end",
+      "text": "outputs of m_ospi_ctrl_core"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_controller_engine",
+      "label": ""
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_ddr_engine",
+      "label": ""
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dqs_capture",
+      "label": ""
+    },
+    {
+      "src": "I_u_controller_engine",
+      "dst": "I_u_dont_touch_sclk_mux",
+      "label": ""
+    },
+    {
+      "src": "I_u_ddr_engine",
+      "dst": "I_u_dont_touch_sclk_mux",
+      "label": ""
+    },
+    {
+      "src": "I_u_ddr_engine",
+      "dst": "I_u_dqs_capture",
+      "label": ""
+    },
+    {
+      "src": "I_u_dqs_capture",
+      "dst": "I_u_ddr_engine",
+      "label": ""
+    },
+    {
+      "src": "I_u_dont_touch_sclk_mux",
+      "dst": "POUT",
+      "label": ""
+    }
+  ]
+}

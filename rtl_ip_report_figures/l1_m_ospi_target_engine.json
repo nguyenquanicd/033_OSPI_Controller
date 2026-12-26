@@ -1,0 +1,46 @@
+{
+  "title": "Children of m_ospi_target_engine (rtl/m_ospi_target_engine.sv)",
+  "out_name": "l1_m_ospi_target_engine.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_ospi_target_engine"
+    },
+    {
+      "id": "I_u_dont_touch_scan_frame_rst",
+      "kind": "block",
+      "text": "u_dont_touch_scan_frame_rst\nVLSIT_CELL_MUX2"
+    },
+    {
+      "id": "I_u_dont_touch_cs_sync_apb",
+      "kind": "block",
+      "text": "u_dont_touch_cs_sync_apb\nVLSIT_CELL_SYNC_2FF_SN"
+    },
+    {
+      "id": "I_u_dont_touch_partial_sync_apb",
+      "kind": "block",
+      "text": "u_dont_touch_partial_sync_apb\nVLSIT_CELL_SYNC_2FF_RN"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_cs_sync_apb",
+      "label": "i_clk_apb, i_rst_n_apb +1"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_partial_sync_apb",
+      "label": "i_clk_apb, i_rst_n_apb"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_scan_frame_rst",
+      "label": "i_rst_n_scan, i_scan_mode"
+    }
+  ]
+}

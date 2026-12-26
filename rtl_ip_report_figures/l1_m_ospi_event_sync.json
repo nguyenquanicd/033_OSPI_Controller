@@ -1,0 +1,36 @@
+{
+  "title": "Children of m_ospi_event_sync (rtl/m_ospi_event_sync.sv)",
+  "out_name": "l1_m_ospi_event_sync.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_ospi_event_sync"
+    },
+    {
+      "id": "I_u_vlsit_event_sync",
+      "kind": "block",
+      "text": "u_vlsit_event_sync\nm_vlsit_event_sync"
+    },
+    {
+      "id": "POUT",
+      "kind": "end",
+      "text": "outputs of m_ospi_event_sync"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_vlsit_event_sync",
+      "label": "i_clk_dst, i_clk_src +3"
+    },
+    {
+      "src": "I_u_vlsit_event_sync",
+      "dst": "POUT",
+      "label": "o_event_dst"
+    }
+  ]
+}

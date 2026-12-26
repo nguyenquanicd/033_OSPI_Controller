@@ -10,6 +10,8 @@
 #                 OSPI_DQS_PERIOD  period of i_spi_dqs, at least 4 x OSPI_SERIAL_PERIOD
 #                 OSPI_DQS_SU      data valid before each strobe edge
 #                 OSPI_DQS_HO      data valid after each strobe edge
+#               OSPI_ASIL_TARGET must equal PARA_ASIL_TARGET of the instance (default 0). Targets 1
+#               and 2 have a second strobe capture (SM-13) with its own inverted strobe clock.
 #               A variable left unset falls back to a default and prints a warning; sign-off
 #               needs all four set. Every exception is reviewed at integration (spec 17.1.3).
 # Method      : the source clocks are mutually asynchronous. Instead of set_clock_groups
@@ -28,6 +30,7 @@ foreach {ospi_var ospi_def} {OSPI_APB_PERIOD 10.0 OSPI_AXI_PERIOD 5.0 OSPI_SERIA
 }
 
 if {![info exists OSPI_SPI_MODE]} { set OSPI_SPI_MODE 2 }
+if {![info exists OSPI_ASIL_TARGET]} { set OSPI_ASIL_TARGET 0 }
 if {$OSPI_SPI_MODE == 2} {
   # The shortest SCLK period of an 8D command is four serial clocks (CLKDIV = 1).
   foreach {ospi_var ospi_def} [list OSPI_DQS_PERIOD [expr {4.0 * $OSPI_SERIAL_PERIOD}] \
@@ -79,7 +82,12 @@ if {$OSPI_SPI_MODE == 2} {
   set OSPI_DQS_HALF [expr {$OSPI_DQS_PERIOD / 2.0}]
   create_clock -name CLK_DQS -period $OSPI_DQS_PERIOD [get_ports i_spi_dqs]
   create_generated_clock -name CLK_DQS_N -source [get_ports i_spi_dqs] -invert -combinational \
-    [get_pins u_ctrl_core/gen_ddr.u_dqs_capture/u_dont_touch_dqs_inv/ZN]
+    [get_pins u_ctrl_core/gen_ddr.gen_capture.u_dqs_capture/u_dont_touch_dqs_inv/ZN]
+  # Second capture of the safety mechanism SM-13: the same strobe through its own inverter.
+  if {$OSPI_ASIL_TARGET > 0} {
+    create_generated_clock -name CLK_DQS_DUP_N -source [get_ports i_spi_dqs] -invert -combinational \
+      [get_pins gen_safe.u_capture_dup/gen_ddr.u_dqs_capture_dup/u_dont_touch_dqs_inv/ZN]
+  }
   # The strobe is centred: data changes between two strobe edges and is captured by the next one.
   # The hold check of the capture flops uses the time the data stays valid after that edge.
   set OSPI_DQS_MAX [expr {$OSPI_DQS_HALF - $OSPI_DQS_SU}]
@@ -108,7 +116,9 @@ set OSPI_PER(TGT)    [expr {$OSPI_TGT_PERIOD / 2.0}]
 set OSPI_DOM_LIST {APB AXI SERIAL TGT}
 if {$OSPI_SPI_MODE == 2} {
   lappend OSPI_DOM_LIST DQS
-  set OSPI_DOM(DQS) [get_clocks {CLK_DQS CLK_DQS_N}]
+  set ospi_dqs_clocks {CLK_DQS CLK_DQS_N}
+  if {$OSPI_ASIL_TARGET > 0} { lappend ospi_dqs_clocks CLK_DQS_DUP_N }
+  set OSPI_DOM(DQS) [get_clocks $ospi_dqs_clocks]
   set OSPI_PER(DQS) $OSPI_DQS_HALF
 }
 foreach src $OSPI_DOM_LIST {

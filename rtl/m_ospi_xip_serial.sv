@@ -64,6 +64,7 @@ module m_ospi_xip_serial #(
   logic [LPARA_RSP_DATA_W-1:0] reg_rsp_data;
   logic [LPARA_RSP_DATA_W-1:0] w_rsp_data;
   logic [16:0] w_req_total_bytes;
+  logic [16:0] w_bytes_nxt;
   logic [2:0] w_rsp_word_bytes;
   logic w_req_accept;
   logic w_rx_word_accept;
@@ -73,6 +74,10 @@ module m_ospi_xip_serial #(
   always_comb begin : p_com_xip_req
     w_req_total_bytes = ({9'd0, i_req_data[LPARA_REQ_LEN_LSB +: LPARA_REQ_LEN_W]} + 17'd1) <<
                         i_req_data[LPARA_REQ_SIZE_LSB +: LPARA_REQ_SIZE_W];
+    // One word less, in two parts, so that the borrow does not run through 17 bits.
+    w_bytes_nxt = {reg_bytes_left[16:8], reg_bytes_left[7:2] - 6'd1, reg_bytes_left[1:0]};
+    if (reg_bytes_left[7:2] == 6'd0)
+      w_bytes_nxt[16:8] = reg_bytes_left[16:8] - 9'd1;
     o_xip_cmd_valid = i_req_valid & ~reg_xip_active;
     o_xip_cmd_data = i_req_data[LPARA_CMD_DATA_W-1:0];
     o_req_ready = ~reg_xip_active & i_xip_cmd_ready;
@@ -121,7 +126,7 @@ module m_ospi_xip_serial #(
       if (w_req_accept)
         reg_bytes_left <= w_req_total_bytes;
       else if (w_rx_word_accept)
-        reg_bytes_left <= reg_last_word ? 17'd0 : (reg_bytes_left - LPARA_BYTES_PER_WORD[16:0]);
+        reg_bytes_left <= reg_last_word ? 17'd0 : w_bytes_nxt;
       // A command that ends with bytes missing owes one error marker.
       if (reg_xip_active && (i_xip_cmd_err || (i_xip_cmd_done && (reg_bytes_left != 17'd0))))
         reg_err_marker_pending <= 1'b1;

@@ -1,0 +1,71 @@
+{
+  "title": "Children of m_ospi_reset_sync (rtl/m_ospi_reset_sync.sv)",
+  "out_name": "l1_m_ospi_reset_sync.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "I_u_rst_sync_apb",
+      "kind": "block",
+      "text": "u_rst_sync_apb\nm_vlsit_rst_sync"
+    },
+    {
+      "id": "I_u_rst_sync_axi",
+      "kind": "block",
+      "text": "u_rst_sync_axi\nm_vlsit_rst_sync"
+    },
+    {
+      "id": "I_u_rst_sync_serial",
+      "kind": "block",
+      "text": "u_rst_sync_serial\nm_vlsit_rst_sync"
+    },
+    {
+      "id": "I_u_rst_sync_target",
+      "kind": "block",
+      "text": "u_rst_sync_target\nm_vlsit_rst_sync"
+    },
+    {
+      "id": "I_u_dont_touch_scan_rst_apb",
+      "kind": "block",
+      "text": "u_dont_touch_scan_rst_apb\nVLSIT_CELL_MUX2"
+    },
+    {
+      "id": "I_u_dont_touch_scan_rst_axi",
+      "kind": "block",
+      "text": "u_dont_touch_scan_rst_axi\nVLSIT_CELL_MUX2"
+    },
+    {
+      "id": "I_u_dont_touch_scan_rst_serial",
+      "kind": "block",
+      "text": "u_dont_touch_scan_rst_serial\nVLSIT_CELL_MUX2"
+    },
+    {
+      "id": "I_u_dont_touch_scan_rst_target",
+      "kind": "block",
+      "text": "u_dont_touch_scan_rst_target\nVLSIT_CELL_MUX2"
+    }
+  ],
+  "edges": [
+    {
+      "src": "I_u_rst_sync_apb",
+      "dst": "I_u_dont_touch_scan_rst_apb",
+      "label": "w_rst_n_apb_sync"
+    },
+    {
+      "src": "I_u_rst_sync_axi",
+      "dst": "I_u_dont_touch_scan_rst_axi",
+      "label": "w_rst_n_axi_sync"
+    },
+    {
+      "src": "I_u_rst_sync_serial",
+      "dst": "I_u_dont_touch_scan_rst_serial",
+      "label": "w_rst_n_serial_sync"
+    },
+    {
+      "src": "I_u_rst_sync_target",
+      "dst": "I_u_dont_touch_scan_rst_target",
+      "label": "w_rst_n_target_sync"
+    }
+  ]
+}

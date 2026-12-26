@@ -10,7 +10,15 @@ Serial flash controller and SPI target, derived from `017_QSPI_Controller`. One 
 | 1 | QSPI | 4 | Adds 1-1-2, 1-2-2, 1-1-4, 1-4-4, 4-4-4 |
 | 2 (default) | OSPI | 8 | Adds 1-1-8, 1-8-8, 8-8-8 and 8D-8D-8D with data strobe |
 
-**Status:** first version. Simulated and synthesized as an estimate; not signed off. See "Verification status".
+A second parameter selects the safety mechanisms:
+
+| `PARA_ASIL_TARGET` | Build |
+|---|---|
+| 0 (default) | No added mechanism; cycle for cycle the behaviour of version 1.0 |
+| 1 | Set for an ASIL B target |
+| 2 | Set for an ASIL D target; each APB transfer takes one more wait state |
+
+**Status:** version 1.1. Simulated and synthesized as an estimate; not signed off and not certified. See "Verification status".
 
 ## Standard directory structure
 
@@ -26,11 +34,13 @@ Serial flash controller and SPI target, derived from `017_QSPI_Controller`. One 
 ├── rdc/                  Reset-domain-crossing analysis
 ├── sdc/                  Timing constraints
 ├── syn/                  Synthesis scripts and report
+├── safety/               Safety analysis for ASIL B and ASIL D
+├── bug_report/           Bugs found by verification
 ├── research/             Empty
 ├── verification/
 │   ├── docs/             Plan and report
 │   ├── tests/            Testcases and run scripts
-│   ├── models/           Flash model
+│   ├── models/           Flash model, reference model and host tasks
 │   ├── env/              Bench tasks, BFM and checkers
 │   └── sim/              Run outputs
 ├── review/reference/     Empty
@@ -46,21 +56,34 @@ Serial flash controller and SPI target, derived from `017_QSPI_Controller`. One 
 | [rtl/m_ospi.sv](rtl/m_ospi.sv) | Top module |
 | [rtl/m_ospi_ctrl_core.sv](rtl/m_ospi_ctrl_core.sv) | Selects the SDR or the 8D engine |
 | [rtl/m_ospi_ddr_engine.sv](rtl/m_ospi_ddr_engine.sv), [rtl/m_ospi_dqs_capture.sv](rtl/m_ospi_dqs_capture.sv) | 8D-8D-8D engine and strobe capture |
+| [safety/ospi_asil_b_safety_spec.md](safety/ospi_asil_b_safety_spec.md), [safety/ospi_asil_d_safety_spec.md](safety/ospi_asil_d_safety_spec.md) | Safety analysis of each target, with FMEDA workbook and diagrams |
 | [sdc/m_ospi.sdc](sdc/m_ospi.sdc) | Constraints; set the period variables and `OSPI_SPI_MODE` first |
-| [syn/SYN_REPORT_2026-12-24.md](syn/SYN_REPORT_2026-12-24.md) | Timing and area estimate |
-| [verification/docs/VERIFICATION_REPORT_2026-12-24.md](verification/docs/VERIFICATION_REPORT_2026-12-24.md) | Test results |
+| [syn/SYN_REPORT_2026-12-26.md](syn/SYN_REPORT_2026-12-26.md) | Timing and area estimate |
+| [verification/docs/VERIFICATION_REPORT_2026-12-26.md](verification/docs/VERIFICATION_REPORT_2026-12-26.md) | Test results |
+| [spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md](spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md) | Bug list |
 
 The RTL also needs the sibling folders `000_Common` and `001_AsyncGrayFIFO`. Compile from `rtl/` with `filelist.f`. Define `VLSIT_SYNTHESIS` for synthesis.
 
 ## Changes against the QSPI IP
 
-- The register offsets and fields of the QSPI IP are kept. New are `ospi_opext` (0x3C), `ospi_cap` (0x40) and the fields `octal` and `ddr` in `ospi_cmd` and `ospi_xip_cfg`. `ospi_id` reads 0x4F530100.
+- The register offsets and fields of the QSPI IP are kept. New are `ospi_opext` (0x3C), `ospi_cap` (0x40) and the fields `octal` and `ddr` in `ospi_cmd` and `ospi_xip_cfg`. `ospi_id` reads 0x4F530101.
+- Safety registers at 0x44 to 0x5C exist only with `PARA_ASIL_TARGET` 1 or 2. Software reads `ospi_safe_cap` (0x44) to detect the build.
 - The IO ports are 2, 4 or 8 bits wide; the input `i_spi_dqs` is new.
 
 ## What the SoC must provide
 
 - A strobe that is centred in the data eye and rests LOW: a delay in the SoC and a pull-down at the pad.
 - Reset of all domains together, and scan inputs tied to 0 when scan is not used.
+
+**With `PARA_ASIL_TARGET` 1 or 2:** the clock monitor, the reset monitor and the start-up LBIST are **not in this IP**. The safety scores count them, so the SoC shall build them:
+
+- Clock monitor on `i_clk_apb`, `i_clk_axi` and `i_clk_serial`, with an independent reference clock.
+- Reset monitor on the three resets and on `o_rst_n_apb_mon`, `o_rst_n_axi_mon` and `o_rst_n_serial_mon`.
+- LBIST at each power-up, then the self-test of specification section 11.2.
+- Fault manager that reads both alarm rails, treats equal rails as an alarm, and resets the IP after fail-stop.
+- With value 2, bus managers that make and check the codes of section 6.8.
+
+All duties are in specification section 18.3.
 
 ## Limits
 
@@ -71,9 +94,19 @@ The RTL also needs the sibling folders `000_Common` and `001_AsyncGrayFIFO`. Com
 
 ## Verification status
 
-The specification tests passed in all builds with 0 failed runs, 0 checker violations and no empty coverage bin: 136 runs for `PARA_SPI_MODE = 2`, 122 runs for `PARA_SPI_MODE = 1`, 117 runs for `PARA_SPI_MODE = 0`. The 48 tests of the inherited fixes and of two fixes made on this IP, including `TC_TIMING_600`, passed in each build. The estimate meets 600 MHz on FreePDK45, pre-layout.
+| Item | Result |
+|---|---|
+| Specification tests, nine builds | PASS: 1446 runs, 0 failed, no empty coverage bin, no false alarm |
+| Tests of the inherited fixes | PASS: 429 of 429 |
+| Value 0 against version 1.0 | Equal outputs in 34 830 932 compared cycles |
+| Lint (Verilator) | 0 errors |
+| VLSIT rule check | 106 errors of rule HIE-02 (logic in the top module), open; 50 were in version 1.0 |
+| Synthesis estimate, FreePDK45 | 600 MHz met in all builds, worst path 1476 ps; the limit of 15 cells per path is missed in 10 of 27 builds |
+| Area, mode 2, default | 95 083 / 164 404 / 199 877 µm² for value 0 / 1 / 2 |
+| Safety analysis, estimate | Value 1 meets the ASIL B limits. Value 2 meets the ASIL D limits only with the clock monitor, reset monitor and LBIST of the SoC |
+| Code coverage, gate-level simulation, formal, sign-off tools | Not run |
 
-Not done: commercial simulator, CDC and RDC tools, sign-off STA, gate-level simulation, formal proofs, and a vendor flash model or real flash. The VLSIT rule check has 0 errors and 48 warnings ([lint/LINT_REPORT_2026-12-24.md](lint/LINT_REPORT_2026-12-24.md)).
+The failure rates in the safety analysis are placeholders, so its result is not evidence for certification. Bugs BUG-051 to BUG-058 wait for the confirmation of an engineer.
 
 ---
 
@@ -89,19 +122,38 @@ IP điều khiển flash nối tiếp và SPI target, phát triển từ `017_QS
 | 1 | QSPI | 4 | Thêm 1-1-2, 1-2-2, 1-1-4, 1-4-4, 4-4-4 |
 | 2 (mặc định) | OSPI | 8 | Thêm 1-1-8, 1-8-8, 8-8-8 và 8D-8D-8D có data strobe |
 
-**Trạng thái:** phiên bản đầu. Đã mô phỏng và ước lượng tổng hợp; chưa sign-off.
+Tham số thứ hai chọn các cơ chế safety:
+
+| `PARA_ASIL_TARGET` | Cấu hình |
+|---|---|
+| 0 (mặc định) | Không thêm cơ chế; chạy giống bản 1.0 từng chu kỳ |
+| 1 | Bộ cơ chế cho mục tiêu ASIL B |
+| 2 | Bộ cơ chế cho mục tiêu ASIL D; mỗi lần truy cập APB thêm một chu kỳ chờ |
+
+**Trạng thái:** phiên bản 1.1. Đã mô phỏng và ước lượng tổng hợp; chưa sign-off và chưa được chứng nhận.
 
 Cấu trúc thư mục và danh sách file: xem phần tiếng Anh ở trên.
 
 ## Khác biệt so với IP QSPI
 
-- Giữ nguyên địa chỉ và trường thanh ghi của IP QSPI. Phần mới: `ospi_opext` (0x3C), `ospi_cap` (0x40), các trường `octal` và `ddr` trong `ospi_cmd` và `ospi_xip_cfg`. `ospi_id` đọc ra 0x4F530100.
+- Giữ nguyên địa chỉ và trường thanh ghi của IP QSPI. Phần mới: `ospi_opext` (0x3C), `ospi_cap` (0x40), các trường `octal` và `ddr` trong `ospi_cmd` và `ospi_xip_cfg`. `ospi_id` đọc ra 0x4F530101.
+- Các thanh ghi safety từ 0x44 đến 0x5C chỉ có khi `PARA_ASIL_TARGET` là 1 hoặc 2. Phần mềm đọc `ospi_safe_cap` (0x44) để nhận biết cấu hình.
 - Cổng IO rộng 2, 4 hoặc 8 bit; thêm chân vào `i_spi_dqs`.
 
 ## SoC phải cung cấp
 
 - Strobe nằm giữa vùng dữ liệu ổn định và nghỉ ở mức thấp: mạch trễ trong SoC và điện trở kéo xuống ở pad.
 - Reset đồng thời mọi miền clock; nối các chân scan về 0 nếu không dùng.
+
+**Khi `PARA_ASIL_TARGET` là 1 hoặc 2:** bộ giám sát clock, bộ giám sát reset và LBIST khi khởi động **không nằm trong IP này**. Điểm safety có tính các phần đó, nên SoC phải tự làm:
+
+- Giám sát `i_clk_apb`, `i_clk_axi` và `i_clk_serial` bằng một clock tham chiếu độc lập.
+- Giám sát ba reset vào và ba ngõ ra `o_rst_n_apb_mon`, `o_rst_n_axi_mon`, `o_rst_n_serial_mon`.
+- Chạy LBIST mỗi lần bật nguồn, sau đó chạy tự kiểm tra theo mục 11.2 của đặc tả.
+- Bộ quản lý lỗi đọc cả hai dây cảnh báo, xem hai dây bằng nhau là có cảnh báo, và reset IP sau khi IP tự dừng.
+- Với giá trị 2, bus manager phải tạo và kiểm tra mã theo mục 6.8.
+
+Danh sách đầy đủ nằm ở mục 18.3 của đặc tả.
 
 ## Giới hạn
 
@@ -112,6 +164,16 @@ Cấu trúc thư mục và danh sách file: xem phần tiếng Anh ở trên.
 
 ## Trạng thái kiểm tra
 
-Test theo đặc tả đạt ở cả ba cấu hình, không có lần chạy lỗi, không có vi phạm checker và không còn bin coverage trống: 136 lần chạy với `PARA_SPI_MODE = 2`, 122 lần chạy với `PARA_SPI_MODE = 1`, 117 lần chạy với `PARA_SPI_MODE = 0`. 48 test của các lỗi đã sửa trước đây, gồm `TC_TIMING_600`, đạt ở từng cấu hình. Ước lượng trên FreePDK45 trước layout đạt 600 MHz.
+| Mục | Kết quả |
+|---|---|
+| Test theo đặc tả, chín cấu hình | ĐẠT: 1446 lượt, 0 lỗi, đủ coverage, không có cảnh báo giả |
+| Test cho các lỗi đã sửa | ĐẠT: 429/429 |
+| Giá trị 0 so với bản 1.0 | Ngõ ra giống nhau trong 34 830 932 chu kỳ đã so sánh |
+| Lint (Verilator) | 0 lỗi |
+| Kiểm tra quy tắc VLSIT | Còn 106 lỗi quy tắc HIE-02 (có logic trong module top); 50 lỗi đã có từ bản 1.0 |
+| Ước lượng tổng hợp, FreePDK45 | Đạt 600 MHz ở mọi cấu hình, đường chậm nhất 1476 ps; 10/27 cấu hình vượt giới hạn 15 cổng trên một đường |
+| Diện tích, mode 2, cấu hình mặc định | 95 083 / 164 404 / 199 877 µm² cho giá trị 0 / 1 / 2 |
+| Phân tích safety (ước tính) | Giá trị 1 đạt ngưỡng ASIL B. Giá trị 2 chỉ đạt ngưỡng ASIL D khi SoC có bộ giám sát clock, giám sát reset và LBIST |
+| Code coverage, mô phỏng mức cổng, formal, công cụ sign-off | Chưa chạy |
 
-Chưa làm: chạy simulator thương mại, công cụ CDC và RDC, STA sign-off, mô phỏng gate-level, formal, và kiểm tra với mô hình flash của hãng hoặc flash thật. Rule check VLSIT: 0 lỗi, 48 cảnh báo ([lint/LINT_REPORT_2026-12-24.md](lint/LINT_REPORT_2026-12-24.md)).
+Tỉ lệ lỗi trong phân tích safety là số giữ chỗ, nên kết quả chưa phải bằng chứng để chứng nhận. Các lỗi BUG-051 đến BUG-058 đang chờ kỹ sư xác nhận.

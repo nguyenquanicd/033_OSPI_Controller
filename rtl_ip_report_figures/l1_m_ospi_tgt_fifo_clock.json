@@ -1,0 +1,101 @@
+{
+  "title": "Children of m_ospi_tgt_fifo_clock (rtl/m_ospi_tgt_fifo_clock.sv)",
+  "out_name": "l1_m_ospi_tgt_fifo_clock.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "I_u_dont_touch_sam_sel_inv",
+      "kind": "block",
+      "text": "u_dont_touch_sam_sel_inv\nVLSIT_CELL_INV"
+    },
+    {
+      "id": "I_u_dont_touch_cs_clk_inv",
+      "kind": "block",
+      "text": "u_dont_touch_cs_clk_inv\nVLSIT_CELL_CKINV"
+    },
+    {
+      "id": "I_u_dont_touch_scan_cs_clk",
+      "kind": "block",
+      "text": "u_dont_touch_scan_cs_clk\nVLSIT_CELL_CKMUX2"
+    },
+    {
+      "id": "I_u_dont_touch_tgt_head_valid_ff",
+      "kind": "block",
+      "text": "u_dont_touch_tgt_head_valid_ff\nVLSIT_CELL_DFF_RN"
+    },
+    {
+      "id": "I_u_dont_touch_tgt_head_token_ff",
+      "kind": "block",
+      "text": "u_dont_touch_tgt_head_token_ff\nVLSIT_CELL_DFF_RN"
+    },
+    {
+      "id": "I_u_dont_touch_sclk_inverter",
+      "kind": "block",
+      "text": "u_dont_touch_sclk_inverter\nVLSIT_CELL_CKINV"
+    },
+    {
+      "id": "I_u_dont_touch_tgt_clk_mux",
+      "kind": "block",
+      "text": "u_dont_touch_tgt_clk_mux\nVLSIT_CELL_CKMUX2"
+    },
+    {
+      "id": "I_u_dont_touch_sam_clk_mux",
+      "kind": "block",
+      "text": "u_dont_touch_sam_clk_mux\nVLSIT_CELL_CKMUX2"
+    },
+    {
+      "id": "I_u_dont_touch_scan_shift_clk",
+      "kind": "block",
+      "text": "u_dont_touch_scan_shift_clk\nVLSIT_CELL_CKMUX2"
+    },
+    {
+      "id": "I_u_dont_touch_scan_sample_clk",
+      "kind": "block",
+      "text": "u_dont_touch_scan_sample_clk\nVLSIT_CELL_CKMUX2"
+    }
+  ],
+  "edges": [
+    {
+      "src": "I_u_dont_touch_cs_clk_inv",
+      "dst": "I_u_dont_touch_scan_cs_clk",
+      "label": "w_clk_cs_func"
+    },
+    {
+      "src": "I_u_dont_touch_sam_clk_mux",
+      "dst": "I_u_dont_touch_scan_sample_clk",
+      "label": "w_clk_sample_func"
+    },
+    {
+      "src": "I_u_dont_touch_sam_sel_inv",
+      "dst": "I_u_dont_touch_sam_clk_mux",
+      "label": "w_sample_edge_rise"
+    },
+    {
+      "src": "I_u_dont_touch_scan_cs_clk",
+      "dst": "I_u_dont_touch_tgt_head_token_ff",
+      "label": "w_clk_cs_active"
+    },
+    {
+      "src": "I_u_dont_touch_scan_cs_clk",
+      "dst": "I_u_dont_touch_tgt_head_valid_ff",
+      "label": "w_clk_cs_active"
+    },
+    {
+      "src": "I_u_dont_touch_sclk_inverter",
+      "dst": "I_u_dont_touch_sam_clk_mux",
+      "label": "w_clk_spi_tgt_n"
+    },
+    {
+      "src": "I_u_dont_touch_sclk_inverter",
+      "dst": "I_u_dont_touch_tgt_clk_mux",
+      "label": "w_clk_spi_tgt_n"
+    },
+    {
+      "src": "I_u_dont_touch_tgt_clk_mux",
+      "dst": "I_u_dont_touch_scan_shift_clk",
+      "label": "w_clk_shift_func"
+    }
+  ]
+}

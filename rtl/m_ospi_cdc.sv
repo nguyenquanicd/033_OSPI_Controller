@@ -22,12 +22,29 @@ module m_ospi_cdc #(
   // Parameter values: power of two, 2 or greater; default is 16.
   // Parameter unit: count
   parameter logic [31:0] PARA_FIFO_DEPTH = 32'd16,
-  localparam logic [31:0] LPARA_CMD_DATA_W = 32'd147,
-  localparam logic [31:0] LPARA_RSP_DATA_W = 32'd2,
+  // Parameter Description: code bits added to the indirect command (SM-05).
+  // Parameter values: 0 without codes; default is 0.
+  // Parameter unit: bit
+  parameter logic [31:0] PARA_CMD_CODE_W = 32'd0,
+  // Parameter Description: code bits added to the XIP request (SM-05).
+  // Parameter values: 0 without codes; default is 0.
+  // Parameter unit: bit
+  parameter logic [31:0] PARA_REQ_CODE_W = 32'd0,
+  // Parameter Description: code bits added to the completion status (SM-05).
+  // Parameter values: 0 without codes; default is 0.
+  // Parameter unit: bit
+  parameter logic [31:0] PARA_STS_CODE_W = 32'd0,
+  // Parameter Description: code bits added to each XIP response word (SM-04).
+  // Parameter values: 0 without codes; default is 0.
+  // Parameter unit: bit
+  parameter logic [31:0] PARA_WORD_CODE_W = 32'd0,
+  localparam logic [31:0] LPARA_CMD_DATA_W = 32'd147 + PARA_CMD_CODE_W,
+  localparam logic [31:0] LPARA_RSP_DATA_W = 32'd2 + PARA_STS_CODE_W,
   localparam logic [31:0] LPARA_XIP_CMD_W = 32'd147,
   localparam logic [31:0] LPARA_XIP_META_W = PARA_AXI_ADDR_W + 32'd8 + 32'd3 + PARA_AXI_ID_W,
-  localparam logic [31:0] LPARA_XIP_REQ_DATA_W = LPARA_XIP_CMD_W + LPARA_XIP_META_W,
-  localparam logic [31:0] LPARA_XIP_RSP_DATA_W = 32'd36
+  localparam logic [31:0] LPARA_XIP_REQ_DATA_W = LPARA_XIP_CMD_W + LPARA_XIP_META_W +
+                                                 PARA_REQ_CODE_W,
+  localparam logic [31:0] LPARA_XIP_RSP_DATA_W = 32'd36 + PARA_WORD_CODE_W
 ) (
   // Domain clocks and synchronized resets
   input  wire                             i_clk_apb,

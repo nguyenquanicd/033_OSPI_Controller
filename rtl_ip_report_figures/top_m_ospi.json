@@ -1,0 +1,210 @@
+{
+  "title": "Children of m_ospi (rtl/m_ospi.sv)",
+  "out_name": "top_m_ospi.drawio",
+  "layout": {
+    "allow_crossings": true,
+    "columns": {
+      "I_u_rst_sync": 0,
+      "I_u_cfg_mailbox_axi": 1,
+      "I_u_tgt_cs_sync_axi": 2,
+      "I_u_ctrl_mailbox_serial": 3,
+      "I_u_tgt_cs_sync_apb": 4,
+      "I_u_ctrl_sts_sync_apb": 0,
+      "I_u_xip_sts_sync_apb": 1,
+      "I_u_ctrl_event_sync": 2,
+      "I_u_tgt_err_sync_apb": 3,
+      "I_u_apb_decode": 4,
+      "I_u_tie_protect_en": 0,
+      "I_u_tie_slverr_en": 1,
+      "I_u_csr_ospi": 2,
+      "I_u_ctrl_tx_fifo": 3,
+      "I_u_ctrl_rx_fifo": 4,
+      "I_u_tgt_tx_fifo": 0,
+      "I_u_tgt_rx_fifo": 1,
+      "I_u_target_tx_head": 2,
+      "I_u_tgt_fifo_clk": 3,
+      "I_u_target_engine": 4,
+      "I_u_pin_mux": 0,
+      "I_u_indirect": 1,
+      "I_u_axi_xip": 2,
+      "I_u_xip_rsp_pack": 3,
+      "I_u_cdc": 4,
+      "I_u_xip_serial": 0,
+      "I_u_arb": 1,
+      "I_u_ctrl_core": 2
+    },
+    "ranks": {
+      "I_u_rst_sync": 0,
+      "I_u_cfg_mailbox_axi": 0,
+      "I_u_tgt_cs_sync_axi": 0,
+      "I_u_ctrl_mailbox_serial": 0,
+      "I_u_tgt_cs_sync_apb": 0,
+      "I_u_ctrl_sts_sync_apb": 1,
+      "I_u_xip_sts_sync_apb": 1,
+      "I_u_ctrl_event_sync": 1,
+      "I_u_tgt_err_sync_apb": 1,
+      "I_u_apb_decode": 1,
+      "I_u_tie_protect_en": 2,
+      "I_u_tie_slverr_en": 2,
+      "I_u_csr_ospi": 2,
+      "I_u_ctrl_tx_fifo": 2,
+      "I_u_ctrl_rx_fifo": 2,
+      "I_u_tgt_tx_fifo": 3,
+      "I_u_tgt_rx_fifo": 3,
+      "I_u_target_tx_head": 3,
+      "I_u_tgt_fifo_clk": 3,
+      "I_u_target_engine": 3,
+      "I_u_pin_mux": 4,
+      "I_u_indirect": 4,
+      "I_u_axi_xip": 4,
+      "I_u_xip_rsp_pack": 4,
+      "I_u_cdc": 4,
+      "I_u_xip_serial": 5,
+      "I_u_arb": 5,
+      "I_u_ctrl_core": 5
+    }
+  },
+  "nodes": [
+    {
+      "id": "I_u_rst_sync",
+      "kind": "block",
+      "text": "u_rst_sync\nm_ospi_reset_sync"
+    },
+    {
+      "id": "I_u_cfg_mailbox_axi",
+      "kind": "block",
+      "text": "u_cfg_mailbox_axi\nm_ospi_mailbox"
+    },
+    {
+      "id": "I_u_tgt_cs_sync_axi",
+      "kind": "block",
+      "text": "u_tgt_cs_sync_axi\nm_ospi_sync_bus"
+    },
+    {
+      "id": "I_u_ctrl_mailbox_serial",
+      "kind": "block",
+      "text": "u_ctrl_mailbox_serial\nm_ospi_mailbox"
+    },
+    {
+      "id": "I_u_tgt_cs_sync_apb",
+      "kind": "block",
+      "text": "u_tgt_cs_sync_apb\nm_ospi_sync_bus"
+    },
+    {
+      "id": "I_u_ctrl_sts_sync_apb",
+      "kind": "block",
+      "text": "u_ctrl_sts_sync_apb\nm_ospi_sync_bus"
+    },
+    {
+      "id": "I_u_xip_sts_sync_apb",
+      "kind": "block",
+      "text": "u_xip_sts_sync_apb\nm_ospi_sync_bus"
+    },
+    {
+      "id": "I_u_ctrl_event_sync",
+      "kind": "block",
+      "text": "u_ctrl_event_sync\nm_ospi_event_sync"
+    },
+    {
+      "id": "I_u_tgt_err_sync_apb",
+      "kind": "block",
+      "text": "u_tgt_err_sync_apb\nm_ospi_sync_bus"
+    },
+    {
+      "id": "I_u_apb_decode",
+      "kind": "block",
+      "text": "u_apb_decode\nm_ospi_apb_decode"
+    },
+    {
+      "id": "I_u_tie_protect_en",
+      "kind": "block",
+      "text": "u_tie_protect_en\nm_vlsit_tie"
+    },
+    {
+      "id": "I_u_tie_slverr_en",
+      "kind": "block",
+      "text": "u_tie_slverr_en\nm_vlsit_tie"
+    },
+    {
+      "id": "I_u_csr_ospi",
+      "kind": "block",
+      "text": "u_csr_ospi\nm_vlsit_csr_ospi"
+    },
+    {
+      "id": "I_u_ctrl_tx_fifo",
+      "kind": "block",
+      "text": "u_ctrl_tx_fifo\nm_ospi_async_fifo"
+    },
+    {
+      "id": "I_u_ctrl_rx_fifo",
+      "kind": "block",
+      "text": "u_ctrl_rx_fifo\nm_ospi_async_fifo"
+    },
+    {
+      "id": "I_u_tgt_tx_fifo",
+      "kind": "block",
+      "text": "u_tgt_tx_fifo\nm_ospi_async_fifo"
+    },
+    {
+      "id": "I_u_tgt_rx_fifo",
+      "kind": "block",
+      "text": "u_tgt_rx_fifo\nm_ospi_async_fifo"
+    },
+    {
+      "id": "I_u_target_tx_head",
+      "kind": "block",
+      "text": "u_target_tx_head\nm_ospi_target_tx_head"
+    },
+    {
+      "id": "I_u_tgt_fifo_clk",
+      "kind": "block",
+      "text": "u_tgt_fifo_clk\nm_ospi_tgt_fifo_clock"
+    },
+    {
+      "id": "I_u_target_engine",
+      "kind": "block",
+      "text": "u_target_engine\nm_ospi_target_engine"
+    },
+    {
+      "id": "I_u_pin_mux",
+      "kind": "block",
+      "text": "u_pin_mux\nm_ospi_pin_mux"
+    },
+    {
+      "id": "I_u_indirect",
+      "kind": "block",
+      "text": "u_indirect\nm_ospi_indirect"
+    },
+    {
+      "id": "I_u_axi_xip",
+      "kind": "block",
+      "text": "u_axi_xip\nm_ospi_axi_xip"
+    },
+    {
+      "id": "I_u_xip_rsp_pack",
+      "kind": "block",
+      "text": "u_xip_rsp_pack\nm_ospi_xip_rsp_pack"
+    },
+    {
+      "id": "I_u_cdc",
+      "kind": "block",
+      "text": "u_cdc\nm_ospi_cdc"
+    },
+    {
+      "id": "I_u_xip_serial",
+      "kind": "block",
+      "text": "u_xip_serial\nm_ospi_xip_serial"
+    },
+    {
+      "id": "I_u_arb",
+      "kind": "block",
+      "text": "u_arb\nm_ospi_arbiter"
+    },
+    {
+      "id": "I_u_ctrl_core",
+      "kind": "block",
+      "text": "u_ctrl_core\nm_ospi_ctrl_core"
+    }
+  ],
+  "edges": []
+}

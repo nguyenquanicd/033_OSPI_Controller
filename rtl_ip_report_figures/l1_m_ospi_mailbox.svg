@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="910" height="342" viewBox="170 78 910 342" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="170" y="78" width="910" height="342" fill="#FFFFFF"/>
+<rect x="200" y="110" width="280" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="147" text-anchor="middle">inputs of m_ospi_mailbox</text>
+<rect x="790" y="330" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="920" y="356" text-anchor="middle">u_dont_touch_req_sync</text>
+<text x="920" y="378" text-anchor="middle">VLSIT_CELL_SYNC_2FF_RN</text>
+<rect x="210" y="330" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="340" y="356" text-anchor="middle">u_dont_touch_ack_sync</text>
+<text x="340" y="378" text-anchor="middle">VLSIT_CELL_SYNC_2FF_RN</text>
+<text x="462" y="198" text-anchor="middle">i_clk_src, i_rst_n_src</text>
+<text x="604" y="128" text-anchor="middle">i_clk_dst, i_rst_n_dst</text>
+<path d="M 340 170 L 340 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="340,330 334,318 346,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 480 140 L 920 140 L 920 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="920,330 914,318 926,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

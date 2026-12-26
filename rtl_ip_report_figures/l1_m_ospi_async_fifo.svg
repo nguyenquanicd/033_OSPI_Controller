@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1868" height="1032" viewBox="2 68 1868 1032" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="2" y="68" width="1868" height="1032" fill="#FFFFFF"/>
+<rect x="210" y="110" width="300" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="147" text-anchor="middle">inputs of m_ospi_async_fifo</text>
+<rect x="260" y="680" width="200" height="160" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="756" text-anchor="middle">u_afifo_wr</text>
+<text x="360" y="778" text-anchor="middle">m_vlsit_afifo_wr</text>
+<rect x="260" y="320" width="200" height="200" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="416" text-anchor="middle">u_afifo_rd</text>
+<text x="360" y="438" text-anchor="middle">m_vlsit_afifo_rd</text>
+<rect x="270" y="980" width="180" height="80" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="1016" text-anchor="middle">u_mem</text>
+<text x="360" y="1038" text-anchor="middle">m_ospi_fifo_mem</text>
+<rect x="910" y="730" width="220" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1020" y="756" text-anchor="middle">u_level_sync</text>
+<text x="1020" y="778" text-anchor="middle">m_vlsit_afifo_sync</text>
+<rect x="910" y="990" width="220" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1020" y="1016" text-anchor="middle">u_rd_full_sync</text>
+<text x="1020" y="1038" text-anchor="middle">m_vlsit_afifo_sync</text>
+<rect x="1520" y="990" width="320" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1680" y="1027" text-anchor="middle">outputs of m_ospi_async_fifo</text>
+<text x="248" y="198" text-anchor="middle">i_clk_rd, i_rd_en +1</text>
+<text x="591" y="270" text-anchor="middle">i_clk_wr, i_rst_n_wr +2</text>
+<text x="624" y="118" text-anchor="middle">i_clk_wr, i_rst_n_wr</text>
+<text x="577" y="198" text-anchor="middle">i_clk_rd, i_clk_wr +1</text>
+<text x="936" y="120" text-anchor="middle">i_clk_rd, i_rst_n_rd</text>
+<text x="253" y="548" text-anchor="middle">w_ack_rd, w_rd_gray</text>
+<text x="571" y="348" text-anchor="middle">w_rd_gray</text>
+<text x="645" y="706" text-anchor="middle">w_req_wr, w_wr_gray</text>
+<text x="193" y="868" text-anchor="middle">w_mem_wr_addr, w_mem_wr_data +1</text>
+<text x="726" y="748" text-anchor="middle">w_wr_gray</text>
+<text x="529" y="1046" text-anchor="middle">w_mem_rd_data</text>
+<text x="631" y="386" text-anchor="middle">o_empty, o_rd_data +1</text>
+<text x="761" y="788" text-anchor="middle">o_full, o_overflow</text>
+<path d="M 360 170 L 360 320" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,320 354,308 366,308" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 410 170 L 410 300 L 480 300 L 480 650 L 410 650 L 410 680" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="410,680 404,668 416,668" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 510 130 L 980 130 L 980 730" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="980,730 974,718 986,718" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 170 L 460 280 L 500 280 L 500 950 L 400 950 L 400 980" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,980 394,968 406,968" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 510 150 L 974 150 A 6 6 0 0 1 986 150 L 1150 150 L 1150 940 L 980 940 L 980 990" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="980,990 974,978 986,978" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 520 L 360 680" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,680 354,668 366,668" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 360 L 474 360 A 6 6 0 0 1 486 360 L 494 360 A 6 6 0 0 1 506 360 L 974 360 A 6 6 0 0 1 986 360 L 1060 360 L 1060 730" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1060,730 1054,718 1066,718" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 720 L 494 720 A 6 6 0 0 1 506 720 L 520 720 L 520 400 L 506 400 A 6 6 0 0 0 494 400 L 486 400 A 6 6 0 0 0 474 400 L 460 400" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="460,400 472,394 472,406" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 840 L 360 980" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,980 354,968 366,968" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 760 L 494 760 A 6 6 0 0 1 506 760 L 890 760 L 890 960 L 974 960 A 6 6 0 0 1 986 960 L 1060 960 L 1060 990" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1060,990 1054,978 1066,978" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 450 1020 L 540 1020 L 540 766 A 6 6 0 0 1 540 754 L 540 480 L 526 480 A 6 6 0 0 0 514 480 L 506 480 A 6 6 0 0 0 494 480 L 486 480 A 6 6 0 0 0 474 480 L 460 480" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="460,480 472,474 472,486" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 440 L 474 440 A 6 6 0 0 1 486 440 L 494 440 A 6 6 0 0 1 506 440 L 514 440 A 6 6 0 0 1 526 440 L 974 440 A 6 6 0 0 1 986 440 L 1054 440 A 6 6 0 0 1 1066 440 L 1144 440 A 6 6 0 0 1 1156 440 L 1630 440 L 1630 990" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1630,990 1624,978 1636,978" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 460 800 L 494 800 A 6 6 0 0 1 506 800 L 534 800 A 6 6 0 0 1 546 800 L 870 800 L 870 1070 L 1500 1070 L 1500 960 L 1624 960 A 6 6 0 0 1 1636 960 L 1730 960 L 1730 990" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1730,990 1724,978 1736,978" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

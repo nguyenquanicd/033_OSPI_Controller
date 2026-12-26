@@ -1,0 +1,51 @@
+{
+  "title": "Children of m_vlsit_tie (rtl_lib/m_vlsit_tie.sv)",
+  "out_name": "l1_m_vlsit_tie.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_vlsit_tie"
+    },
+    {
+      "id": "I_u_dont_touch_tieh",
+      "kind": "block",
+      "text": "u_dont_touch_tieh\nVLSIT_CELL_TIEH"
+    },
+    {
+      "id": "I_u_dont_touch_tiel",
+      "kind": "block",
+      "text": "u_dont_touch_tiel\nVLSIT_CELL_TIEL"
+    },
+    {
+      "id": "POUT",
+      "kind": "end",
+      "text": "outputs of m_vlsit_tie"
+    }
+  ],
+  "edges": [
+    {
+      "src": "I_u_dont_touch_tieh",
+      "dst": "POUT",
+      "label": "o_tie"
+    },
+    {
+      "src": "I_u_dont_touch_tiel",
+      "dst": "POUT",
+      "label": "o_tie"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_tieh",
+      "label": "not traced"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_tiel",
+      "label": "not traced"
+    }
+  ]
+}

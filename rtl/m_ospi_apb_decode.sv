@@ -51,6 +51,9 @@ module m_ospi_apb_decode #(
   input  wire         i_tgt_tx_head_full,
   input  wire         i_role_lock,
 
+  // The RX word has a wrong code (SM-04); 0 when PARA_ASIL_TARGET is 0
+  input  wire         i_rx_bad,
+
   // FIFO side effects
   output logic        o_tx_push,
   output logic [31:0] o_tx_data,
@@ -134,8 +137,10 @@ module m_ospi_apb_decode #(
             o_apb_prdata = i_rx_data;
             if (i_rx_empty) begin
               o_apb_pslverr = 1'b1;
-            end else if (w_access) begin
-              o_rx_pop = 1'b1;
+            end else begin
+              // A damaged word is removed like a good one, but the read reports an error.
+              o_apb_pslverr = i_rx_bad;
+              o_rx_pop = w_access;
             end
           end else begin
             o_apb_pslverr = 1'b1;

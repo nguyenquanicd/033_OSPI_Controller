@@ -1,0 +1,71 @@
+{
+  "title": "Children of m_ospi_dqs_capture (rtl/m_ospi_dqs_capture.sv)",
+  "out_name": "l2_m_ospi_dqs_capture.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_ospi_dqs_capture"
+    },
+    {
+      "id": "I_u_wr_ptr_sync",
+      "kind": "block",
+      "text": "u_wr_ptr_sync\nm_ospi_sync_bus"
+    },
+    {
+      "id": "I_u_dont_touch_dqs_inv",
+      "kind": "block",
+      "text": "u_dont_touch_dqs_inv\nVLSIT_CELL_CKINV"
+    },
+    {
+      "id": "I_u_dont_touch_scan_dqs_rise",
+      "kind": "block",
+      "text": "u_dont_touch_scan_dqs_rise\nVLSIT_CELL_CKMUX2"
+    },
+    {
+      "id": "I_u_dont_touch_scan_dqs_fall",
+      "kind": "block",
+      "text": "u_dont_touch_scan_dqs_fall\nVLSIT_CELL_CKMUX2"
+    },
+    {
+      "id": "I_u_dont_touch_scan_dqs_rst",
+      "kind": "block",
+      "text": "u_dont_touch_scan_dqs_rst\nVLSIT_CELL_MUX2"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_dqs_inv",
+      "label": "i_spi_dqs"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_scan_dqs_fall",
+      "label": "i_clk_scan, i_scan_mode"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_scan_dqs_rise",
+      "label": "i_clk_scan, i_scan_mode +1"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_scan_dqs_rst",
+      "label": "i_cap_en, i_rst_n_scan +1"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_wr_ptr_sync",
+      "label": "i_clk_serial, i_rst_n_serial"
+    },
+    {
+      "src": "I_u_dont_touch_dqs_inv",
+      "dst": "I_u_dont_touch_scan_dqs_fall",
+      "label": "w_dqs_n"
+    }
+  ]
+}

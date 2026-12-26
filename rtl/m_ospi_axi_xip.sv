@@ -182,6 +182,12 @@ module m_ospi_axi_xip #(
   logic [PARA_AXI_ADDR_W:0] w_xip_limit;
   logic [PARA_AXI_ADDR_W:0] w_xip_base;
   logic [PARA_AXI_ADDR_W:0] w_ar_end_addr;
+  logic [6:0] w_end_sum_low;
+  logic [3:0] w_end_sum_first;
+  logic [3:0] w_end_sum_mid;
+  logic [3:0] w_end_sum_mid_inc;
+  logic [10:0] w_end_sum_high;
+  logic [10:0] w_end_sum_inc;
   logic w_r_err_handshake;
   logic w_r_data_handshake;
   logic w_w_handshake;
@@ -207,6 +213,15 @@ module m_ospi_axi_xip #(
       LPARA_AXI_SIZE_WORD[2:0]: w_ar_aligned = (reg_rsp_addr[1:0] == 2'b00);
       default:                  w_ar_aligned = 1'b0;
     endcase
+    // Page offset of the last byte in three parts. The middle and the upper part are added for both
+    // carry values, and the carry of the part below selects the result.
+    w_end_sum_first = {1'b0, reg_rsp_addr[2:0]} + {1'b0, reg_ar_last_byte[2:0]};
+    w_end_sum_mid = {1'b0, reg_rsp_addr[5:3]} + {1'b0, reg_ar_last_byte[5:3]};
+    w_end_sum_mid_inc = {1'b0, reg_rsp_addr[5:3]} + {1'b0, reg_ar_last_byte[5:3]} + 4'd1;
+    w_end_sum_low = {w_end_sum_first[3] ? w_end_sum_mid_inc : w_end_sum_mid,
+                     w_end_sum_first[2:0]};
+    w_end_sum_high = {5'd0, reg_rsp_addr[11:6]} + reg_ar_last_byte[16:6];
+    w_end_sum_inc = {5'd0, reg_rsp_addr[11:6]} + reg_ar_last_byte[16:6] + 11'd1;
     w_ar_end_addr = {1'b0, reg_rsp_addr[PARA_AXI_ADDR_W-1:LPARA_PAGE_LSB],
                      reg_ar_end_low[LPARA_PAGE_LSB-1:0]};
     w_ar_bad = ~reg_ar_profile_ok | ~reg_ar_base_ok | (PARA_XIP_SIZE_BYTES == 32'd0) |
@@ -249,7 +264,7 @@ module m_ospi_axi_xip #(
         LPARA_AXI_SIZE_HALF[2:0]: reg_ar_last_byte <= {8'd0, reg_req_len, 1'b1};
         default:                  reg_ar_last_byte <= {7'd0, reg_req_len, 2'b11};
       endcase
-      reg_ar_end_low <= {5'd0, reg_rsp_addr[LPARA_PAGE_LSB-1:0]} + reg_ar_last_byte;
+      reg_ar_end_low <= {w_end_sum_low[6] ? w_end_sum_inc : w_end_sum_high, w_end_sum_low[5:0]};
     end
   end
 

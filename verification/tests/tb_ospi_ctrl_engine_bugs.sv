@@ -30,6 +30,11 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
   logic [3:0] io_i; wire sclk; wire [0:0] cs_n; wire [3:0] io_o, io_oe; wire [3:0] io_o_hi, io_oe_hi;
   wire busy, done, fl_err, tx_err, rx_err;
 
+`ifndef NO_ASIL
+  wire smp_clr, smp_en, smp_lsb; wire [3:0] smp_lanes; wire [31:0] rx_acc;
+  m_ospi_sdr_sampler sampler (.i_clk_serial(clk), .i_rst_n_serial(rst_n), .i_clr(smp_clr), .i_sample(smp_en), .i_lanes(smp_lanes),
+    .i_lsb_first(smp_lsb), .i_spi_io_i({4'h0, io_i}), .o_rx_acc(rx_acc));
+`endif
   m_ospi_controller_engine #(.PARA_NUM_CS(32'd1), .PARA_SPI_MODE(SPIM)) dut (
     .i_cmd_octal(1'b0), .i_cmd_ddr(1'b0), .i_cmd_ext_en(1'b0), .i_cmd_ext(8'h00),
     .i_clk_serial(clk), .i_rst_n_serial(rst_n), .i_en(1'b1), .i_target_role(1'b0),
@@ -45,7 +50,12 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
     .i_cmd_addr(addr), .i_cmd_addr_bytes(abytes), .i_cmd_mode_value(mval),
     .i_cmd_mode_count(mcnt), .i_cmd_dummy_cycles(dummy), .i_cmd_rd(rd),
     .i_cmd_byte_count(bcnt), .i_tx_data(tx_data), .i_tx_empty(tx_empty), .o_tx_pop(tx_pop),
-    .o_rx_data(rx_data), .o_rx_push(rx_push), .i_spi_io_i({4'h0, io_i}),
+    .o_rx_data(rx_data), .o_rx_push(rx_push), 
+`ifdef NO_ASIL
+    .i_spi_io_i({4'h0, io_i}),
+`else
+    .o_smp_clr(smp_clr), .o_smp_en(smp_en), .o_smp_lanes(smp_lanes), .o_smp_lsb_first(smp_lsb), .i_rx_acc(rx_acc),
+`endif
     .o_clk_spi_ctrl(sclk), .o_spi_cs_ctrl_n(cs_n), .o_spi_io_o({io_o_hi, io_o}), .o_spi_io_oe({io_oe_hi, io_oe}),
     .o_busy(busy), .o_done(done), .o_fl_err(fl_err), .o_tx_err(tx_err), .o_rx_err(rx_err));
 

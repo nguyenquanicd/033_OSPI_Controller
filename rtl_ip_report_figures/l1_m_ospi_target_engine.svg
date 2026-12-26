@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1690" height="352" viewBox="180 68 1690 352" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="180" y="68" width="1690" height="352" fill="#FFFFFF"/>
+<rect x="210" y="110" width="340" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="380" y="147" text-anchor="middle">inputs of m_ospi_target_engine</text>
+<rect x="890" y="330" width="300" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1040" y="356" text-anchor="middle">u_dont_touch_scan_frame_rst</text>
+<text x="1040" y="378" text-anchor="middle">VLSIT_CELL_MUX2</text>
+<rect x="240" y="330" width="280" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="380" y="356" text-anchor="middle">u_dont_touch_cs_sync_apb</text>
+<text x="380" y="378" text-anchor="middle">VLSIT_CELL_SYNC_2FF_SN</text>
+<rect x="1520" y="330" width="320" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="1680" y="356" text-anchor="middle">u_dont_touch_partial_sync_apb</text>
+<text x="1680" y="378" text-anchor="middle">VLSIT_CELL_SYNC_2FF_RN</text>
+<text x="517" y="198" text-anchor="middle">i_clk_apb, i_rst_n_apb +1</text>
+<text x="674" y="118" text-anchor="middle">i_clk_apb, i_rst_n_apb</text>
+<text x="926" y="120" text-anchor="middle">i_rst_n_scan, i_scan_mode</text>
+<path d="M 380 170 L 380 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="380,330 374,318 386,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 550 130 L 1680 130 L 1680 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1680,330 1674,318 1686,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 550 150 L 1040 150 L 1040 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="1040,330 1034,318 1046,318" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

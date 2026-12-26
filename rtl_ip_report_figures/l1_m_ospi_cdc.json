@@ -1,0 +1,81 @@
+{
+  "title": "Children of m_ospi_cdc (rtl/m_ospi_cdc.sv)",
+  "out_name": "l1_m_ospi_cdc.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_ospi_cdc"
+    },
+    {
+      "id": "I_u_indirect_cmd_mailbox",
+      "kind": "block",
+      "text": "u_indirect_cmd_mailbox\nm_ospi_mailbox"
+    },
+    {
+      "id": "I_u_indirect_rsp_mailbox",
+      "kind": "block",
+      "text": "u_indirect_rsp_mailbox\nm_ospi_mailbox"
+    },
+    {
+      "id": "I_u_xip_req_mailbox",
+      "kind": "block",
+      "text": "u_xip_req_mailbox\nm_ospi_mailbox"
+    },
+    {
+      "id": "I_u_xip_rsp_fifo",
+      "kind": "block",
+      "text": "u_xip_rsp_fifo\nm_ospi_async_fifo"
+    },
+    {
+      "id": "POUT",
+      "kind": "end",
+      "text": "outputs of m_ospi_cdc"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_indirect_cmd_mailbox",
+      "label": "i_clk_apb, i_clk_serial +5"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_indirect_rsp_mailbox",
+      "label": "i_clk_apb, i_clk_serial +5"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_xip_req_mailbox",
+      "label": "i_clk_axi, i_clk_serial +5"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_xip_rsp_fifo",
+      "label": "i_clk_axi, i_clk_serial +5"
+    },
+    {
+      "src": "I_u_indirect_cmd_mailbox",
+      "dst": "POUT",
+      "label": "o_ind_cmd_data_serial, o_ind_cmd_ready_apb +1"
+    },
+    {
+      "src": "I_u_indirect_rsp_mailbox",
+      "dst": "POUT",
+      "label": "o_ind_rsp_data_apb, o_ind_rsp_ready_serial +1"
+    },
+    {
+      "src": "I_u_xip_req_mailbox",
+      "dst": "POUT",
+      "label": "o_xip_req_data_serial, o_xip_req_ready_axi +1"
+    },
+    {
+      "src": "I_u_xip_rsp_fifo",
+      "dst": "POUT",
+      "label": "o_xip_rsp_afull_serial, o_xip_rsp_data_axi +2"
+    }
+  ]
+}

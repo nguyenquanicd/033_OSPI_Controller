@@ -1,0 +1,111 @@
+{
+  "title": "Children of m_ospi_async_fifo (rtl/m_ospi_async_fifo.sv)",
+  "out_name": "l1_m_ospi_async_fifo.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_ospi_async_fifo"
+    },
+    {
+      "id": "I_u_afifo_wr",
+      "kind": "block",
+      "text": "u_afifo_wr\nm_vlsit_afifo_wr"
+    },
+    {
+      "id": "I_u_afifo_rd",
+      "kind": "block",
+      "text": "u_afifo_rd\nm_vlsit_afifo_rd"
+    },
+    {
+      "id": "I_u_mem",
+      "kind": "block",
+      "text": "u_mem\nm_ospi_fifo_mem"
+    },
+    {
+      "id": "I_u_level_sync",
+      "kind": "block",
+      "text": "u_level_sync\nm_vlsit_afifo_sync"
+    },
+    {
+      "id": "I_u_rd_full_sync",
+      "kind": "block",
+      "text": "u_rd_full_sync\nm_vlsit_afifo_sync"
+    },
+    {
+      "id": "POUT",
+      "kind": "end",
+      "text": "outputs of m_ospi_async_fifo"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_afifo_rd",
+      "label": "i_clk_rd, i_rd_en +1"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_afifo_wr",
+      "label": "i_clk_wr, i_rst_n_wr +2"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_level_sync",
+      "label": "i_clk_wr, i_rst_n_wr"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_mem",
+      "label": "i_clk_rd, i_clk_wr +1"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_rd_full_sync",
+      "label": "i_clk_rd, i_rst_n_rd"
+    },
+    {
+      "src": "I_u_afifo_rd",
+      "dst": "I_u_afifo_wr",
+      "label": "w_ack_rd, w_rd_gray"
+    },
+    {
+      "src": "I_u_afifo_rd",
+      "dst": "I_u_level_sync",
+      "label": "w_rd_gray"
+    },
+    {
+      "src": "I_u_afifo_wr",
+      "dst": "I_u_afifo_rd",
+      "label": "w_req_wr, w_wr_gray"
+    },
+    {
+      "src": "I_u_afifo_wr",
+      "dst": "I_u_mem",
+      "label": "w_mem_wr_addr, w_mem_wr_data +1"
+    },
+    {
+      "src": "I_u_afifo_wr",
+      "dst": "I_u_rd_full_sync",
+      "label": "w_wr_gray"
+    },
+    {
+      "src": "I_u_mem",
+      "dst": "I_u_afifo_rd",
+      "label": "w_mem_rd_data"
+    },
+    {
+      "src": "I_u_afifo_rd",
+      "dst": "POUT",
+      "label": "o_empty, o_rd_data +1"
+    },
+    {
+      "src": "I_u_afifo_wr",
+      "dst": "POUT",
+      "label": "o_full, o_overflow"
+    }
+  ]
+}

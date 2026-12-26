@@ -47,8 +47,20 @@
   reg h_sclk = 0, h_cs_n = 0, h_mosi = 1, host_on = 0;
 
   wire [IOW-1:0] pin_o, pin_oe; assign io_o = {{8{1'b0}}, pin_o}; assign io_oe = {{8{1'b0}}, pin_oe};
+  // Safety ports. NO_ASIL builds the bench for an RTL copy without PARA_ASIL_TARGET (version 1.0).
+  wire alarm_p, alarm_n, mon_apb, mon_axi, mon_ser; reg [7:0] bad_ar = 0, bad_a = 0, bad_w = 0;  // bad_*: code errors on purpose
+  wire [7:0] ar_code, a_code, w_code, r_code, r_exp; wire [DW/4-1:0] axr_code, axr_exp;
+  ospi_bus_code #(AW + IDW + 14) bc_ar (.d({araddr, arid, arlen, arsize, arburst, arlock}), .c(ar_code));
+  ospi_bus_code #(20) bc_a (.d({pprot, pwrite, paddr}), .c(a_code));
+  ospi_bus_code #(36) bc_w (.d({pstrb, pwdata}), .c(w_code));
+  ospi_bus_code #(33) bc_r (.d({pslverr, prdata}), .c(r_exp));
+  genvar gc; generate for (gc = 0; gc < DW / 32; gc = gc + 1) begin : g_rc ospi_bus_code #(IDW + 35) bc_x (.d({rid, rlast, rresp, rdata[32*gc +: 32]}), .c(axr_exp[8*gc +: 8])); end endgenerate
   m_ospi #(.PARA_SPI_MODE(SPIM), .PARA_AXI_ADDR_W(AW), .PARA_AXI_DATA_W(DW), .PARA_AXI_ID_W(IDW), .PARA_AXI_MAX_BURST(MAXB),
-    .PARA_XIP_BASE_ADDR(XBASE), .PARA_XIP_SIZE_BYTES(XSIZE), .PARA_NUM_CS(NCS), .PARA_FIFO_DEPTH(DEPTH)) dut (
+    .PARA_XIP_BASE_ADDR(XBASE), .PARA_XIP_SIZE_BYTES(XSIZE), .PARA_NUM_CS(NCS), .PARA_FIFO_DEPTH(DEPTH)
+`ifndef NO_ASIL
+    , .PARA_ASIL_TARGET(ASIL)
+`endif
+    ) dut (
     .i_clk_apb(clk_apb), .i_rst_n_apb(rst_n), .i_clk_axi(clk_axi), .i_rst_n_axi(rst_n),
     .i_clk_serial(clk_ser), .i_rst_n_serial(rst_n), .i_scan_mode(1'b0), .i_clk_scan(1'b0), .i_rst_n_scan(1'b0),
     .i_apb_psel(psel), .i_apb_penable(penable), .i_apb_pwrite(pwrite), .i_apb_paddr(paddr), .i_apb_pwdata(pwdata),
@@ -62,7 +74,52 @@
     .i_axi_arregion(4'h0), .i_axi_arvalid(arvalid), .o_axi_arready(arready), .o_axi_rid(rid), .o_axi_rdata(rdata),
     .o_axi_rresp(rresp), .o_axi_rlast(rlast), .o_axi_rvalid(rvalid), .i_axi_rready(rready),
     .o_clk_spi_ctrl(sclk), .i_clk_spi_tgt(h_sclk), .i_spi_cs_tgt_n(h_cs_n), .i_spi_io_i(io_i[IOW-1:0]), .o_spi_io_o(pin_o),
-    .o_spi_io_oe(pin_oe), .i_spi_dqs(dqs), .o_spi_cs_ctrl_n(cs_n), .o_int_ospi(irq));
+    .o_spi_io_oe(pin_oe), .i_spi_dqs(dqs), .o_spi_cs_ctrl_n(cs_n), .o_int_ospi(irq)
+`ifndef NO_ASIL
+    , .o_safety_alarm_p(alarm_p), .o_safety_alarm_n(alarm_n), .o_rst_n_apb_mon(mon_apb), .o_rst_n_axi_mon(mon_axi), .o_rst_n_serial_mon(mon_ser),
+    .i_axi_ar_code(ar_code ^ bad_ar), .o_axi_r_code(axr_code), .i_apb_a_code(a_code ^ bad_a), .i_apb_w_code(w_code ^ bad_w), .o_apb_r_code(r_code)
+`endif
+    );
+  // No false alarm, and right codes on the outputs. A test that provokes an alarm sets alarm_ok.
+  integer n_alarm = 0, n_code = 0; reg alarm_ok = 0, had_rst = 0;   // the first reset defines the flops
+  always @(negedge rst_n) had_rst = 1;
+`ifdef NO_ASIL
+  assign alarm_p = 0, alarm_n = 1;
+`else
+  always @(posedge clk_apb) if (rst_n && had_rst) begin
+    if (!alarm_ok && (alarm_p !== 1'b0 || alarm_n !== 1'b1)) begin n_alarm = n_alarm + 1; if (n_alarm < 4) $display("  CHECK FAIL %0t: false alarm, rails %b%b, status %h", $time, alarm_p, alarm_n, dut.w_alm_sts); end
+    if (ASIL == 2 && psel && penable && pready && r_code !== r_exp && ^prdata !== 1'bx) begin n_code = n_code + 1; if (n_code < 4) $display("  CHECK FAIL %0t: APB read code", $time); end
+  end
+  always @(posedge clk_axi) if (rst_n && ASIL == 2 && rvalid && axr_code !== axr_exp) begin n_code = n_code + 1; if (n_code < 4) $display("  CHECK FAIL %0t: AXI read code", $time); end
+`endif
+`ifdef MITER
+  // The RTL of version 1.0 with the same inputs: every output is equal in every cycle. The version
+  // field of the identification register is the only difference. PRDATA keeps the last value read until
+  // the next read is ready, so this value is also seen in the wait states after its read.
+  integer n_miter = 0, n_cmp = 0;
+  wire o_pready, o_pslverr, o_irq, o_awready, o_wready, o_bvalid, o_arready, o_rlast, o_rvalid, o_sclk; wire [31:0] o_prdata; wire [IDW-1:0] o_bid, o_rid;
+  wire [1:0] o_bresp, o_rresp; wire [DW-1:0] o_rdata; wire [IOW-1:0] o_pin_o, o_pin_oe; wire [NCS-1:0] o_cs_n;
+  o10_m_ospi #(.PARA_SPI_MODE(SPIM), .PARA_AXI_ADDR_W(AW), .PARA_AXI_DATA_W(DW), .PARA_AXI_ID_W(IDW), .PARA_AXI_MAX_BURST(MAXB),
+    .PARA_XIP_BASE_ADDR(XBASE), .PARA_XIP_SIZE_BYTES(XSIZE), .PARA_NUM_CS(NCS), .PARA_FIFO_DEPTH(DEPTH)) old (
+    .i_clk_apb(clk_apb), .i_rst_n_apb(rst_n), .i_clk_axi(clk_axi), .i_rst_n_axi(rst_n),
+    .i_clk_serial(clk_ser), .i_rst_n_serial(rst_n), .i_scan_mode(1'b0), .i_clk_scan(1'b0), .i_rst_n_scan(1'b0),
+    .i_apb_psel(psel), .i_apb_penable(penable), .i_apb_pwrite(pwrite), .i_apb_paddr(paddr), .i_apb_pwdata(pwdata),
+    .i_apb_pstrb(pstrb), .i_apb_pprot(pprot), .o_apb_pready(o_pready), .o_apb_prdata(o_prdata), .o_apb_pslverr(o_pslverr),
+    .i_axi_awaddr(awaddr), .i_axi_awid(awid), .i_axi_awlen(awlen), .i_axi_awsize(awsize), .i_axi_awburst(awburst),
+    .i_axi_awlock(1'b0), .i_axi_awcache(4'h0), .i_axi_awprot(3'h0), .i_axi_awqos(4'h0), .i_axi_awregion(4'h0),
+    .i_axi_awvalid(awvalid), .o_axi_awready(o_awready), .i_axi_wdata(wdata), .i_axi_wstrb(wstrb), .i_axi_wlast(wlast),
+    .i_axi_wvalid(wvalid), .o_axi_wready(o_wready), .o_axi_bid(o_bid), .o_axi_bresp(o_bresp), .o_axi_bvalid(o_bvalid),
+    .i_axi_bready(bready), .i_axi_araddr(araddr), .i_axi_arid(arid), .i_axi_arlen(arlen), .i_axi_arsize(arsize),
+    .i_axi_arburst(arburst), .i_axi_arlock(arlock), .i_axi_arcache(4'h0), .i_axi_arprot(3'h0), .i_axi_arqos(4'h0),
+    .i_axi_arregion(4'h0), .i_axi_arvalid(arvalid), .o_axi_arready(o_arready), .o_axi_rid(o_rid), .o_axi_rdata(o_rdata),
+    .o_axi_rresp(o_rresp), .o_axi_rlast(o_rlast), .o_axi_rvalid(o_rvalid), .i_axi_rready(rready),
+    .o_clk_spi_ctrl(o_sclk), .i_clk_spi_tgt(h_sclk), .i_spi_cs_tgt_n(h_cs_n), .i_spi_io_i(io_i[IOW-1:0]), .o_spi_io_o(o_pin_o),
+    .o_spi_io_oe(o_pin_oe), .i_spi_dqs(dqs), .o_spi_cs_ctrl_n(o_cs_n), .o_int_ospi(o_irq));
+  task miter(input ok, input [8*8-1:0] what); begin n_cmp = n_cmp + 1; if (!ok) begin n_miter = n_miter + 1; if (n_miter < 6) $display("  CHECK FAIL %0t: version 1.0 differs, %0s", $time, what); end end endtask
+  always @(negedge clk_apb) begin #0.05; miter({pready, pslverr, irq} === {o_pready, o_pslverr, o_irq} && (prdata === o_prdata || {prdata, o_prdata} === {ID_EXP, 32'h4F53_0100}), "APB"); end
+  always @(negedge clk_axi) begin #0.05; miter({awready, wready, bvalid, bid, bresp, arready, rvalid, rlast, rid, rresp, rdata} === {o_awready, o_wready, o_bvalid, o_bid, o_bresp, o_arready, o_rvalid, o_rlast, o_rid, o_rresp, o_rdata}, "AXI"); end
+  always @(negedge clk_ser) begin #0.05; miter({sclk, cs_n, pin_o, pin_oe} === {o_sclk, o_cs_n, o_pin_o, o_pin_oe}, "pads"); end
+`endif
 
   // ------------------------------------------------------------ peripherals on the shared pads
   integer peer = 0, cs_idx = 0;                      // peer 0: flash, 1: generic device
@@ -80,6 +137,9 @@
   // ------------------------------------------------------------ checkers
   integer m_fmt = 0;                                 // format of flash register commands: 0, 5, 13 or 29
   reg m_cpol = 0, m_cpha = 0, m_lsb = 0, m_qpi = 0, m_oct = 0;  // mode of the commands under test
+  ospi_ref_model #(.FLASH_SZ(FLASH_SZ), .SPIM(SPIM), .ID(ID_EXP)) mdl (.clk_apb(clk_apb), .clk_axi(clk_axi), .rst_n(rst_n), .psel(psel),
+    .penable(penable), .pwrite(pwrite), .pready(pready), .pslverr(pslverr), .paddr(paddr), .pwdata(pwdata), .arvalid(arvalid), .arready(arready),
+    .rvalid(rvalid), .rready(rready), .rlast(rlast), .cs_ctrl_n(&cs_n), .cs_tgt_n(h_cs_n), .t_apb(Tapb), .t_axi(Taxi), .t_ser(Tser));
   axi_checker #(.DW(DW), .IDW(IDW)) sva1 (.clk(clk_axi), .rst_n(rst_n), .arvalid(arvalid), .arready(arready),
     .arid(arid), .arlen(arlen), .rvalid(rvalid), .rready(rready), .rlast(rlast), .rid(rid), .rdata(rdata),
     .rresp(rresp), .awvalid(awvalid), .awready(awready), .awid(awid), .wvalid(wvalid), .wready(wready),
@@ -87,8 +147,7 @@
   apb_checker sva_apb (.clk(clk_apb), .rst_n(rst_n), .psel(psel), .penable(penable), .pready(pready),
     .pslverr(pslverr), .prdata(prdata), .pwrite(pwrite));
   pad_checker #(.NCS(NCS)) sva23 (.rst_n(rst_n), .sclk(sclk), .cs_n(cs_n), .io_o(io_o), .io_oe(io_oe),
-    .ctrl_oe(dut.u_ctrl_core.o_spi_io_oe), .tgt_oe({4'h0, dut.u_target_engine.o_spi_io_oe}),
-    .tgt_role_en(dut.u_pin_mux.i_role_target), .tgt_cs_n(h_cs_n), .cpol(m_cpol), .cpha(m_cpha), .lsb(m_lsb),
+    .tgt_role_en(mdl.role), .role_sure(mdl.sure), .tgt_cs_n(h_cs_n), .cpol(m_cpol), .cpha(m_cpha), .lsb(m_lsb),
     .qpi(m_qpi), .oct(m_oct), .peer_oe(p_oe));
 
   // ------------------------------------------------------------ controller pin timing (section 6.6)
@@ -262,9 +321,6 @@
   endtask
 
   // ------------------------------------------------------------ flash operations and reference image
-  reg [7:0] refm [0:FLASH_SZ-1];
-  integer ri;
-  initial for (ri = 0; ri < FLASH_SZ; ri = ri + 1) refm[ri] = (ri * 8'h1D) ^ (ri >> 8) ^ (ri >> 13) ^ 8'h5A;
   task flash_wren; begin cmd(8'h06, m_fmt, 0, 0, 0, 0, 0); finish_op(R_DONE, "WREN"); end endtask
   task flash_wait(output integer busy_seen); reg [7:0] s;
     begin busy_seen = 0; s = 1;
@@ -339,7 +395,7 @@
       for (k = 0; k < rn; k = k + 1) begin
         `CHK(rs[k], 0, "RRESP of a legal burst");
         for (b = 0; b < (1 << size); b = b + 1) begin
-          ba = off + (k << size) + b; `CHK(rq[k][8 * (ba % BB) +: 8], refm[ba], "XIP byte");
+          ba = off + (k << size) + b; `CHK(rq[k][8 * (ba % BB) +: 8], mdl.refm[ba], "XIP byte");
         end
       end
     end
@@ -371,39 +427,7 @@
     end
   endtask
 
-  // ------------------------------------------------------------ external SPI controller (target role)
-  reg h_cpol = 0, h_cpha = 0, h_lsb = 0; integer h_wl = 8; real h_half = 20.0;
-  reg [31:0] h_tx [0:255], h_rx [0:255]; reg h_pre, h_pre_oe; integer h_oe_bad = 0;
-  task tgt_setup(input [1:0] mode, input lsb, input integer w);
-    begin                                            // the mode is written with en = 0, then enabled
-      wr(A_CTRL, {27'd0, lsb, mode[0], mode[1], 1'b1, 1'b0}); set_wl(w);
-      h_cpol = mode[1]; h_cpha = mode[0]; h_lsb = lsb; h_wl = w; host_on = 1; h_sclk = mode[1]; #(6.0 * Tapb);
-      wr(A_CTRL, {27'd0, lsb, mode[0], mode[1], 1'b1, 1'b1}); #(8.0 * Tapb);
-    end
-  endtask
-  function hbit(input [31:0] w, input integer k); hbit = h_lsb ? w[k] : w[h_wl - 1 - k]; endfunction
-  // The library synchroniser model takes the last clock period as 100 % of its window. SCLK stops between
-  // frames, so that period is the idle gap: words written shortly before CS would look like late changes.
-  // The host therefore waits 12 % of the gap (window: 10 %) before CS; the model stays on.
-  realtime h_t_sh = 0, h_t_sa = 0;
-  always @(posedge dut.w_clk_tgt_shift) h_t_sh = $realtime;
-  always @(posedge dut.w_clk_tgt_sample) h_t_sa = $realtime;
-  task host_cs(input low); begin
-    if (low) begin #(0.12 * ($realtime - ((h_t_sh < h_t_sa) ? h_t_sh : h_t_sa))); h_cs_n = 0; if (!h_cpha) h_mosi = hbit(h_tx[0], 0); #(6.0 * Tapb + h_half); h_pre = io_o[1]; h_pre_oe = io_oe[1]; end
-    else begin h_cs_n = 1; #(12.0 * Tapb + 12.0 * Tser); end end
-  endtask
-  task host_bits(input integer from, input integer n);   // bits [from, from+n) of the word array
-    integer k; for (k = from; k < from + n; k = k + 1) begin
-      if (h_cpha) begin h_sclk = ~h_sclk; h_mosi = hbit(h_tx[k / h_wl], k % h_wl); #(h_half); end
-      if (h_lsb) h_rx[k / h_wl][k % h_wl] = io_o[1]; else h_rx[k / h_wl][h_wl - 1 - k % h_wl] = io_o[1];
-      if (io_oe !== 8'h02) h_oe_bad = h_oe_bad + 1;
-      h_sclk = ~h_sclk; if (h_cpha) begin if (k + 1 < from + n) #(h_half); else #1.0; end
-      else begin #(h_half); h_sclk = ~h_sclk; h_mosi = hbit(h_tx[(k + 1) / h_wl], (k + 1) % h_wl); if (k + 1 < from + n) #(h_half); else #1.0; end
-    end
-  endtask
-  task host_frame(input integer nbits); begin host_cs(1); host_bits(0, nbits); host_cs(0); end endtask
-  function [31:0] wmask(input integer w); wmask = (w == 32) ? 32'hFFFF_FFFF : ((32'd1 << w) - 1); endfunction
-  task to_ctrl; begin wr(A_CTRL, 32'h2); #(8.0 * Tapb); wr(A_CTRL, 32'h0); host_on = 0; #(8.0 * Tapb); set_wl(8); end endtask
+  `include "ospi_host_bfm.svh"
 
   // Target CS starts low and rises before reset: always_ff needs one edge of the CS-derived reset.
   initial #0.2 h_cs_n = 1;

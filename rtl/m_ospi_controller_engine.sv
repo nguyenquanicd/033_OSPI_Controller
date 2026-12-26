@@ -92,8 +92,14 @@ module m_ospi_controller_engine #(
   output logic [31:0]            o_rx_data,
   output logic                   o_rx_push,
 
+  // Pad sampler outside the engine: its controls and the collected bits
+  output logic                   o_smp_clr,
+  output logic                   o_smp_en,
+  output logic [3:0]             o_smp_lanes,
+  output logic                   o_smp_lsb_first,
+  input  wire  [31:0]            i_rx_acc,
+
   // Controller serial pads and status
-  input  wire  [7:0]             i_spi_io_i,
   output logic                   o_clk_spi_ctrl,
   output logic [PARA_NUM_CS-1:0] o_spi_cs_ctrl_n,
   output logic [7:0]             o_spi_io_o,
@@ -205,7 +211,6 @@ module m_ospi_controller_engine #(
   logic        reg_tx_word_valid;
   logic [5:0]  reg_tx_word_bits_left;
   logic        reg_tx_word_last;
-  logic [31:0] reg_rx_acc;
   logic        reg_rx_fin;
   logic        reg_rx_fin_push;
   logic        reg_rx_push_due;
@@ -243,10 +248,9 @@ module m_ospi_controller_engine #(
   logic        w_shift_raw;
   logic        w_to_hold;
   logic        w_delay_done;
+  logic        reg_delay_done;
   logic        w_tx_pop;
   logic        reg_tx_pop;
-  logic [7:0]  w_in_bits;
-  logic [31:0] w_rx_acc_nxt;
   logic [31:0] w_rx_unit;
   logic [31:0] w_rx_word_nxt;
   logic [31:0] w_out_shift;
@@ -415,7 +419,7 @@ module m_ospi_controller_engine #(
     w_to_hold = (w_phase_exit & reg_enter_hold) |
                 (w_shift_raw & reg_in_data & (reg_phase_complete | reg_abort)) |
                 w_tx_underflow_word;
-    w_delay_done = (reg_delay_left == 8'd0);
+    w_delay_done = reg_delay_done;
     // A TX word is popped when DATA starts and when the previous word ends with units left.
     w_tx_pop = (w_phase_exit & reg_enter_data & ~reg_cmd_rd) | (w_tx_word_end & ~reg_tx_empty);
   end
@@ -513,7 +517,10 @@ module m_ospi_controller_engine #(
           reg_edge_lead <= ~reg_edge_lead;
         end
         3'b100: begin
-          reg_div_left <= reg_div_left - 16'd1;
+          // Decrement in two bytes, so that the borrow does not run through 16 bits.
+          reg_div_left[7:0] <= reg_div_left[7:0] - 8'd1;
+          if (reg_div_left[7:0] == 8'd0)
+            reg_div_left[15:8] <= reg_div_left[15:8] - 8'd1;
           reg_tick <= (reg_div_left == 16'd1);
         end
         // SCLK is stalled: the tick waits.
@@ -793,28 +800,14 @@ module m_ospi_controller_engine #(
     end
   end
 
-  // RX bits shift in on sample edges, from the right for MSB first and from the left for LSB
-  // first. The finished unit is aligned and packed in the next cycle, before the next sample edge.
+  // The pad sampler collects the RX bits on the sample edges. The finished unit is aligned and
+  // packed in the next cycle, before the next sample edge.
   always_comb begin : p_com_rx_map
-    w_in_bits = 8'd0;
-    w_rx_acc_nxt = reg_rx_acc;
-    case (reg_lanes)
-      LPARA_LANES_2[3:0]: w_in_bits = {6'd0, i_spi_io_i[1:0]};
-      LPARA_LANES_4[3:0]: w_in_bits = {4'd0, i_spi_io_i[3:0]};
-      LPARA_LANES_8[3:0]: w_in_bits = i_spi_io_i;
-      default:            w_in_bits = {7'd0, i_spi_io_i[1]};
-    endcase
-    case (reg_lanes)
-      LPARA_LANES_2[3:0]: w_rx_acc_nxt = reg_lsb_first ? {w_in_bits[1:0], reg_rx_acc[31:2]} :
-                                                         {reg_rx_acc[29:0], w_in_bits[1:0]};
-      LPARA_LANES_4[3:0]: w_rx_acc_nxt = reg_lsb_first ? {w_in_bits[3:0], reg_rx_acc[31:4]} :
-                                                         {reg_rx_acc[27:0], w_in_bits[3:0]};
-      LPARA_LANES_8[3:0]: w_rx_acc_nxt = reg_lsb_first ? {w_in_bits, reg_rx_acc[31:8]} :
-                                                         {reg_rx_acc[23:0], w_in_bits};
-      default:            w_rx_acc_nxt = reg_lsb_first ? {w_in_bits[0], reg_rx_acc[31:1]} :
-                                                         {reg_rx_acc[30:0], w_in_bits[0]};
-    endcase
-    w_rx_unit = reg_lsb_first ? (reg_rx_acc >> (~reg_word_len_m1[4:0])) : reg_rx_acc;
+    o_smp_clr = ~reg_in_data | reg_rx_fin;
+    o_smp_en = w_phase_sample;
+    o_smp_lanes = reg_lanes;
+    o_smp_lsb_first = reg_lsb_first;
+    w_rx_unit = reg_lsb_first ? (i_rx_acc >> (~reg_word_len_m1[4:0])) : i_rx_acc;
     w_rx_word_nxt = reg_rx_word;
     w_rx_word_nxt[(reg_rx_byte_idx * LPARA_BITS_PER_BYTE) +: LPARA_BITS_PER_BYTE] =
       w_rx_unit[7:0];
@@ -828,7 +821,6 @@ module m_ospi_controller_engine #(
   // RX word assembly: a unit may end every second cycle, so the push decision looks one byte ahead.
   always_ff @(posedge i_clk_serial, negedge i_rst_n_serial) begin : p_ff_rx
     if (!i_rst_n_serial) begin
-      reg_rx_acc <= 32'd0;
       reg_rx_fin <= 1'b0;
       reg_rx_fin_push <= 1'b0;
       reg_rx_push_due <= 1'b0;
@@ -842,10 +834,6 @@ module m_ospi_controller_engine #(
       reg_rx_push_pulse <= reg_rx_fin_push;
       reg_rx_push_due <= reg_word_mode | (w_rx_byte_idx_nxt == LPARA_BYTE_LAST_IDX[1:0]) |
                          (reg_units_left == 16'd1);
-      if (!reg_in_data || reg_rx_fin)
-        reg_rx_acc <= 32'd0;
-      else if (w_phase_sample)
-        reg_rx_acc <= w_rx_acc_nxt;
       if (reg_rx_fin_push)
         reg_rx_data <= reg_word_mode ? w_rx_unit : w_rx_word_nxt;
       if (w_cmd_accept || reg_rx_fin_push) begin
@@ -861,6 +849,7 @@ module m_ospi_controller_engine #(
   always_ff @(posedge i_clk_serial, negedge i_rst_n_serial) begin : p_ff_ctrl_sts
     if (!i_rst_n_serial) begin
       reg_delay_left <= 8'd0;
+      reg_delay_done <= 1'b1;
       reg_cs_high_left <= 8'd0;
       reg_busy <= 1'b0;
       reg_done_pulse <= 1'b0;
@@ -874,6 +863,13 @@ module m_ospi_controller_engine #(
         3'b01?:  reg_delay_left <= reg_cs_hold;
         3'b000:  reg_delay_left <= reg_delay_left - 8'd1;
         default: reg_delay_left <= reg_delay_left;
+      endcase
+      // Registered form of "delay count is zero", so that the state logic behind it stays shallow.
+      casez ({reg_fsm_ctrl_current_state == ENUM_ST_LOAD, w_to_hold, reg_delay_done})
+        3'b1??:  reg_delay_done <= (reg_cs_setup == 8'd0);
+        3'b01?:  reg_delay_done <= (reg_cs_hold == 8'd0);
+        3'b000:  reg_delay_done <= (reg_delay_left == 8'd1);
+        default: reg_delay_done <= reg_delay_done;
       endcase
       if (reg_fsm_ctrl_current_state == ENUM_ST_DONE)
         reg_cs_high_left <= reg_cs_high;

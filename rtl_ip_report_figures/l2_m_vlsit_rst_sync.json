@@ -1,0 +1,126 @@
+{
+  "title": "Children of m_vlsit_rst_sync (rtl_lib/m_vlsit_rst_sync.sv)",
+  "out_name": "l2_m_vlsit_rst_sync.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_vlsit_rst_sync"
+    },
+    {
+      "id": "I_u_dont_touch_tieh",
+      "kind": "block",
+      "text": "u_dont_touch_tieh\nVLSIT_CELL_TIEH"
+    },
+    {
+      "id": "I_u_dont_touch_dff_0",
+      "kind": "block",
+      "text": "u_dont_touch_dff_0\nVLSIT_CELL_SYNC_DFF_RN"
+    },
+    {
+      "id": "I_u_dont_touch_dff_1",
+      "kind": "block",
+      "text": "u_dont_touch_dff_1\nVLSIT_CELL_SYNC_DFF_RN"
+    },
+    {
+      "id": "I_u_dont_touch_sync2ff",
+      "kind": "block",
+      "text": "u_dont_touch_sync2ff\nVLSIT_CELL_SYNC_2FF_RN"
+    },
+    {
+      "id": "I_u_dont_touch_sync3ff",
+      "kind": "block",
+      "text": "u_dont_touch_sync3ff\nVLSIT_CELL_SYNC_3FF_RN"
+    },
+    {
+      "id": "I_u_dont_touch_sync4ff",
+      "kind": "block",
+      "text": "u_dont_touch_sync4ff\nVLSIT_CELL_SYNC_4FF_RN"
+    },
+    {
+      "id": "POUT",
+      "kind": "end",
+      "text": "outputs of m_vlsit_rst_sync"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_dff_0",
+      "label": "i_clk_dst, i_rst_n_src"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_dff_1",
+      "label": "i_clk_dst, i_rst_n_src"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_sync2ff",
+      "label": "i_clk_dst, i_rst_n_src"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_sync3ff",
+      "label": "i_clk_dst, i_rst_n_src"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_sync4ff",
+      "label": "i_clk_dst, i_rst_n_src"
+    },
+    {
+      "src": "I_u_dont_touch_dff_0",
+      "dst": "I_u_dont_touch_dff_1",
+      "label": "w_mid"
+    },
+    {
+      "src": "I_u_dont_touch_tieh",
+      "dst": "I_u_dont_touch_dff_0",
+      "label": "w_tie_hi"
+    },
+    {
+      "src": "I_u_dont_touch_tieh",
+      "dst": "I_u_dont_touch_sync2ff",
+      "label": "w_tie_hi"
+    },
+    {
+      "src": "I_u_dont_touch_tieh",
+      "dst": "I_u_dont_touch_sync3ff",
+      "label": "w_tie_hi"
+    },
+    {
+      "src": "I_u_dont_touch_tieh",
+      "dst": "I_u_dont_touch_sync4ff",
+      "label": "w_tie_hi"
+    },
+    {
+      "src": "I_u_dont_touch_dff_1",
+      "dst": "POUT",
+      "label": "o_rst_n_dst"
+    },
+    {
+      "src": "I_u_dont_touch_sync2ff",
+      "dst": "POUT",
+      "label": "o_rst_n_dst"
+    },
+    {
+      "src": "I_u_dont_touch_sync3ff",
+      "dst": "POUT",
+      "label": "o_rst_n_dst"
+    },
+    {
+      "src": "I_u_dont_touch_sync4ff",
+      "dst": "POUT",
+      "label": "o_rst_n_dst"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_dont_touch_tieh",
+      "label": "not traced"
+    }
+  ]
+}

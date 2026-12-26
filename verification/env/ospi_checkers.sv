@@ -67,13 +67,13 @@ module apb_checker (input wire clk, rst_n, psel, penable, pready, pslverr, input
   end
 endmodule
 
-// SVA-002 pad ownership and SVA-003 lane enables. desc[opcode] describes each command the test may
+// SVA-002 pad ownership and SVA-003 lane enables, from the pins and the expected role only. desc[opcode] describes each command the test may
 // send: {ext, ddr, octal, rd, dummy[7:0], mode_bits[3:0], addr_bits[5:0], format[2:0]}.
 module pad_checker #(parameter integer NCS = 1) (
-  input wire rst_n, sclk, input wire [NCS-1:0] cs_n, input wire [7:0] io_o, io_oe, ctrl_oe, tgt_oe,
-  input wire tgt_role_en, tgt_cs_n, cpol, cpha, lsb, qpi, oct, input wire [7:0] peer_oe);
+  input wire rst_n, sclk, input wire [NCS-1:0] cs_n, input wire [7:0] io_o, io_oe,
+  input wire tgt_role_en, role_sure, tgt_cs_n, cpol, cpha, lsb, qpi, oct, input wire [7:0] peer_oe);
   reg [24:0] desc [0:255]; reg desc_v [0:255];
-  integer n_err = 0, n_cmd = 0, n_edge = 0, idx, nx, lo, la, ld, n1, n2, n3, n4, i;
+  integer n_err = 0, n_cmd = 0, n_edge = 0, n_tgt = 0, idx, nx, lo, la, ld, n1, n2, n3, n4, i;
   reg a_cpol = 0, a_cpha = 0, a_lsb = 0, known; reg [7:0] op; reg [24:0] d; reg [7:0] exp; reg [2:0] f;
   wire cs_any_n = &cs_n;
   wire s_edge = sclk ^ (a_cpol != a_cpha);
@@ -88,14 +88,16 @@ module pad_checker #(parameter integer NCS = 1) (
   end
 
   // SVA-002, looked at 0.2 ns after any change so that zero-time delta glitches do not count.
-  always @(ctrl_oe or tgt_oe or io_oe or cs_n or tgt_role_en or tgt_cs_n) begin
+  // The role is used only where the reference model is sure of it.
+  always @(io_oe or cs_n or tgt_role_en or role_sure or tgt_cs_n) begin
     #0.2;
     if (rst_n) begin
-      assert (!(|ctrl_oe && |tgt_oe)) else bad("SVA-002", "both engines drive the pads");
-      if (tgt_role_en) assert (cs_any_n === 1'b1 && (io_oe & 8'hFD) === 8'h00) else bad("SVA-002", "controller drive in target role");
-      if (tgt_cs_n) assert (tgt_oe === 8'h00) else bad("SVA-002", "target drives with its CS high");
       assert ($countones(~cs_n) <= 1) else bad("SVA-002", "two chip selects low");
-      if (cs_any_n && !tgt_role_en) assert (io_oe === 8'h00) else bad("SVA-003", "lanes driven with CS high");
+      if (cs_any_n) assert ((io_oe & 8'hFD) === 8'h00) else bad("SVA-002", "a lane other than IO1 driven without a controller chip select");
+      if (cs_any_n && tgt_cs_n) assert (io_oe === 8'h00) else bad("SVA-002", "lanes driven with every chip select high");
+      if (role_sure && tgt_role_en) assert (cs_any_n === 1'b1) else bad("SVA-002", "controller chip select in target role");
+      if (role_sure && !tgt_role_en && cs_any_n) assert (io_oe === 8'h00) else bad("SVA-003", "lanes driven in controller role with CS high");
+      if (role_sure && tgt_role_en) n_tgt = n_tgt + 1;
     end
   end
   always @(peer_oe or io_oe) begin

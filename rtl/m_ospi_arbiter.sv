@@ -25,6 +25,11 @@ module m_ospi_arbiter #(
   input  wire                        i_ctrl_en,
   input  wire                        i_target_role,
 
+  // Code check of the held command (SM-05): wait for the result, then refuse a wrong command. Both
+  // are 0 when PARA_ASIL_TARGET is 0
+  input  wire                        i_cmd_hold,
+  input  wire                        i_cmd_bad,
+
   // Request sources
   input  wire                        i_xip_valid,
   output logic                       o_xip_ready,
@@ -58,6 +63,7 @@ module m_ospi_arbiter #(
   logic w_accept_indirect;
   logic w_unservable;
   logic w_flush;
+  logic w_take;
 
   // Grant one source according to the round-robin preference while the engine is free.
   // Requests are granted even when the controller cannot serve them, so they can be flushed.
@@ -66,8 +72,9 @@ module m_ospi_arbiter #(
     w_accept_indirect = 1'b0;
     o_xip_ready = 1'b0;
     o_indirect_ready = 1'b0;
-    w_unservable = ~i_ctrl_en | i_target_role;
+    w_unservable = ~i_ctrl_en | i_target_role | i_cmd_bad;
     w_flush = reg_cmd_valid & w_unservable;
+    w_take = reg_cmd_valid & i_cmd_ready & ~i_cmd_hold;
     if (!reg_cmd_valid && !reg_active && !reg_flush_pulse) begin
       if (reg_rr_xip_first) begin
         if (i_xip_valid) begin
@@ -108,13 +115,13 @@ module m_ospi_arbiter #(
         reg_cmd_data <= i_indirect_data;
         reg_owner_xip <= 1'b0;
       end
-      if (w_flush || (reg_cmd_valid && i_cmd_ready))
+      if (w_flush || w_take)
         reg_cmd_valid <= 1'b0;
       else if (w_accept_xip || w_accept_indirect)
         reg_cmd_valid <= 1'b1;
       if (reg_active && (i_cmd_done || i_cmd_err))
         reg_active <= 1'b0;
-      else if (!w_flush && reg_cmd_valid && i_cmd_ready)
+      else if (!w_flush && w_take)
         reg_active <= 1'b1;
       if (w_flush || (reg_active && (i_cmd_done || i_cmd_err)))
         reg_rr_xip_first <= ~reg_owner_xip;
@@ -123,7 +130,7 @@ module m_ospi_arbiter #(
 
   // Expose a stable command bundle and completion pulses for the selected owner.
   always_comb begin : p_com_arb_out
-    o_cmd_valid = reg_cmd_valid & ~w_unservable;
+    o_cmd_valid = reg_cmd_valid & ~w_unservable & ~i_cmd_hold;
     o_cmd_owner_xip = reg_owner_xip;
     o_cmd_data = reg_cmd_data;
     o_busy = reg_cmd_valid | reg_active;

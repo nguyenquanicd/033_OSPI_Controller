@@ -22,8 +22,14 @@ module m_ospi_ctrl_core #(
   // Parameter values: 0 SPI, 1 QSPI, 2 OSPI with octal DDR; default is 2.
   // Parameter unit: none
   parameter logic [31:0] PARA_SPI_MODE = 32'd2,
+  // Parameter Description: use of the module.
+  // Parameter values: 0 main core with the pad sampler and the strobe capture; 1 lockstep copy,
+  //                   which has neither and takes their values from the main core; default is 0.
+  // Parameter unit: none
+  parameter logic [31:0] PARA_COPY = 32'd0,
   localparam logic [31:0] LPARA_CMD_DATA_W = 32'd147,
-  localparam logic [31:0] LPARA_MODE_OSPI = 32'd2
+  localparam logic [31:0] LPARA_MODE_OSPI = 32'd2,
+  localparam logic [31:0] LPARA_ENG_W = PARA_NUM_CS + 32'd17
 ) (
   // Controller clock and reset
   input  wire                         i_clk_serial,
@@ -66,7 +72,23 @@ module m_ospi_ctrl_core #(
   output logic                        o_done,
   output logic                        o_fl_err,
   output logic                        o_tx_err,
-  output logic                        o_rx_err
+  output logic                        o_rx_err,
+
+  // Captured values and capture controls. {clear, sample, lanes, LSB first}, {enable, pair pop}.
+  // The main core drives the outputs; a copy takes the inputs instead of its own capture.
+  output logic [6:0]                  o_smp_ctl,
+  output logic [1:0]                  o_cap_ctl,
+  output logic [31:0]                 o_rx_acc,
+  output logic                        o_pair_avail,
+  output logic [15:0]                 o_pair_data,
+  input  wire  [31:0]                 i_rx_acc,
+  input  wire                         i_pair_avail,
+  input  wire  [15:0]                 i_pair_data,
+
+  // Engine flops before the multiplexers as {SCLK, CS, IO, OE}, for the safety checkers
+  output logic [LPARA_ENG_W-1:0]      o_sdr_pads,
+  output logic [LPARA_ENG_W-1:0]      o_ddr_pads,
+  output logic                        o_ddr_sel
 );
 
   // Fields of the command bundle.
@@ -108,6 +130,8 @@ module m_ospi_ctrl_core #(
   logic        w_sdr_fl_err;
   logic        w_sdr_tx_err;
   logic        w_sdr_rx_err;
+  logic [6:0]  w_smp_ctl;
+  logic [31:0] w_rx_acc;
 
   // Fixed 147-bit command contract shared with the indirect and XIP request blocks.
   assign w_cmd_ddr          = i_cmd_data[146];
@@ -173,7 +197,11 @@ module m_ospi_ctrl_core #(
     .i_rx_stall         (i_rx_stall),
     .o_rx_data          (w_sdr_rx_data),
     .o_rx_push          (w_sdr_rx_push),
-    .i_spi_io_i         (i_spi_io_i),
+    .o_smp_clr          (w_smp_ctl[6]),
+    .o_smp_en           (w_smp_ctl[5]),
+    .o_smp_lanes        (w_smp_ctl[4:1]),
+    .o_smp_lsb_first    (w_smp_ctl[0]),
+    .i_rx_acc           (w_rx_acc),
     .o_clk_spi_ctrl     (w_sdr_sclk),
     .o_spi_cs_ctrl_n    (w_sdr_cs_n),
     .o_spi_io_o         (w_sdr_io_o),
@@ -184,6 +212,30 @@ module m_ospi_ctrl_core #(
     .o_tx_err           (w_sdr_tx_err),
     .o_rx_err           (w_sdr_rx_err)
   );
+
+  // Signals for the checkers.
+  assign o_smp_ctl = w_smp_ctl;
+  assign o_rx_acc = w_rx_acc;
+  assign o_sdr_pads = {w_sdr_sclk, w_sdr_cs_n, w_sdr_io_o, w_sdr_io_oe};
+
+  // The pads are sampled once, in the main core.
+  generate
+    if (PARA_COPY == 32'd0) begin : gen_sampler
+      m_ospi_sdr_sampler u_sdr_sampler (
+        .i_clk_serial   (i_clk_serial),
+        .i_rst_n_serial (i_rst_n_serial),
+        .i_clr          (w_smp_ctl[6]),
+        .i_sample       (w_smp_ctl[5]),
+        .i_lanes        (w_smp_ctl[4:1]),
+        .i_lsb_first    (w_smp_ctl[0]),
+        .i_spi_io_i     (i_spi_io_i),
+        .o_rx_acc       (w_rx_acc)
+      );
+    end else begin : gen_sampler_ref
+      // The copy takes the value of the main sampler.
+      assign w_rx_acc = i_rx_acc;
+    end
+  endgenerate
 
   generate
     if (PARA_SPI_MODE == LPARA_MODE_OSPI) begin : gen_ddr
@@ -223,6 +275,13 @@ module m_ospi_ctrl_core #(
       assign o_fl_err        = w_sdr_fl_err | w_ddr_fl_err;
       assign o_tx_err        = w_sdr_tx_err | w_ddr_tx_err;
       assign o_rx_err        = w_sdr_rx_err | w_ddr_rx_err;
+
+      // Signals for the checkers.
+      assign o_cap_ctl    = {w_cap_en, w_pair_pop};
+      assign o_pair_avail = w_pair_avail;
+      assign o_pair_data  = w_pair_data;
+      assign o_ddr_pads   = {w_ddr_sclk, w_ddr_cs_n, w_ddr_io_o, w_ddr_io_oe};
+      assign o_ddr_sel    = w_ddr_pad_sel;
 
       // The select changes only while CS is high and both clocks rest.
       VLSIT_CELL_CKMUX2 u_dont_touch_sclk_mux (
@@ -284,19 +343,25 @@ module m_ospi_ctrl_core #(
         .o_rx_err           (w_ddr_rx_err)
       );
 
-      m_ospi_dqs_capture u_dqs_capture (
-        .i_clk_serial   (i_clk_serial),
-        .i_rst_n_serial (i_rst_n_serial),
-        .i_scan_mode    (i_scan_mode),
-        .i_clk_scan     (i_clk_scan),
-        .i_rst_n_scan   (i_rst_n_scan),
-        .i_spi_dqs      (i_spi_dqs),
-        .i_spi_io_i     (i_spi_io_i),
-        .i_cap_en       (w_cap_en),
-        .i_pair_pop     (w_pair_pop),
-        .o_pair_avail   (w_pair_avail),
-        .o_pair_data    (w_pair_data)
-      );
+      if (PARA_COPY == 32'd0) begin : gen_capture
+        m_ospi_dqs_capture u_dqs_capture (
+          .i_clk_serial   (i_clk_serial),
+          .i_rst_n_serial (i_rst_n_serial),
+          .i_scan_mode    (i_scan_mode),
+          .i_clk_scan     (i_clk_scan),
+          .i_rst_n_scan   (i_rst_n_scan),
+          .i_spi_dqs      (i_spi_dqs),
+          .i_spi_io_i     (i_spi_io_i),
+          .i_cap_en       (w_cap_en),
+          .i_pair_pop     (w_pair_pop),
+          .o_pair_avail   (w_pair_avail),
+          .o_pair_data    (w_pair_data)
+        );
+      end else begin : gen_capture_ref
+        // The copy takes the pairs of the main capture.
+        assign w_pair_avail = i_pair_avail;
+        assign w_pair_data  = i_pair_data;
+      end
     end else begin : gen_sdr
       // Without the DDR engine the SDR engine owns every signal; the strobe input is not used.
       assign w_sdr_valid     = i_cmd_valid;
@@ -313,6 +378,11 @@ module m_ospi_ctrl_core #(
       assign o_fl_err        = w_sdr_fl_err;
       assign o_tx_err        = w_sdr_tx_err;
       assign o_rx_err        = w_sdr_rx_err;
+      assign o_cap_ctl       = 2'b00;
+      assign o_pair_avail    = 1'b0;
+      assign o_pair_data     = 16'd0;
+      assign o_ddr_pads      = {1'b0, {PARA_NUM_CS{1'b1}}, 16'd0};
+      assign o_ddr_sel       = 1'b0;
     end
   endgenerate
 

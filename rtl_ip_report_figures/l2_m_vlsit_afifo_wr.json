@@ -1,0 +1,36 @@
+{
+  "title": "Children of m_vlsit_afifo_wr (rtl/m_vlsit_afifo_wr.sv)",
+  "out_name": "l2_m_vlsit_afifo_wr.drawio",
+  "layout": {
+    "allow_crossings": true
+  },
+  "nodes": [
+    {
+      "id": "PIN",
+      "kind": "start",
+      "text": "inputs of m_vlsit_afifo_wr"
+    },
+    {
+      "id": "I_u_sync_rd_gray",
+      "kind": "block",
+      "text": "u_sync_rd_gray\nm_vlsit_afifo_sync"
+    },
+    {
+      "id": "I_u_sync_ack",
+      "kind": "block",
+      "text": "u_sync_ack\nm_vlsit_afifo_sync"
+    }
+  ],
+  "edges": [
+    {
+      "src": "PIN",
+      "dst": "I_u_sync_ack",
+      "label": "i_ack_rd, i_clk_wr +1"
+    },
+    {
+      "src": "PIN",
+      "dst": "I_u_sync_rd_gray",
+      "label": "i_clk_wr, i_rd_gray +1"
+    }
+  ]
+}

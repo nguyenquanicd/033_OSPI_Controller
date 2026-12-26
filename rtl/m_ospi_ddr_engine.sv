@@ -74,7 +74,7 @@ module m_ospi_ddr_engine #(
   output logic [31:0]            o_rx_data,
   output logic                   o_rx_push,
 
-  // Data-strobe capture buffer
+  // Data-strobe capture buffer; i_pair_data holds the pair from the cycle after o_pair_pop
   output logic                   o_cap_en,
   output logic                   o_pair_pop,
   input  wire                    i_pair_avail,
@@ -150,6 +150,8 @@ module m_ospi_ddr_engine #(
   logic        reg_mid;
   logic        reg_half;
   logic [15:0] reg_cyc_left;
+  logic        reg_cyc_borrow;
+  logic [15:0] w_cyc_left_dec;
   logic        reg_cyc_last;
   logic [7:0]  reg_delay_left;
 
@@ -170,7 +172,6 @@ module m_ospi_ddr_engine #(
   logic [7:0]  reg_wait_cnt;
   logic        reg_timeout;
   logic        reg_pair_valid;
-  logic [15:0] reg_pair_data;
   logic        reg_pair_hi;
   logic        reg_skip;
   logic [15:0] reg_rx_left;
@@ -204,6 +205,7 @@ module m_ospi_ddr_engine #(
   logic        w_cyc_end;
   logic        w_phase_end;
   logic        w_delay_done;
+  logic        reg_delay_done;
   logic        w_to_data;
   logic        w_wr_start;
   logic        w_tx_word_end;
@@ -221,7 +223,10 @@ module m_ospi_ddr_engine #(
   logic        w_push_try;
   logic        w_rx_overflow;
   logic        w_rx_abort;
-  logic [16:0] w_span_bytes;
+  logic [15:0] w_span_cycles;
+  logic        w_span_inc;
+  logic [4:0]  w_outst_pop;
+  logic [4:0]  w_outst_keep;
 
   // The current-state register is isolated for FSM extraction and recoding.
   always_ff @(posedge i_clk_serial, negedge i_rst_n_serial) begin : p_ff_fsm_ddr
@@ -237,7 +242,7 @@ module m_ospi_ddr_engine #(
     w_slot_end = reg_tick;
     w_cyc_end = reg_cyc_tick;
     w_phase_end = reg_phase_tick;
-    w_delay_done = (reg_delay_left == 8'd0);
+    w_delay_done = reg_delay_done;
     // Data follows the last command cycle directly or after the dummy cycles.
     w_to_data = w_phase_end & reg_nxt_data;
     // A word is taken when the write data starts and when the previous word ends with data left.
@@ -255,7 +260,7 @@ module m_ospi_ddr_engine #(
     w_pair_pop = reg_rx_active & i_pair_avail & ~reg_pair_valid;
     w_byte_take = reg_rx_active & reg_pair_valid & ~reg_word_full;
     w_byte_keep = w_byte_take & ~reg_skip;
-    w_byte = reg_pair_hi ? reg_pair_data[15:8] : reg_pair_data[7:0];
+    w_byte = reg_pair_hi ? i_pair_data[15:8] : i_pair_data[7:0];
     w_push_try = reg_word_full & (reg_push_gap == 3'd0) & ~reg_rx_stall & ~reg_abort;
     w_rx_overflow = w_push_try & reg_rx_full;
     w_rx_abort = w_rx_overflow | reg_timeout;
@@ -265,8 +270,20 @@ module m_ospi_ddr_engine #(
                 ((reg_fsm_ddr_current_state == ENUM_ST_RD) |
                  (reg_fsm_ddr_current_state == ENUM_ST_DRAIN));
     w_resume = (reg_fsm_ddr_current_state == ENUM_ST_RD) & ~reg_run & reg_credit_ok & ~reg_abort;
-    w_span_bytes = {1'b0, reg_byte_count} +
-                   {16'd0, reg_addr[0] & reg_has_addr & reg_cmd_rd} + 17'd1;
+    // Next outstanding count with and without a pop; the late pop event only selects one of them.
+    w_outst_pop = w_issue ? reg_outst : (reg_outst - 5'd1);
+    w_outst_keep = w_issue ? (reg_outst + 5'd1) : reg_outst;
+    // SCLK cycles of the data phase: half of the bytes and the odd start byte, rounded up. That is
+    // the upper byte count plus one if either is odd. The increment is made in three parts, so that
+    // the carry does not run through 16 bits.
+    w_span_inc = reg_byte_count[0] | (reg_addr[0] & reg_has_addr & reg_cmd_rd);
+    w_span_cycles[6:0] = reg_byte_count[7:1] + {6'd0, w_span_inc};
+    w_span_cycles[15:7] = {1'b0, reg_byte_count[15:8]};
+    if (w_span_inc && (reg_byte_count[7:1] == 7'h7F)) begin
+      w_span_cycles[10:7] = reg_byte_count[11:8] + 4'd1;
+      if (reg_byte_count[11:8] == 4'hF)
+        w_span_cycles[15:11] = {1'b0, reg_byte_count[15:12]} + 5'd1;
+    end
   end
 
   // Next-state logic. SCLK is low at every cycle end, so each way out of a phase leaves it idle.
@@ -390,7 +407,7 @@ module m_ospi_ddr_engine #(
       reg_has_addr <= (reg_addr_bytes != LPARA_ADDR_NONE[1:0]);
       reg_has_dummy <= (reg_dummy_cycles != 8'd0);
       reg_has_data <= (reg_byte_count != 16'd0);
-      reg_data_cycles <= w_span_bytes[16:1];
+      reg_data_cycles <= w_span_cycles;
       // SCLK toggles after the first half of the slot, rounded up; the value is the divider count
       // two clocks before the toggle.
       reg_mid_val <= {1'b0, reg_clk_divisor[15:1]} + {15'd0, reg_clk_divisor[0]} + 16'd1;
@@ -426,7 +443,10 @@ module m_ospi_ddr_engine #(
       reg_mid <= reg_mid_first;
       reg_half <= reg_run & ~reg_half;
     end else begin
-      reg_div_left <= reg_div_left - 16'd1;
+      // Decrement in two bytes, so that the borrow does not run through 16 bits.
+      reg_div_left[7:0] <= reg_div_left[7:0] - 8'd1;
+      if (reg_div_left[7:0] == 8'd0)
+        reg_div_left[15:8] <= reg_div_left[15:8] - 8'd1;
       reg_tick <= (reg_div_left == 16'd1);
       reg_cyc_tick <= (reg_div_left == 16'd1) & reg_half;
       reg_phase_tick <= (reg_div_left == 16'd1) & reg_half & reg_cyc_last;
@@ -448,12 +468,17 @@ module m_ospi_ddr_engine #(
     end
   end
 
+  // Cycle count minus one in two parts: the upper part steps when the lower part was 0.
+  assign w_cyc_left_dec = {reg_cyc_borrow ? (reg_cyc_left[15:8] - 8'd1) : reg_cyc_left[15:8],
+                           reg_cyc_left[7:0] - 8'd1};
+
   // SCLK runs from the start of the command to its last cycle and pauses only between read cycles.
   always_ff @(posedge i_clk_serial, negedge i_rst_n_serial) begin : p_ff_run
     if (!i_rst_n_serial) begin
       reg_run <= 1'b0;
       reg_cyc_left <= 16'd0;
       reg_cyc_last <= 1'b0;
+      reg_cyc_borrow <= 1'b0;
     end else begin
       casez ({w_to_hold, (reg_fsm_ddr_current_state == ENUM_ST_SETUP) & w_delay_done, w_resume,
               (reg_fsm_ddr_current_state == ENUM_ST_RD) & w_cyc_end})
@@ -463,13 +488,14 @@ module m_ospi_ddr_engine #(
         4'b0001: reg_run <= ~reg_cyc_last & reg_credit_ok;
         default: reg_run <= reg_run;
       endcase
-      // A cycle lasts at least four clocks, so the registered flag is ready at its end.
+      // A cycle lasts at least four clocks, so the registered flags are ready at its end.
       reg_cyc_last <= (reg_cyc_left == 16'd1);
+      reg_cyc_borrow <= (reg_cyc_left[7:0] == 8'd0);
       casez ({reg_fsm_ddr_current_state == ENUM_ST_SETUP, w_to_data, w_phase_end, w_cyc_end})
         4'b1???: reg_cyc_left <= reg_has_addr ? LPARA_CMD_ADDR_CYC[15:0] : LPARA_CMD_CYC[15:0];
         4'b01??: reg_cyc_left <= reg_data_cycles;
         4'b001?: reg_cyc_left <= {8'd0, reg_dummy_cycles};
-        4'b0001: reg_cyc_left <= reg_cyc_left - 16'd1;
+        4'b0001: reg_cyc_left <= w_cyc_left_dec;
         default: reg_cyc_left <= reg_cyc_left;
       endcase
     end
@@ -559,12 +585,10 @@ module m_ospi_ddr_engine #(
         reg_cap_en <= 1'b0;
       else if ((reg_fsm_ddr_current_state == ENUM_ST_DUMMY) && reg_cmd_rd && reg_has_data)
         reg_cap_en <= 1'b1;
-      case ({reg_cap_en, w_issue, w_pair_pop})
-        3'b110:  reg_outst <= reg_outst + 5'd1;
-        3'b101:  reg_outst <= reg_outst - 5'd1;
-        3'b100, 3'b111: reg_outst <= reg_outst;
-        default: reg_outst <= 5'd0;
-      endcase
+      if (!reg_cap_en)
+        reg_outst <= 5'd0;
+      else
+        reg_outst <= w_pair_pop ? w_outst_pop : w_outst_keep;
       reg_credit_ok <= (reg_outst <= LPARA_CREDIT_MAX[4:0]);
       reg_wait_cnt <= w_waiting ? (reg_wait_cnt + 8'd1) : 8'd0;
       reg_timeout <= w_waiting & (reg_wait_cnt == LPARA_DQS_TIMEOUT[7:0]);
@@ -577,7 +601,6 @@ module m_ospi_ddr_engine #(
     if (!i_rst_n_serial) begin
       reg_rx_active <= 1'b0;
       reg_pair_valid <= 1'b0;
-      reg_pair_data <= 16'd0;
       reg_pair_hi <= 1'b0;
       reg_skip <= 1'b0;
       reg_rx_left <= 16'd0;
@@ -600,8 +623,6 @@ module m_ospi_ddr_engine #(
     end else begin
       if (reg_abort || (w_byte_keep && reg_rx_last))
         reg_rx_active <= 1'b0;
-      if (w_pair_pop)
-        reg_pair_data <= i_pair_data;
       if (w_pair_pop)
         reg_pair_valid <= 1'b1;
       else if (w_byte_take && reg_pair_hi)
@@ -683,6 +704,7 @@ module m_ospi_ddr_engine #(
   always_ff @(posedge i_clk_serial, negedge i_rst_n_serial) begin : p_ff_sts
     if (!i_rst_n_serial) begin
       reg_delay_left <= 8'd0;
+      reg_delay_done <= 1'b1;
       reg_abort <= 1'b0;
       reg_busy <= 1'b0;
       reg_done_pulse <= 1'b0;
@@ -690,13 +712,23 @@ module m_ospi_ddr_engine #(
       reg_tx_err_pulse <= 1'b0;
       reg_rx_err_pulse <= 1'b0;
     end else begin
+      // The hold time is loaded in advance whenever no delay runs, which is always so at the entry
+      // into HOLD. The late entry event then only sets the flag below.
+      casez ({reg_fsm_ddr_current_state == ENUM_ST_LOAD,
+              reg_fsm_ddr_current_state == ENUM_ST_DONE, w_delay_done})
+        3'b1??:  reg_delay_left <= reg_cs_setup;
+        3'b01?:  reg_delay_left <= reg_cs_high;
+        3'b001:  reg_delay_left <= reg_cs_hold;
+        default: reg_delay_left <= reg_delay_left - 8'd1;
+      endcase
+      // Registered form of "delay count is zero", so that the state logic behind it stays shallow.
       casez ({reg_fsm_ddr_current_state == ENUM_ST_LOAD, w_to_hold,
-              reg_fsm_ddr_current_state == ENUM_ST_DONE, ~w_delay_done})
-        4'b1???: reg_delay_left <= reg_cs_setup;
-        4'b01??: reg_delay_left <= reg_cs_hold;
-        4'b001?: reg_delay_left <= reg_cs_high;
-        4'b0001: reg_delay_left <= reg_delay_left - 8'd1;
-        default: reg_delay_left <= reg_delay_left;
+              reg_fsm_ddr_current_state == ENUM_ST_DONE, ~reg_delay_done})
+        4'b1???: reg_delay_done <= (reg_cs_setup == 8'd0);
+        4'b01??: reg_delay_done <= (reg_cs_hold == 8'd0);
+        4'b001?: reg_delay_done <= (reg_cs_high == 8'd0);
+        4'b0001: reg_delay_done <= (reg_delay_left == 8'd1);
+        default: reg_delay_done <= reg_delay_done;
       endcase
       if (w_cmd_accept)
         reg_abort <= 1'b0;

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="680" viewBox="180 80 760 680" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="180" y="80" width="760" height="680" fill="#FFFFFF"/>
+<rect x="210" y="110" width="300" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="147" text-anchor="middle">inputs of m_ospi_ctrl_core</text>
+<rect x="220" y="290" width="280" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="316" text-anchor="middle">u_controller_engine</text>
+<text x="360" y="338" text-anchor="middle">m_ospi_controller_engine</text>
+<rect x="240" y="490" width="240" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="516" text-anchor="middle">u_dont_touch_sclk_mux</text>
+<text x="360" y="538" text-anchor="middle">VLSIT_CELL_CKMUX2</text>
+<rect x="680" y="260" width="200" height="120" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="780" y="316" text-anchor="middle">u_ddr_engine</text>
+<text x="780" y="338" text-anchor="middle">m_ospi_ddr_engine</text>
+<rect x="670" y="480" width="220" height="80" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="780" y="516" text-anchor="middle">u_dqs_capture</text>
+<text x="780" y="538" text-anchor="middle">m_ospi_dqs_capture</text>
+<rect x="210" y="670" width="300" height="60" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="707" text-anchor="middle">outputs of m_ospi_ctrl_core</text>
+<path d="M 360 170 L 360 290" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,290 354,278 366,278" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 510 130 L 780 130 L 780 260" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="780,260 774,248 786,248" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 510 150 L 660 150 L 660 440 L 740 440 L 740 480" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="740,480 734,468 746,468" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 350 L 360 490" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,490 354,478 366,478" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 780 380 L 780 460 L 746 460 A 6 6 0 0 0 734 460 L 420 460 L 420 490" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="420,490 414,478 426,478" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 830 380 L 830 450 L 820 450 L 820 480" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="820,480 814,468 826,468" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 890 520 L 910 520 L 910 320 L 880 320" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="880,320 892,314 892,326" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 550 L 360 670" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,670 354,658 366,658" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>
