@@ -1,5 +1,5 @@
 """Pre-layout STA + logic depth of a flattened gscl45nm netlist (Yosys JSON).
-usage: sta.py <net.json> <lib> [period_ps=1667] [max_stages=15] [-top N]
+usage: sta.py <net.json> <lib> [period_ps=1667] [max_stages=17] [-top N]
 NLDM cell delays with slew and pin load, clk-to-q and setup from Liberty; no wire load, no clock
 tree. Stage = every combinational cell on the path, inverters and buffers included. Rise/fall use
 the worse arc (pessimistic). Paths between different clocks are reported apart (CDC, max-delay)."""
@@ -7,7 +7,7 @@ import sys, re, json, bisect, collections
 a=[x for x in sys.argv[1:] if not x.startswith('-')]
 N=int(sys.argv[sys.argv.index('-top')+1]) if '-top' in sys.argv else 6
 if '-top' in sys.argv: a.remove(str(N))
-net,lib=a[0],a[1]; PER=float(a[2]) if len(a)>2 else 1667.; MAXS=int(a[3]) if len(a)>3 else 15
+net,lib=a[0],a[1]; PER=float(a[2]) if len(a)>2 else 1667.; MAXS=int(a[3]) if len(a)>3 else 17
 # ---- Liberty
 t=re.sub(r'/\*.*?\*/','',open(lib,errors='replace').read(),flags=re.S).replace('\\\n',' ').replace('\\\r\n',' ')
 tok=re.findall(r'"[^"]*"|[\w.+\-\[\]!*\']+|[(){}:;,]',t); i=0

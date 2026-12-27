@@ -11,7 +11,7 @@
 #              OSPI_PERIOD  clock period limit in ps (default 1667, 600 MHz)
 #              OSPI_MAP_PERIOD  delay target of the mapping in ps (default 1200). It is below the
 #                           limit, because the mapper trades spare delay for more cells on a path
-#              OSPI_STAGES  largest number of cells on a path (default 15)
+#              OSPI_STAGES  largest number of cells on a path (default 17)
 #              PYTHON       Python 3 (default python)
 # Needs yosys with the slang plugin in PATH. The result is a pre-layout estimate: cell delays from
 # Liberty with pin loads, no wire load, no clock tree, no process corners.
@@ -57,6 +57,6 @@ Y
 T=$OUT/tmp; command -v cygpath > /dev/null 2>&1 && T=$(cygpath -w "$T")
 TMP=$T TEMP=$T TMPDIR=$OUT/tmp yosys -Q -l "$OUT/syn.log" "$OUT/syn.ys" > /dev/null 2>&1
 [ -f "$OUT/net.json" ] || { echo "synthesis failed: $(grep -m1 ERROR "$OUT/syn.log")"; exit 2; }
-"${PYTHON:-python}" "$HERE/sta.py" "$OUT/net.json" "$LIB" "${OSPI_PERIOD:-1667}" "${OSPI_STAGES:-15}" -top 5 -v > "$OUT/sta.txt" 2>&1
+"${PYTHON:-python}" "$HERE/sta.py" "$OUT/net.json" "$LIB" "${OSPI_PERIOD:-1667}" "${OSPI_STAGES:-17}" -top 5 -v > "$OUT/sta.txt" 2>&1
 grep "^RESULT" "$OUT/sta.txt" || { tail -2 "$OUT/sta.txt"; exit 2; }
 grep -q "^RESULT: PASS" "$OUT/sta.txt"

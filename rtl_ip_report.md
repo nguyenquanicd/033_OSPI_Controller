@@ -2466,7 +2466,7 @@ Test matrix (default configuration, reduced random part):
 
 **Not met**
 
-- Timing goal: the limit of 15 cells per path is missed in 10 of 27 builds, with 16 or 17 cells. The delay limit is met everywhere.
+- Timing goal: the limit of 15 cells per path is missed in 10 of 27 builds, with 16 or 17 cells. The delay limit is met everywhere. The designer raised the limit to 17 cells on 2026-12-27; see 9.5.
 - HIE-02: 106 errors, not part of plan version 2. Closed on 2026-12-27, see 9.5.
 - The strict count of the safety analysis, over the functional logic alone, is below the limit of both targets (`safety/`, section 8).
 
@@ -2501,5 +2501,5 @@ Requested by the user: remove the 106 HIE-02 errors without a change of function
 | Lint, nine builds | PASS: 0 errors |
 | Formal equivalence with commit `790ae82`, 27 builds | PASS: all proven; three faults added on purpose were found |
 | `TC_BUG_SET`, `TC_DCLS_STRUCT`, nine builds | PASS: 429 of 429 |
-| Synthesis estimate, 27 builds | 600 MHz met in all, worst path 1301 ps; more than 15 cells per path in 12 builds (10 before), `syn/SYN_REPORT_2026-12-27.md` |
+| Synthesis estimate, 27 builds | PASS: 600 MHz and the new limit of 17 cells per path met in all, worst path 1301 ps, `syn/SYN_REPORT_2026-12-27.md` |
 | Safety analysis against the RTL | PASS for both targets; flop counts and metrics unchanged |

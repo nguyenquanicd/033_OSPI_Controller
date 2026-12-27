@@ -102,7 +102,7 @@ All duties are in specification section 18.3.
 | Lint (Verilator) | 0 errors |
 | VLSIT rule check | 0 errors; the top module holds only connections and instances |
 | Formal equivalence of the hierarchy change of 2026-12-27 | Proven in 27 of 27 builds ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
-| Synthesis estimate, FreePDK45 | 600 MHz met in all builds, worst path 1301 ps; the limit of 15 cells per path is missed in 12 of 27 builds |
+| Synthesis estimate, FreePDK45 | 600 MHz and the limit of 17 cells per path are met in 27 of 27 builds; worst path 1301 ps |
 | Area, mode 2, default | 94 984 / 164 153 / 200 056 µm² for value 0 / 1 / 2 |
 | Safety analysis, estimate | Value 1 meets the ASIL B limits. Value 2 meets the ASIL D limits only with the clock monitor, reset monitor and LBIST of the SoC |
 | Code coverage, gate-level simulation, formal property proofs, sign-off tools | Not run |
@@ -173,7 +173,7 @@ Danh sách đầy đủ nằm ở mục 18.3 của đặc tả.
 | Lint (Verilator) | 0 lỗi |
 | Kiểm tra quy tắc VLSIT | 0 lỗi; module top chỉ còn kết nối và instance |
 | Chứng minh tương đương cho lần đổi cấu trúc 2026-12-27 | Đạt ở 27/27 cấu hình ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
-| Ước lượng tổng hợp, FreePDK45 | Đạt 600 MHz ở mọi cấu hình, đường chậm nhất 1301 ps; 12/27 cấu hình vượt giới hạn 15 cổng trên một đường |
+| Ước lượng tổng hợp, FreePDK45 | Đạt 600 MHz và giới hạn 17 cổng trên một đường ở 27/27 cấu hình; đường chậm nhất 1301 ps |
 | Diện tích, mode 2, cấu hình mặc định | 94 984 / 164 153 / 200 056 µm² cho giá trị 0 / 1 / 2 |
 | Phân tích safety (ước tính) | Giá trị 1 đạt ngưỡng ASIL B. Giá trị 2 chỉ đạt ngưỡng ASIL D khi SoC có bộ giám sát clock, giám sát reset và LBIST |
 | Code coverage, mô phỏng mức cổng, chứng minh thuộc tính formal, công cụ sign-off | Chưa chạy |

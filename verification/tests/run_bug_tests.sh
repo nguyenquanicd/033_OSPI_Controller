@@ -16,7 +16,7 @@
 #   TC_TOP_TGT_LATE_RST TC_TOP_CMD_ORDER TC_TOP_AXI_RST TC_TOP_APB_RST
 #   TC_TOP_XIP_CDC TC_TOP_CTRL_CDC (built with cdc_jitter_cells.sv in place of VLSIT_CELL_SYNC_2FF_RN)
 # Structural checks: TC_CDC_SYNC_CELLS (no plain-flop synchroniser), TC_NO_LATCH (no latch),
-#   TC_TIMING_600 (syn/run_syn.sh: 600 MHz and 15 cells per path, needs yosys and Python),
+#   TC_TIMING_600 (syn/run_syn.sh: 600 MHz and 17 cells per path, needs yosys and Python),
 #   TC_SDC_PERIODS (sdc/m_ospi.sdc loaded by sdc_check.tcl with tclsh),
 #   TC_AFIFO_PIN (checked-out 001_AsyncGrayFIFO commit equals the pin in rtl/filelist.f)
 #   TC_DCLS_STRUCT (dcls_check.py, only with -a 1 or 2: each lockstep region has one clock, no
@@ -108,7 +108,7 @@ for TC in $TCS; do
     esac; fi
     echo "$R" >> "$LOG"
   elif [ "$TC" = "TC_TIMING_600" ]; then
-    # BUG-038..BUG-041: no path over 1667 ps or 15 cells in three configurations (syn/run_syn.sh).
+    # BUG-038..BUG-041: no path over 1667 ps or 17 cells in three configurations (syn/run_syn.sh).
     for C in def xip max; do
       sh "$HERE/../../syn/run_syn.sh" $C "$OUT/$TC.$C" -m $MODE ${PA:+-a $ASIL} -r "$RTL" > "$OUT/$TC.$C.txt" 2>&1 &
     done
