@@ -13,7 +13,9 @@
 module m_ospi_dcls_apb #(
   localparam logic [31:0] LPARA_DATA_W = 32'd32,
   localparam logic [31:0] LPARA_IN_W = 32'd272,
-  localparam logic [31:0] LPARA_OUT_W = 32'd312
+  localparam logic [31:0] LPARA_OUT_W = 32'd312,
+  localparam logic [31:0] LPARA_PSLVERR_POS = 32'd152,
+  localparam logic [31:0] LPARA_PRDATA_POS = 32'd153
 ) (
   // Clock and reset of the region; no other clock enters
   input  wire                    i_clk_apb,
@@ -85,6 +87,7 @@ module m_ospi_dcls_apb #(
   logic [146:0] w_o_src_data;
 
   logic [LPARA_IN_W-1:0] w_in_dly;
+  logic [LPARA_OUT_W-1:0] w_main_out;
   logic [LPARA_OUT_W-1:0] w_copy_out;
   logic w_rst_n_copy;
 
@@ -115,7 +118,7 @@ module m_ospi_dcls_apb #(
     .i_in         (i_in),
     .o_in_dly     (w_in_dly),
     .o_rst_n_copy (w_rst_n_copy),
-    .i_main_out   (i_main_out),
+    .i_main_out   (w_main_out),
     .i_copy_out   (w_copy_out),
     .o_alarm      (o_alarm),
     .o_fatal      (o_fatal)
@@ -126,6 +129,12 @@ module m_ospi_dcls_apb #(
   // Read data of an access that ends with an error is not compared: the FIFO output of an empty
   // queue has no defined value.
   assign w_o_prdata_ok = w_prdata & {LPARA_DATA_W{~w_o_pslverr}};
+  // The same for the main outputs.
+  always_comb begin : p_com_main_out
+    w_main_out = i_main_out;
+    w_main_out[LPARA_PRDATA_POS +: LPARA_DATA_W] = i_main_out[LPARA_PRDATA_POS +: LPARA_DATA_W] &
+                                                   {LPARA_DATA_W{~i_main_out[LPARA_PSLVERR_POS]}};
+  end
 
   m_ospi_apb_decode u_apb_decode (
     .i_clk_apb          (i_clk_apb),

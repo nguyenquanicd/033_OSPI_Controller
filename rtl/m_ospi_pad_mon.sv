@@ -37,8 +37,9 @@ module m_ospi_pad_mon #(
   input  wire  [PARA_IO_W-1:0]   i_spi_io_o,
   input  wire  [PARA_IO_W-1:0]   i_spi_io_oe,
 
-  // Compare window and self-test
-  input  wire                    i_en,
+  // Compare window (a command runs and no fail-stop) and self-test
+  input  wire                    i_busy,
+  input  wire                    i_fail,
   input  wire                    i_inject,
 
   // Result: every mismatch, and a mismatch that was not injected
@@ -71,7 +72,7 @@ module m_ospi_pad_mon #(
                   i_sdr_pads[16 +: PARA_NUM_CS] & i_ddr_pads[16 +: PARA_NUM_CS],
                   w_exp_io, w_exp_oe};
       reg_pads <= {i_clk_spi_ctrl, i_spi_cs_ctrl_n, i_spi_io_o, i_spi_io_oe};
-      reg_en <= i_en;
+      reg_en <= i_busy & ~i_fail;
       reg_bad <= reg_en & ((reg_exp != reg_pads) | i_inject);
       reg_bad_inj <= i_inject;
     end

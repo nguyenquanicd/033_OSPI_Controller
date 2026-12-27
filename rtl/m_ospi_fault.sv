@@ -24,38 +24,39 @@ module m_ospi_fault #(
   // Parameter values: 1 or greater; default is 6.
   // Parameter unit: count
   parameter logic [31:0] PARA_APB_W = 32'd6,
+  localparam logic [31:0] LPARA_STS_W = PARA_SER_W + PARA_AXI_W + PARA_APB_W,
   localparam logic [31:0] LPARA_OTHER_W = 32'd2
 ) (
   // Clocks and synchronized resets
-  input  wire                   i_clk_apb,
-  input  wire                   i_rst_n_apb,
-  input  wire                   i_clk_axi,
-  input  wire                   i_rst_n_axi,
-  input  wire                   i_clk_serial,
-  input  wire                   i_rst_n_serial,
+  input  wire                    i_clk_apb,
+  input  wire                    i_rst_n_apb,
+  input  wire                    i_clk_axi,
+  input  wire                    i_rst_n_axi,
+  input  wire                    i_clk_serial,
+  input  wire                    i_rst_n_serial,
 
-  // Detectors, each in its own clock domain
-  input  wire  [PARA_SER_W-1:0] i_alarm_serial,
-  input  wire                   i_fatal_serial,
-  input  wire  [PARA_AXI_W-1:0] i_alarm_axi,
-  input  wire                   i_fatal_axi,
-  input  wire  [PARA_APB_W-1:0] i_alarm_apb,
-  input  wire                   i_fatal_apb,
+  // Detectors, each in its own clock domain; every bit of a fatal input stops the IP
+  input  wire  [PARA_SER_W-1:0]  i_alarm_serial,
+  input  wire  [1:0]             i_fatal_serial,
+  input  wire  [PARA_AXI_W-1:0]  i_alarm_axi,
+  input  wire  [1:0]             i_fatal_axi,
+  input  wire  [PARA_APB_W-1:0]  i_alarm_apb,
+  input  wire  [2:0]             i_fatal_apb,
 
   // Fail-stop level in each clock domain
-  output logic                  o_fail_serial,
-  output logic                  o_fail_axi,
-  output logic                  o_fail_apb,
+  output logic                   o_fail_serial,
+  output logic                   o_fail_axi,
+  output logic                   o_fail_apb,
 
   // Set inputs of the status register, and its value
-  output logic [PARA_SER_W-1:0] o_set_serial,
-  output logic [PARA_AXI_W-1:0] o_set_axi,
-  output logic [PARA_APB_W-1:0] o_set_apb,
-  input  wire                   i_any_sts,
+  output logic [PARA_SER_W-1:0]  o_set_serial,
+  output logic [PARA_AXI_W-1:0]  o_set_axi,
+  output logic [PARA_APB_W-1:0]  o_set_apb,
+  input  wire  [LPARA_STS_W-1:0] i_alm_sts,
 
   // Dual-rail alarm to the SoC
-  output logic                  o_safety_alarm_p,
-  output logic                  o_safety_alarm_n
+  output logic                   o_safety_alarm_p,
+  output logic                   o_safety_alarm_n
 );
 
   logic reg_fail_serial;
@@ -81,7 +82,7 @@ module m_ospi_fault #(
       reg_fail_serial <= 1'b0;
     end else begin
       reg_lat_serial <= i_alarm_serial | (reg_lat_serial & ~w_ack_serial);
-      if (i_fatal_serial)
+      if (|i_fatal_serial)
         reg_fail_serial <= 1'b1;
     end
   end
@@ -93,7 +94,7 @@ module m_ospi_fault #(
       reg_fail_axi <= 1'b0;
     end else begin
       reg_lat_axi <= i_alarm_axi | (reg_lat_axi & ~w_ack_axi);
-      if (i_fatal_axi)
+      if (|i_fatal_axi)
         reg_fail_axi <= 1'b1;
     end
   end
@@ -102,7 +103,7 @@ module m_ospi_fault #(
   always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_latch_apb
     if (!i_rst_n_apb) begin
       reg_fail_apb <= 1'b0;
-    end else if (i_fatal_apb) begin
+    end else if (|i_fatal_apb) begin
       reg_fail_apb <= 1'b1;
     end
   end
@@ -166,7 +167,7 @@ module m_ospi_fault #(
     if (!i_rst_n_serial)
       reg_stop_serial <= 1'b0;
     else
-      reg_stop_serial <= i_fatal_serial | reg_fail_serial | (|w_fail_to_serial);
+      reg_stop_serial <= (|i_fatal_serial) | reg_fail_serial | (|w_fail_to_serial);
   end
 
   // Fail-stop levels of the AXI and APB domains.
@@ -174,7 +175,7 @@ module m_ospi_fault #(
   assign o_fail_apb = reg_fail_apb | (|w_fail_to_apb);
 
   // Two flops drive the two rails, so that one faulty flop gives equal rails.
-  assign w_alarm = i_any_sts | o_fail_apb;
+  assign w_alarm = (|i_alm_sts) | o_fail_apb;
   // Alarm rails.
   always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_rails
     if (!i_rst_n_apb) begin

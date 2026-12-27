@@ -38,13 +38,15 @@ module m_ospi_capture_dup #(
   input  wire  [31:0] i_rx_acc,
   input  wire  [15:0] i_pair_data,
 
-  // Start of a command, and self-test
-  input  wire         i_cmd_start,
+  // Start of a command, its owner, and self-test
+  input  wire         i_cmd_valid,
+  input  wire         i_cmd_ready,
+  input  wire         i_owner_xip,
   input  wire         i_inject,
 
-  // Result: mismatch; first real mismatch of a command; its data are bad until the next one
+  // Result: mismatch; first real mismatch of an indirect command; data are bad until the next one
   output logic        o_alarm,
-  output logic        o_first,
+  output logic        o_ind_first,
   output logic        o_poison
 );
 
@@ -148,13 +150,13 @@ module m_ospi_capture_dup #(
       reg_alarm <= w_bad | (i_inject & (reg_sampled | w_ddr_cmp));
       if (w_bad)
         reg_poison <= 1'b1;
-      else if (i_cmd_start)
+      else if (i_cmd_valid && i_cmd_ready)
         reg_poison <= 1'b0;
     end
   end
 
-  // First mismatch of a command, and the mark of unreliable data.
-  assign o_first = w_bad & ~reg_poison;
+  // First mismatch of an indirect command, and the mark of unreliable data.
+  assign o_ind_first = w_bad & ~reg_poison & ~i_owner_xip;
   assign o_poison = reg_poison | w_bad;
 
   // Registered alarm.

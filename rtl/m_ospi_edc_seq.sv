@@ -16,6 +16,10 @@ module m_ospi_edc_seq #(
   // Parameter values: 1 or greater; default is 32.
   // Parameter unit: bit
   parameter logic [31:0] PARA_DATA_W = 32'd32,
+  // Parameter Description: side of the FIFO on which the instance works.
+  // Parameter values: 0 write side, makes the code only; 1 read side, checks it; default is 1.
+  // Parameter unit: none
+  parameter logic [31:0] PARA_CHECK = 32'd1,
   localparam logic [31:0] LPARA_SEQ_W = 32'd8,
   localparam logic [31:0] LPARA_CODE_W = 32'd8,
   localparam logic [31:0] LPARA_POLY = 32'h0000_0007,
@@ -25,13 +29,14 @@ module m_ospi_edc_seq #(
   input  wire                     i_clk_dom,
   input  wire                     i_rst_n_dom,
 
-  // Word at this side; i_step is 1 in the cycle in which the FIFO accepts or releases it
+  // Word at this side; i_access is its push or pop, which the FIFO ignores while i_stop (full or
+  // empty) is 1
   input  wire  [PARA_DATA_W-1:0]  i_data,
-  input  wire                     i_step,
+  input  wire                     i_access,
+  input  wire                     i_stop,
   output logic [LPARA_CODE_W-1:0] o_code,
 
-  // Read side only: the word is valid, its received code, self-test, and the check result
-  input  wire                     i_valid,
+  // Read side only: received code, self-test, and the check result
   input  wire  [LPARA_CODE_W-1:0] i_code,
   input  wire                     i_inject,
   output logic                    o_bad,
@@ -39,6 +44,8 @@ module m_ospi_edc_seq #(
   output logic                    o_chk_bad
 );
 
+  logic w_step;
+  logic w_valid;
   logic reg_chk_valid;
   logic reg_chk_bad;
 
@@ -54,8 +61,12 @@ module m_ospi_edc_seq #(
     .o_crc  (o_code)
   );
 
+  // Accepted access, and a word that waits to be read.
+  assign w_step = i_access & ~i_stop;
+  assign w_valid = PARA_CHECK[0] & ~i_stop;
+
   // Result in the same cycle, for a reader that has time for it.
-  assign o_bad = i_valid & ((i_code ^ {7'd0, i_inject}) != o_code);
+  assign o_bad = w_valid & ((i_code ^ {7'd0, i_inject}) != o_code);
 
   // Word count, and the registered result for a reader that waits for it. The result is dropped
   // with the word, so it never belongs to the next one.
@@ -65,10 +76,10 @@ module m_ospi_edc_seq #(
       reg_chk_valid <= 1'b0;
       reg_chk_bad <= 1'b0;
     end else begin
-      if (i_step)
+      if (w_step)
         reg_seq <= reg_seq + 8'd1;
-      reg_chk_valid <= i_valid & ~i_step;
-      reg_chk_bad <= o_bad & ~i_step;
+      reg_chk_valid <= w_valid & ~w_step;
+      reg_chk_bad <= o_bad & ~w_step;
     end
   end
 

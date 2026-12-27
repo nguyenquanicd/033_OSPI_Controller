@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Version / date | 0.2 / 2026-12-26 |
+| Version / date | 0.3 / 2026-12-27 |
 | Target | ASIL D |
-| Source specification | 033_OSPI_Controller specification 1.4 and the RTL of this version |
+| Source specification | 033_OSPI_Controller specification 1.5 and the RTL of this version. Version 0.3 changes only the names and lines of the hierarchy; the sizes are those of version 0.2, because each build is formally equivalent to it |
 | Development | Safety Element out of Context (SEooC) |
 | Selected configuration | CFG-4 ASIL D set |
 | Result | PASS (estimate), score 94.3 |
@@ -36,7 +36,7 @@
 
 The element is the OSPI controller with `PARA_SPI_MODE` 2 and a 16 MiB XIP window. The target role is excluded (AOU-02).
 
-Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration. It is in the RTL and in the specification 1.4. The analysis is made on the build with value 2.
+Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration. It is in the RTL and in the specification 1.5. The analysis is made on the build with value 2.
 
 | Value | Set | Configuration here |
 |---|---|---|
@@ -72,7 +72,7 @@ This analysis describes the RTL below `m_ospi` (62 files, inventory `m_ospi_rtl_
 | SOCMON | SoC clock, reset, LBIST | - | external clock and reset monitors and LBIST; built by the SoC integrator, NOT in this IP | - | - | - | external |
 | SYS | SoC fault manager | - | receives the alarms and brings the SoC to the safe state | - | - | - | external |
 | IP | m_ospi | - | OSPI controller with AXI XIP and APB indirect access | - | - | - | yes |
-| TOPGLUE | own logic of m_ospi | IP | APB strobes, mailbox source control, status glue, and the registers of the bundle checks | 3715 | 327 | 0 | yes |
+| TOPGLUE | glue modules of m_ospi | IP | u_fifo_strobe, u_cfg_send, u_tgt_cfg, u_irq, u_apb_sts, u_eng_route, u_pad_if, u_csr_map, and the control and check registers of u_xip_guard, u_code_* and u_bus_code_* | 3715 | 327 | 0 | yes |
 | APBDEC | u_apb_decode | IP | decodes APB into CSR, FIFO and head accesses, builds PRDATA and PSLVERR | 161 | 1 | 0 | yes |
 | CSR | u_csr_ospi | IP | configuration, command, status and interrupt registers | 3932 | 383 | 0 | yes |
 | IND | u_indirect | IP | snapshot of the indirect command and its handshake | 1139 | 150 | 0 | yes |
@@ -305,18 +305,18 @@ Software uses these controls on the real chip to prove that each mechanism still
 | SM-01 | DQS timeout | absent | - | - | - | - | - | - | - |
 | SM-02 | XIP short read check | absent | - | - | - | - | - | - | - |
 | SM-03 | Command legality check | absent | - | - | - | - | - | - | - |
-| SM-04 | Word EDC with sequence | implemented | detector | ospi_err_inj, bit of edc_tx, edc_rx, edc_xip | inverts one check bit after generation in the chosen direction | alm_edc_*, SLVERR or PSLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
-| SM-05 | Command and configuration CRC | implemented | detector | ospi_err_inj, bit of crc_cmd, crc_req, crc_cfg, crc_ctrl, crc_rsp | inverts one CRC bit after generation; the command is refused, so chip select stays high | alm_crc_*, command refused and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
-| SM-06 | Serial domain lockstep (DCLS) | implemented | detector | ospi_err_inj, bit of dcls_ser | inverts one compared bit | alm_dcls_ser, fail-stop: chip select high, outputs off and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
-| SM-07 | Transaction watchdogs | implemented | detector | ospi_err_inj, bit of wdt_axi, wdt_apb | loads a limit of a few cycles for the next transfer | alm_wdt_*, SLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
+| SM-04 | Word EDC with sequence | implemented | detector | ospi_err_inj, bit of edc_tx, edc_rx, edc_xip | inverts one check bit after generation in the chosen direction | alm_edc_*, SLVERR or PSLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
+| SM-05 | Command and configuration CRC | implemented | detector | ospi_err_inj, bit of crc_cmd, crc_req, crc_cfg, crc_ctrl, crc_rsp | inverts one CRC bit after generation; the command is refused, so chip select stays high | alm_crc_*, command refused and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
+| SM-06 | Serial domain lockstep (DCLS) | implemented | detector | ospi_err_inj, bit of dcls_ser | inverts one compared bit | alm_dcls_ser, fail-stop: chip select high, outputs off and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
+| SM-07 | Transaction watchdogs | implemented | detector | ospi_err_inj, bit of wdt_axi, wdt_apb | loads a limit of a few cycles for the next transfer | alm_wdt_*, SLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
 | SM-08 | CSR parity | planned | detector | ospi_err_inj, bit of csr | inverts one stored parity bit | alm_csr and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR or limit change at the checker; controls in u_err_inj |
-| SM-09 | CSR shadow copy | implemented | detector | ospi_err_inj, bit of csr | inverts one bit of the shadow copy at the compare | alm_csr and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
-| SM-10A | AXI domain lockstep (DCLS) | implemented | detector | ospi_err_inj, bit of dcls_axi | inverts one compared bit | alm_dcls_axi, SLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
-| SM-10B | APB domain lockstep (DCLS) | implemented | detector | ospi_err_inj, bit of dcls_apb | inverts one compared bit | alm_dcls_apb, PSLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
-| SM-11 | Bus EDC | implemented | detector | ospi_err_inj, bit of bus_edc | inverts one bit of the received code, and one bit of the read code sent to the bus manager | alm_bus_edc and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
-| SM-12 | Alarm collector with self-test | implemented | detector | ospi_err_inj, every bit, one after the other | an error at each checker, so that each alarm input and both rails are seen | o_safety_alarm_p/n | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
-| SM-13 | Duplicate capture | implemented | detector | ospi_err_inj, bit of capture | inverts one bit of the second captured word at the compare | alm_capture, SLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
-| SM-14 | Pad output monitor | implemented | detector | ospi_err_inj, bit of pad | inverts one monitored bit at the compare during a test command | alm_pad and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2545 |
+| SM-09 | CSR shadow copy | implemented | detector | ospi_err_inj, bit of csr | inverts one bit of the shadow copy at the compare | alm_csr and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
+| SM-10A | AXI domain lockstep (DCLS) | implemented | detector | ospi_err_inj, bit of dcls_axi | inverts one compared bit | alm_dcls_axi, SLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
+| SM-10B | APB domain lockstep (DCLS) | implemented | detector | ospi_err_inj, bit of dcls_apb | inverts one compared bit | alm_dcls_apb, PSLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
+| SM-11 | Bus EDC | implemented | detector | ospi_err_inj, bit of bus_edc | inverts one bit of the received code, and one bit of the read code sent to the bus manager | alm_bus_edc and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
+| SM-12 | Alarm collector with self-test | implemented | detector | ospi_err_inj, every bit, one after the other | an error at each checker, so that each alarm input and both rails are seen | o_safety_alarm_p/n | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
+| SM-13 | Duplicate capture | implemented | detector | ospi_err_inj, bit of capture | inverts one bit of the second captured word at the compare | alm_capture, SLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
+| SM-14 | Pad output monitor | implemented | detector | ospi_err_inj, bit of pad | inverts one monitored bit at the compare during a test command | alm_pad and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | m_ospi.sv:2223 |
 | SM-15 | External clock monitor | by the integrator | - | - | - | SoC clock alarm, not through the IP | - | - | AOU-04 |
 | SM-16 | External reset monitor | by the integrator | - | - | - | SoC reset alarm, not through the IP | - | - | AOU-05 |
 | SM-17 | External start-up LBIST | by the integrator | - | - | - | SoC self-test result | - | - | AOU-06 |
@@ -345,18 +345,18 @@ Software test sequence, for each row: bring the element into the state that the 
 | SM-01 | DQS timeout | partial | m_ospi_ddr_engine.sv:581, m_ospi_ddr_engine.sv:594, m_ospi_ddr_engine.sv:571 | octal DDR reads only; an extra strobe edge is not seen |
 | SM-02 | XIP short read check | partial | m_ospi_xip_serial.sv:100, m_ospi_xip_serial.sv:116, m_ospi_xip_rsp_pack.sv:104 | no check of data, address or of words lost after the FIFO |
 | SM-03 | Command legality check | partial | m_ospi_controller_engine.sv:287, m_ospi_controller_engine.sv:884, m_ospi_ddr_engine.sv:415 | a wrong but legal opcode or address is accepted |
-| SM-04 | Word EDC with sequence | implemented | m_ospi.sv:1708, m_ospi.sv:1724, m_ospi.sv:1740, m_ospi.sv:1758, m_ospi.sv:1774, m_ospi.sv:1790, m_ospi_edc_seq.sv:62 |  |
-| SM-05 | Command and configuration CRC | implemented | m_ospi.sv:1916, m_ospi.sv:1928, m_ospi.sv:1964, m_ospi.sv:1973, m_ospi.sv:1985, m_ospi.sv:2081 |  |
-| SM-06 | Serial domain lockstep (DCLS) | implemented | m_ospi.sv:2129, m_ospi_dcls_cmp.sv:65 |  |
-| SM-07 | Transaction watchdogs | implemented | m_ospi.sv:2146, m_ospi.sv:2158, m_ospi_watchdog.sv:52 |  |
+| SM-04 | Word EDC with sequence | implemented | m_ospi.sv:1636, m_ospi.sv:1653, m_ospi.sv:1670, m_ospi.sv:1687, m_ospi.sv:1704, m_ospi.sv:1721, m_ospi_edc_seq.sv:73 |  |
+| SM-05 | Command and configuration CRC | implemented | m_ospi_code_axi.sv:72, m_ospi_code_serial.sv:88, m_ospi_code_serial.sv:98, m_ospi_code_serial.sv:108, m_ospi_code_apb.sv:102, m_ospi_code_apb.sv:114 |  |
+| SM-06 | Serial domain lockstep (DCLS) | implemented | m_ospi.sv:1888, m_ospi_dcls_cmp.sv:65 |  |
+| SM-07 | Transaction watchdogs | implemented | m_ospi.sv:1905, m_ospi.sv:1917, m_ospi_watchdog.sv:52 |  |
 | SM-08 | CSR parity | absent | - |  |
-| SM-09 | CSR shadow copy | implemented | m_ospi.sv:2195, m_ospi_csr_guard.sv:133 |  |
-| SM-10A | AXI domain lockstep (DCLS) | implemented | m_ospi.sv:2288, m_ospi_dcls_cmp.sv:65 |  |
-| SM-10B | APB domain lockstep (DCLS) | implemented | m_ospi.sv:2328, m_ospi_dcls_cmp.sv:65 |  |
-| SM-11 | Bus EDC | implemented | m_ospi.sv:2421, m_ospi.sv:2422, m_ospi.sv:2380, m_ospi.sv:2414 | the ends in the bus managers are built by the SoC (AOU-10) |
-| SM-12 | Alarm collector with self-test | implemented | m_ospi.sv:2509, m_ospi.sv:2545, m_ospi_fault.sv:191 |  |
-| SM-13 | Duplicate capture | implemented | m_ospi.sv:2216, m_ospi_capture_dup.sv:103 |  |
-| SM-14 | Pad output monitor | implemented | m_ospi.sv:2472, m_ospi_pad_mon.sv:62 |  |
+| SM-09 | CSR shadow copy | implemented | m_ospi.sv:1954, m_ospi_csr_guard.sv:133 |  |
+| SM-10A | AXI domain lockstep (DCLS) | implemented | m_ospi.sv:2039, m_ospi_dcls_cmp.sv:65 |  |
+| SM-10B | APB domain lockstep (DCLS) | implemented | m_ospi.sv:2079, m_ospi_dcls_cmp.sv:65 |  |
+| SM-11 | Bus EDC | implemented | m_ospi_bus_code_axi.sv:81, m_ospi_bus_code_apb.sv:134, m_ospi_bus_code_apb.sv:130, m_ospi_bus_code_axi.sv:73 | the ends in the bus managers are built by the SoC (AOU-10) |
+| SM-12 | Alarm collector with self-test | implemented | m_ospi.sv:2187, m_ospi.sv:2223, m_ospi_fault.sv:192 |  |
+| SM-13 | Duplicate capture | implemented | m_ospi.sv:1975, m_ospi_capture_dup.sv:105 |  |
+| SM-14 | Pad output monitor | implemented | m_ospi.sv:2149, m_ospi_pad_mon.sv:63 |  |
 | SM-15 | External clock monitor | external | - |  |
 | SM-16 | External reset monitor | external | - |  |
 | SM-17 | External start-up LBIST | external | - |  |
@@ -404,28 +404,41 @@ Software test sequence, for each row: bring the element into the state that the 
 | SC-018 | Signals of the lockstep blocks; see SM-06, SM-10A and SM-10B. |
 | SC-019 | SM-07 |
 | SC-020 | No safety mechanism: refuses a role change while the IP is busy; it does not detect a hardware fault. |
-| SC-021 | No safety mechanism: range check of the AXI request, a function of the IP. |
-| SC-022 | SM-13 |
-| SC-023 | SM-09 |
-| SC-024 | SM-09 |
-| SC-025 | No safety mechanism: refuses a role change while the IP is busy; it does not detect a hardware fault. |
-| SC-026 | Compare part of SM-06, SM-10A and SM-10B; one instance in each region. |
-| SC-027 | Compare part of SM-06, SM-10A and SM-10B; one instance in each region. |
-| SC-028 | SM-01 |
-| SC-029 | SM-12 |
-| SC-030 | SM-14 |
-| SC-031 | SM-07 |
-| SC-032 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
-| SC-033 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
-| SC-034 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
-| SC-035 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
-| SC-036 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
+| SC-021 | No safety mechanism: check of the target word length, a function of the IP. |
+| SC-022 | No safety mechanism: range check of the AXI request, a function of the IP. |
+| SC-023 | SM-11 |
+| SC-024 | SM-11 |
+| SC-025 | SM-11 |
+| SC-026 | SM-11 |
+| SC-027 | SM-13 |
+| SC-028 | SM-05 |
+| SC-029 | SM-05 |
+| SC-030 | SM-05 |
+| SC-031 | SM-05 |
+| SC-032 | SM-05 |
+| SC-033 | SM-05 |
+| SC-034 | SM-09 |
+| SC-035 | SM-09 |
+| SC-036 | No safety mechanism: refuses a role change while the IP is busy; it does not detect a hardware fault. |
+| SC-037 | Compare part of SM-06, SM-10A and SM-10B; one instance in each region. |
+| SC-038 | Compare part of SM-06, SM-10A and SM-10B; one instance in each region. |
+| SC-039 | SM-01 |
+| SC-040 | SM-12 |
+| SC-041 | No mechanism of its own: interrupt test, which injects no hardware fault. |
+| SC-042 | SM-14 |
+| SC-043 | SM-07 |
+| SC-044 | Part of SM-04 and SM-07: removes the rest of a burst after a wrong word and starts the time limit. |
+| SC-045 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
+| SC-046 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
+| SC-047 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
+| SC-048 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
+| SC-049 | No mechanism of its own: registers of SM-07 and SM-12, and the interrupt test, which injects no hardware fault. |
 
 ### Protection of each block (CFG-4)
 
 | Block | State | Protected by | Failure modes without a mechanism |
 |---|---|---|---|
-| m_ospi/own logic of m_ospi | partly covered | SM-04, SM-05, SM-07, SM-14 | FM-011, FM-012 |
+| m_ospi/glue modules of m_ospi | partly covered | SM-04, SM-05, SM-07, SM-14 | FM-011, FM-012 |
 | m_ospi/u_apb_decode | covered | SM-10B, SM-11 | - |
 | m_ospi/u_csr_ospi | covered | SM-09, SM-11 | - |
 | m_ospi/u_indirect | covered | SM-03, SM-05, SM-07, SM-10B | - |
@@ -544,8 +557,8 @@ Software test sequence, for each row: bring the element into the state that the 
 | From | To | Protected by | Note |
 |---|---|---|---|
 | SoC bus managers | u_apb_decode | SM-11 |  |
-| u_apb_decode | own logic of m_ospi | SM-04 |  |
-| own logic of m_ospi | u_afifo_wr | SM-04 |  |
+| u_apb_decode | glue modules of m_ospi | SM-04 |  |
+| glue modules of m_ospi | u_afifo_wr | SM-04 |  |
 | u_afifo_wr | u_mem | SM-04 |  |
 | u_mem | u_afifo_rd | SM-04 |  |
 | u_afifo_rd | u_controller_engine | SM-04 |  |
@@ -682,7 +695,7 @@ Directed fault injection ran in RTL simulation (TEST-021 to TEST-031, see `verif
 | ID | Issue | Owner | Impact |
 |---|---|---|---|
 | OI-01 | All failure rates are placeholders, and the coverages come from literature or argument. | foundry contact, safety manager | the verdict is an estimate and not sign-off evidence |
-| OI-02 | The specification 1.4 contains PARA_ASIL_TARGET, the ports, the registers and the duties of the integrator. Its safety requirements REQ-SAFE-001 to REQ-SAFE-012 wait for the review of the safety owner. | safety manager | the requirements are assumptions of a Safety Element out of Context |
+| OI-02 | The specification 1.5 contains PARA_ASIL_TARGET, the ports, the registers and the duties of the integrator. Its safety requirements REQ-SAFE-001 to REQ-SAFE-012 wait for the review of the safety owner. | safety manager | the requirements are assumptions of a Safety Element out of Context |
 | OI-03 | The mechanisms of this build are in the RTL. Their sizes come from a pre-layout mapping, block by block, to a 45 nm library. The mapping of the whole IP is smaller, because the tool optimises across blocks. | designer | area, SPFM and LFM change with the real library and layout |
 | OI-04 | The clock and reset buffers are not in the RTL; their size is an estimate. | physical design | share of the failure rate that the external monitors cover |
 | OI-05 | Bytes that already left the pads cannot be recalled. An engine fault in the middle of a program command is indicated, not prevented. | system engineer | SG-02 needs the verify step of AOU-08 |
@@ -708,10 +721,10 @@ The effect is that of the recommendation alone, added to CFG-4N.
 | REC-10 | must | Version 0.1: for ASIL D the AXI and APB logic is a single point: address, beat packing and register access. SM-10A is needed for the target; SM-10B alone moves the SPFM by about 0.1 points only. | Add SM-10A in i_clk_axi and SM-10B in i_clk_apb for target 2. Done in this version of the RTL. | SM-10A, SM-10B | u_axi_xip, u_xip_rsp_pack, u_apb_decode, u_indirect | not visible in the metrics | Codes through the packer instead of a second copy: smaller, but the address path stays open. | Fault injection on both copies; CDC check of the boundary. | done |
 | REC-11 | must | Version 0.1: for ASIL D the bus ports and the CSR access registers carry bare data. | Add SM-11 for target 2 with codes on the AXI and APB ports. Done in this version of the RTL. | SM-11 | u_csr_ospi, u_apb_decode, u_axi_xip | not visible in the metrics | Readback by software (AOU-08) for registers only. | Flip each port and access register bit. | done |
 | REC-09 | should | A stuck fault in a checker stays latent without a start-up test. | SoC integrator: run LBIST on the IP at power-up (AOU-06). | SM-17 | m_ospi | 0.0218 -> 0.0218 FIT, score 91.1 -> 91.1, area 81.40 % | Error injection SM-12 alone: tests the alarm path, not the whole checker. | Measured stuck-at coverage of the LBIST. | accepted |
-| REC-12 | should | Version 0.1: the SCLK mux and the pad mux sit behind the lockstep outputs, and the pad select comes from the APB clock (m_ospi.sv of version 0.1). | Add SM-14 for target 2. Done in this version of the RTL. | SM-14 | u_pin_mux, own logic of u_ctrl_core, own logic of m_ospi | not visible in the metrics | Accept the gap for target 1, as done here: the logic is very small. | Force each mux output during a command. | done |
+| REC-12 | should | Version 0.1: the SCLK mux and the pad mux sit behind the lockstep outputs, and the pad select comes from the APB clock (m_ospi.sv of version 0.1). | Add SM-14 for target 2. Done in this version of the RTL. | SM-14 | u_pin_mux, own logic of u_ctrl_core, glue modules of m_ospi | not visible in the metrics | Accept the gap for target 1, as done here: the logic is very small. | Force each mux output during a command. | done |
 | REC-14 | should | Target 1 leaves the AXI logic and the CSR access registers without a mechanism, and they hold the largest residual rates of the ASIL B set. | Consider SM-10A for target 1 as well, to gain margin. | SM-10A | u_axi_xip, u_xip_rsp_pack | not visible in the metrics | SM-11 for target 1: smaller, but the address path inside the IP stays open. | Score of the extended set; fault injection as for REC-10. | proposed |
 | REC-15 | should | The three existing checks cannot be tested in a controlled way: no hardware makes a strobe disappear or a read end early. An illegal command field written by software reaches the legality check, but only for the engine and the field that is used. | Add injection for SM-01 (block the strobe pairs of one read), SM-02 (drop the last bytes of one read) and SM-03 (mark one command as illegal at the check). | SM-01, SM-02, SM-03 | u_ddr_engine, u_xip_serial, u_arb | not visible in the metrics | Test them in production only: a later defect stays latent, but SM-05, SM-06 and SM-13 cover the same faults. | Inject once for each check; see SLVERR or the error flag, then a good transfer. | proposed |
-| REC-16 | should | The APB address is held in a register behind the code check (reg_apb_paddr in m_ospi.sv). Both copies of the APB lockstep and the register copy use this one value, so an upset between the check and the access selects another register without an alarm. It is the only functional register of the IP that no mechanism sees in this build. | Compare the held address with the bus address at the end of the access and raise the bus code alarm on a difference. | SM-11 | own logic of m_ospi | not visible in the metrics | Readback by software (AOU-08), which finds a wrong register write but not a wrong read. | Flip each bit of the held address in the access phase; see bus_edc. | proposed |
+| REC-16 | should | The APB address is held in a register behind the code check (reg_apb_paddr in m_ospi_bus_code_apb.sv). Both copies of the APB lockstep and the register copy use this one value, so an upset between the check and the access selects another register without an alarm. It is the only functional register of the IP that no mechanism sees in this build. | Compare the held address with the bus address at the end of the access and raise the bus code alarm on a difference. | SM-11 | glue modules of m_ospi | not visible in the metrics | Readback by software (AOU-08), which finds a wrong register write but not a wrong read. | Flip each bit of the held address in the access phase; see bus_edc. | proposed |
 | REC-13 | could | The delay flops of the lockstep inputs are larger than expected because the command bundles are wide. | Study whether the held mailbox payload can enter the copy without delay flops, with only its valid signal delayed. | - | u_dcls_serial.u_dcls_cmp, u_dcls_apb.u_dcls_cmp | not visible in the metrics | Keep all inputs delayed, as counted here. | Proof that the payload is stable for the whole offset. | proposed |
 
 ### Effect of further mechanisms
@@ -747,7 +760,7 @@ Largest residual failure modes that remain at the end of the path:
 | FM-132 | u_ddr_engine | transient | Opcode, address or data wrong | 99.00 % | 0.001669 |
 | FM-136 | u_dqs_capture | transient | Captured byte wrong | 99.00 % | 0.001395 |
 | FM-018 | u_csr_ospi | transient | Register bit wrong | 99.00 % | 0.001187 |
-| FM-012 | own logic of m_ospi | transient | Address bit wrong after the code check | 0.00 % | 0.000834 |
+| FM-012 | glue modules of m_ospi | transient | Address bit wrong after the code check | 0.00 % | 0.000834 |
 | FM-030 | u_axi_xip | transient | Wrong address, length or command | 99.00 % | 0.000780 |
 | FM-044 | u_arb | transient | Command bit wrong | 99.00 % | 0.000756 |
 | FM-051 | clock and reset distribution | permanent | Clock stops or has a wrong rate | 0.00 % | 0.000742 |

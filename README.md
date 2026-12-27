@@ -58,7 +58,7 @@ A second parameter selects the safety mechanisms:
 | [rtl/m_ospi_ddr_engine.sv](rtl/m_ospi_ddr_engine.sv), [rtl/m_ospi_dqs_capture.sv](rtl/m_ospi_dqs_capture.sv) | 8D-8D-8D engine and strobe capture |
 | [safety/ospi_asil_b_safety_spec.md](safety/ospi_asil_b_safety_spec.md), [safety/ospi_asil_d_safety_spec.md](safety/ospi_asil_d_safety_spec.md) | Safety analysis of each target, with FMEDA workbook and diagrams |
 | [sdc/m_ospi.sdc](sdc/m_ospi.sdc) | Constraints; set the period variables and `OSPI_SPI_MODE` first |
-| [syn/SYN_REPORT_2026-12-26.md](syn/SYN_REPORT_2026-12-26.md) | Timing and area estimate |
+| [syn/SYN_REPORT_2026-12-27.md](syn/SYN_REPORT_2026-12-27.md) | Timing and area estimate |
 | [verification/docs/VERIFICATION_REPORT_2026-12-26.md](verification/docs/VERIFICATION_REPORT_2026-12-26.md) | Test results |
 | [spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md](spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md) | Bug list |
 
@@ -96,15 +96,16 @@ All duties are in specification section 18.3.
 
 | Item | Result |
 |---|---|
-| Specification tests, nine builds | PASS: 1446 runs, 0 failed, no empty coverage bin, no false alarm |
-| Tests of the inherited fixes | PASS: 429 of 429 |
-| Value 0 against version 1.0 | Equal outputs in 34 830 932 compared cycles |
+| Specification tests, nine builds | PASS: 1446 runs, 0 failed, no empty coverage bin, no false alarm. Run on commit `790ae82`, before the hierarchy change |
+| Tests of the inherited fixes | PASS: 429 of 429, on the present RTL |
+| Value 0 against version 1.0 | Equal outputs in 34 830 932 compared cycles, on commit `790ae82` |
 | Lint (Verilator) | 0 errors |
-| VLSIT rule check | 106 errors of rule HIE-02 (logic in the top module), open; 50 were in version 1.0 |
-| Synthesis estimate, FreePDK45 | 600 MHz met in all builds, worst path 1476 ps; the limit of 15 cells per path is missed in 10 of 27 builds |
-| Area, mode 2, default | 95 083 / 164 404 / 199 877 µm² for value 0 / 1 / 2 |
+| VLSIT rule check | 0 errors; the top module holds only connections and instances |
+| Formal equivalence of the hierarchy change of 2026-12-27 | Proven in 27 of 27 builds ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
+| Synthesis estimate, FreePDK45 | 600 MHz met in all builds, worst path 1301 ps; the limit of 15 cells per path is missed in 12 of 27 builds |
+| Area, mode 2, default | 94 984 / 164 153 / 200 056 µm² for value 0 / 1 / 2 |
 | Safety analysis, estimate | Value 1 meets the ASIL B limits. Value 2 meets the ASIL D limits only with the clock monitor, reset monitor and LBIST of the SoC |
-| Code coverage, gate-level simulation, formal, sign-off tools | Not run |
+| Code coverage, gate-level simulation, formal property proofs, sign-off tools | Not run |
 
 The failure rates in the safety analysis are placeholders, so its result is not evidence for certification. Bugs BUG-051 to BUG-058 wait for the confirmation of an engineer.
 
@@ -166,14 +167,15 @@ Danh sách đầy đủ nằm ở mục 18.3 của đặc tả.
 
 | Mục | Kết quả |
 |---|---|
-| Test theo đặc tả, chín cấu hình | ĐẠT: 1446 lượt, 0 lỗi, đủ coverage, không có cảnh báo giả |
-| Test cho các lỗi đã sửa | ĐẠT: 429/429 |
-| Giá trị 0 so với bản 1.0 | Ngõ ra giống nhau trong 34 830 932 chu kỳ đã so sánh |
+| Test theo đặc tả, chín cấu hình | ĐẠT: 1446 lượt, 0 lỗi, đủ coverage, không có cảnh báo giả. Chạy trên commit `790ae82`, trước khi đổi cấu trúc |
+| Test cho các lỗi đã sửa | ĐẠT: 429/429, trên RTL hiện tại |
+| Giá trị 0 so với bản 1.0 | Ngõ ra giống nhau trong 34 830 932 chu kỳ đã so sánh, trên commit `790ae82` |
 | Lint (Verilator) | 0 lỗi |
-| Kiểm tra quy tắc VLSIT | Còn 106 lỗi quy tắc HIE-02 (có logic trong module top); 50 lỗi đã có từ bản 1.0 |
-| Ước lượng tổng hợp, FreePDK45 | Đạt 600 MHz ở mọi cấu hình, đường chậm nhất 1476 ps; 10/27 cấu hình vượt giới hạn 15 cổng trên một đường |
-| Diện tích, mode 2, cấu hình mặc định | 95 083 / 164 404 / 199 877 µm² cho giá trị 0 / 1 / 2 |
+| Kiểm tra quy tắc VLSIT | 0 lỗi; module top chỉ còn kết nối và instance |
+| Chứng minh tương đương cho lần đổi cấu trúc 2026-12-27 | Đạt ở 27/27 cấu hình ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
+| Ước lượng tổng hợp, FreePDK45 | Đạt 600 MHz ở mọi cấu hình, đường chậm nhất 1301 ps; 12/27 cấu hình vượt giới hạn 15 cổng trên một đường |
+| Diện tích, mode 2, cấu hình mặc định | 94 984 / 164 153 / 200 056 µm² cho giá trị 0 / 1 / 2 |
 | Phân tích safety (ước tính) | Giá trị 1 đạt ngưỡng ASIL B. Giá trị 2 chỉ đạt ngưỡng ASIL D khi SoC có bộ giám sát clock, giám sát reset và LBIST |
-| Code coverage, mô phỏng mức cổng, formal, công cụ sign-off | Chưa chạy |
+| Code coverage, mô phỏng mức cổng, chứng minh thuộc tính formal, công cụ sign-off | Chưa chạy |
 
 Tỉ lệ lỗi trong phân tích safety là số giữ chỗ, nên kết quả chưa phải bằng chứng để chứng nhận. Các lỗi BUG-051 đến BUG-058 đang chờ kỹ sư xác nhận.

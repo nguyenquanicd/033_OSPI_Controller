@@ -3,7 +3,7 @@ document_type: asic_ip_design_specification
 document_id: "VLSIT-OSPI-SPEC"
 title: "OSPI Controller and Target IP Design Specification"
 ip_name: "OSPI Controller and Target IP"
-version: "1.4"
+version: "1.5"
 status: "Draft"
 language: "SystemVerilog IEEE 1800-2017"
 rtl_rules: "VLSIT_RTL_Design_Rule.md"
@@ -27,6 +27,7 @@ csr_spec: "VLSIT_CSR_Specification_Template.xlsx"
 | 1.2 | 2026-12-24 | CDC and RDC findings of the QSPI IP decided for this IP (15.4). BUG-051: the target ignores a frame that is running when its reset is released. BUG-052: a command waits for the newest CTRL value. New integration rules: last SCLK edge to CS rising (6.6), common reset overlap and software start after reset (7.3), XIP settling time (11.2). SDC: CS-rise margin and reset exceptions (17.1.3). |
 | 1.3 | 2026-12-25 | Bus access right after reset (7.3): AXI address READY stays 0 until the internal reset is released (OBUG-001), and an APB transfer that starts in that time is completed (OBUG-002). XIP settling time measured on this IP (11.2). Timing estimates updated. |
 | 1.4 | 2026-12-26 | Parameter `PARA_ASIL_TARGET` (0 none, 1 ASIL B set, 2 ASIL D set) with the safety mechanisms of `safety/`: section 18.2. New ports (6.2), registers 0x44 to 0x5C and identification 0x4F530101 (11.3), error cases ERR-008 to ERR-012, crossings CDC-007 and CDC-008, TEST-021 to TEST-031. Duties of the integrator: clock monitor, reset monitor, start-up test, bus codes and synthesis constraints (18.3). With value 0 every output behaves as in version 1.3 except the identification value. |
+| 1.5 | 2026-12-27 | The top module `m_ospi` holds only connections and instances: its logic moved into 14 new child modules (14.2). Ports, registers, cycle behavior and reset values are those of version 1.4; every build is formally equivalent to it (`lint/LINT_REPORT_2026-12-27.md`). The version register stays 0x4F530101. Timing and area estimates updated (section 13). |
 
 The numbers BUG-001 to BUG-052 in this document refer to the bug report of `017_QSPI_Controller`; the fixes are part of the inherited RTL. Decisions dated 2026-11 and 2026-12-22/23 were made for that IP and are kept unless DEC-022 or DEC-023 changes them. OBUG-001 and OBUG-002 are defects found on this IP; see `verification/docs/VERIFICATION_REPORT_2026-12-24.md`.
 
@@ -256,7 +257,7 @@ The SoC connects APB4 to an address decoder that selects generated CSRs or role-
 
 **Indirect command/data phase:** Firmware configures opcode, address length/value, lane format, dummy cycles, direction and transfer count through APB4 CSRs; it writes TX payload through the TX FIFO-data window and reads RX payload through the RX FIFO-data window. Byte offsets are `0x1000` (TX push) and `0x1004` (RX pop). The serial engine executes only the requested command/data phase. `done` indicates completion of that phase, not completion of the flash's internal program/erase cycle. Firmware must separately issue write-enable, poll flash status/busy, perform retries and manage device-specific QPI entry/exit. The IP does not interpret vendor status bits or claim that a flash program/erase operation succeeded.
 
-**Standard SPI target:** APB flops in `m_ospi` hold CPHA, bit order and word length for the frame, and `m_ospi_tgt_fifo_clock` selects separate sample and shift clocks from external `i_clk_spi_tgt` or its inverted phase. `m_ospi_target_engine` samples RX and commits complete words on the selected sample edge, including the final CPHA=1 sample; TX changes on the opposite shift edge. The APB-written target TX head is preloaded before CS assertion and supplies the first MISO word without waiting for a target clock; a request token ensures that this word is acknowledged at most once after the complete word has been sampled. Subsequent words come from the target TX FIFO, whose read pointer is clocked on the selected shift edge. Firmware must not write the head while target CS is active. Target reset is released through the APB clock domain before CS assertion. An incomplete final RX word is discarded with sticky `rx_err`, and TX underflow transmits ones with sticky `tx_err`. A full RX FIFO drops the newest completed word, sets sticky `rx_err`, and continues sampling until CS deasserts. XIP and indirect controller operations are blocked while target role is selected or target CS is active.
+**Standard SPI target:** APB flops in `m_ospi_tgt_cfg` hold CPHA, bit order and word length for the frame, and `m_ospi_tgt_fifo_clock` selects separate sample and shift clocks from external `i_clk_spi_tgt` or its inverted phase. `m_ospi_target_engine` samples RX and commits complete words on the selected sample edge, including the final CPHA=1 sample; TX changes on the opposite shift edge. The APB-written target TX head is preloaded before CS assertion and supplies the first MISO word without waiting for a target clock; a request token ensures that this word is acknowledged at most once after the complete word has been sampled. Subsequent words come from the target TX FIFO, whose read pointer is clocked on the selected shift edge. Firmware must not write the head while target CS is active. Target reset is released through the APB clock domain before CS assertion. An incomplete final RX word is discarded with sticky `rx_err`, and TX underflow transmits ones with sticky `tx_err`. A full RX FIFO drops the newest completed word, sets sticky `rx_err`, and continues sampling until CS deasserts. XIP and indirect controller operations are blocked while target role is selected or target CS is active.
 
 ### 5.4 Invariants
 
@@ -396,10 +397,10 @@ These are the wires of `m_ospi.sv` behind each connection of the architecture di
 | Diagram interface | Source → destination | Signal names in `m_ospi.sv` | Clock domain / CDC |
 |---|---|---|---|
 | APBC | `u_apb_decode` ↔ `u_csr_ospi` | `w_csr_psel`, `w_csr_penable`, `w_csr_paddr`, `w_csr_pwrite`, `w_csr_pwdata`, `w_csr_pstrb`, `w_csr_pprot`, `w_csr_pready`, `w_csr_prdata`, `w_csr_pslverr` | `i_clk_apb` |
-| APBF | `u_apb_decode` → TX FIFO of the selected role, target TX head | `w_apb_tx_push`, `w_apb_tx_data`, `w_apb_tx_full`, `reg_ctrl_tx_push`, `reg_tgt_tx_push`, `reg_tx_push_data`; head: `w_apb_tgt_head_push`, `w_apb_tgt_head_data`, `w_tgt_head_full` | `i_clk_apb` |
-| APBR | RX FIFO of the selected role → `u_apb_decode` | `w_apb_rx_pop`, `w_apb_rx_data`, `w_apb_rx_empty`, `reg_ctrl_rx_pop`, `reg_tgt_rx_pop` | `i_clk_apb` |
+| APBF | `u_apb_decode` → TX FIFO of the selected role, target TX head | `w_apb_tx_push`, `w_apb_tx_data`, `w_apb_tx_full`, then through `u_fifo_strobe`: `w_ctrl_tx_push`, `w_tgt_tx_push`, `w_tx_push_data`; head: `w_apb_tgt_head_push`, `w_apb_tgt_head_data`, `w_tgt_head_full` | `i_clk_apb` |
+| APBR | RX FIFO of the selected role → `u_apb_decode` | `w_apb_rx_pop`, `w_apb_rx_data`, `w_apb_rx_empty`, `w_ctrl_rx_pop`, `w_tgt_rx_pop` (from `u_fifo_strobe`) | `i_clk_apb` |
 | CFG | `u_csr_ospi` → XIP adapter, serial engine | `w_cfg_csr_bus` → `w_cfg_axi_bus`; `w_cfg_serial_bus` → `w_cfg_serial_bus_sync` | APB to AXI and APB to `i_clk_serial`, one mailbox each |
-| TCFG | `u_csr_ospi` → target engine | `reg_tgt_shift_rise_apb`, `reg_tgt_cpha_apb`, `reg_tgt_en_apb`, `reg_tgt_lsb_first_apb`, `reg_tgt_word_bits_apb` | Quasi-static APB flops (CDC-005) |
+| TCFG | `u_csr_ospi` → `u_tgt_cfg` → target engine | `w_tgt_shift_rise_cfg`, `w_tgt_cpha_cfg`, `w_tgt_en_cfg`, `w_tgt_lsb_first_cfg`, `w_tgt_word_bits_cfg` | Quasi-static APB flops (CDC-005) |
 | XIPQ | `u_axi_xip` → `u_cdc` → `u_xip_serial` | `w_xip_req_valid_axi`, `w_xip_req_ready_axi`, `w_xip_req_bundle_axi` → `w_xip_req_valid_serial`, `w_xip_req_ready_serial`, `w_xip_req_bundle_serial` | `i_clk_axi` to `i_clk_serial`, mailbox |
 | XIPR | `u_xip_serial` → `u_cdc` → `u_xip_rsp_pack` → `u_axi_xip` | `w_xip_rsp_push_serial`, `w_xip_rsp_data_serial`, `w_xip_rsp_full_serial`, `w_xip_rsp_afull_serial` → `w_xip_rsp_fifo_pop_axi`, `w_xip_rsp_fifo_data_axi`, `w_xip_rsp_empty_axi` → `w_xip_rsp_valid_axi`, `w_xip_rsp_ready_axi`, `w_xip_rsp_data_axi`, `w_xip_rsp_resp_axi`, `w_xip_rsp_last_axi` | `i_clk_serial` to `i_clk_axi`, dual-clock FIFO |
 | INDQ | `u_indirect` ↔ `u_cdc` ↔ `u_arb` | `w_ind_cmd_valid_*`, `w_ind_cmd_ready_*`, `w_ind_cmd_data_*`, `w_ind_rsp_valid_*`, `w_ind_rsp_ready_*`, `w_ind_rsp_data_*` with suffix `apb` or `serial` | APB ↔ `i_clk_serial`, one mailbox per direction |
@@ -410,7 +411,7 @@ These are the wires of `m_ospi.sv` behind each connection of the architecture di
 | RX | Engines → RX FIFOs | `w_ctrl_rx_push`, `w_ctrl_rx_push_data`, `w_ctrl_rx_full`; `w_tgt_rx_push`, `w_tgt_rx_push_data`, `w_tgt_rx_full` | `i_clk_serial`; `w_clk_tgt_sample` |
 | CLKS | `u_tgt_fifo_clk` → target engine and FIFOs | `w_clk_tgt_sample`, `w_clk_tgt_shift` (ports `i_clk_tgt_sample`, `i_clk_tgt_shift` of the target engine) | Selected phases of external SCLK |
 | PINS | Engines ↔ `u_pin_mux` | `w_ctrl_io_o`, `w_ctrl_io_oe`, `w_tgt_io_o`, `w_tgt_io_oe` | Serial timing domain of the role |
-| IRQEV | Engines → CSR interrupt state | `w_ctrl_event_src` → `w_ctrl_event_apb`; `w_tgt_err_tgl_apb`, `w_tgt_rx_partial_err`, `w_tgt_frame_done`, `w_tgt_frame_cfg_err`, `w_ind_done_event_apb`, `w_ind_err_event_apb`, `reg_role_veto` | Into `i_clk_apb` |
+| IRQEV | Engines → `u_irq` → CSR interrupt state | `w_ctrl_event_src` → `w_ctrl_event_apb`; `w_tgt_err_tgl_apb`, `w_tgt_rx_partial_err`, `w_tgt_frame_done`, `w_tgt_frame_cfg_err`, `w_ind_done_event_apb`, `w_ind_err_event_apb`, `w_role_veto_event` → `w_irq_set` | Into `i_clk_apb` |
 | SAFE | Main blocks → lockstep copies `gen_safe.gen_dcls_serial.u_dcls_serial`, `gen_safe.gen_asil_d.u_dcls_axi`, `gen_safe.gen_asil_d.u_dcls_apb` | `w_ser_in`, `w_ser_out`, `w_axi_in`, `w_axi_out`, `w_apb_in`, `w_apb_out` | One clock per region: `i_clk_serial`, `i_clk_axi`, `i_clk_apb`; no crossing inside |
 | ALM | Checkers → `u_fault` → `u_csr_ospi`, alarm pins | `w_alarm_serial`, `w_alarm_axi`, `w_alarm_apb` → `w_alm_set`; `w_fail_serial`, `w_fail_axi`, `w_fail_apb` | One synchronizer for each alarm into APB, and for each fail-stop level into the other two domains |
 | INJ | `u_csr_ospi` → `u_err_inj` → checkers | `w_err_inj_key`, `w_err_inj_sel` → `w_inj_serial`, `w_inj_axi`, `w_inj_apb` | One synchronizer for each checker of another domain |
@@ -826,8 +827,8 @@ Sources in other clock domains reach APB through synchronizers, so `busy` follow
 
 | Metric ID | Metric | Target / limit | Conditions | Measurement method | Hard / goal |
 |---|---|---|---|---|---|
-| PPA-001 | Maximum AXI/APB/core frequency and maximum generated SCLK | 600 MHz for `i_clk_apb`, `i_clk_axi` and `i_clk_serial`; SCLK `f_serial / 2` = 300 MHz for SDR at divisor 0 and `f_serial / 4` = 150 MHz for 8D-8D-8D at divisor 1 (IP side) | FreePDK45 `gscl45nm.lib` (1.1 V), pre-layout | `syn/run_syn.sh`, `TC_TIMING_600`; sign-off STA with `sdc/m_ospi.sdc` by the integrator | Pre-layout estimate: 600 MHz is met in all builds, worst path 1476 ps. The limit of 15 cells per path is **not met** in 10 of 27 builds; the table below names them |
-| PPA-002 | Standard-cell area | No limit set (DEC-005) | FreePDK45, cells only, no utilization; FIFO storage in flops | `syn/run_syn.sh` | Estimate for `PARA_SPI_MODE = 2`, values 0 / 1 / 2 of `PARA_ASIL_TARGET`: default 95 083 / 164 404 / 199 877 µm²; XIP window on 125 512 / 213 684 / 251 853 µm²; largest 287 353 / 402 000 / 452 161 µm² |
+| PPA-001 | Maximum AXI/APB/core frequency and maximum generated SCLK | 600 MHz for `i_clk_apb`, `i_clk_axi` and `i_clk_serial`; SCLK `f_serial / 2` = 300 MHz for SDR at divisor 0 and `f_serial / 4` = 150 MHz for 8D-8D-8D at divisor 1 (IP side) | FreePDK45 `gscl45nm.lib` (1.1 V), pre-layout | `syn/run_syn.sh`, `TC_TIMING_600`; sign-off STA with `sdc/m_ospi.sdc` by the integrator | Pre-layout estimate: 600 MHz is met in all builds, worst path 1301 ps. The limit of 15 cells per path is **not met** in 12 of 27 builds; the table below names them |
+| PPA-002 | Standard-cell area | No limit set (DEC-005) | FreePDK45, cells only, no utilization; FIFO storage in flops | `syn/run_syn.sh` | Estimate for `PARA_SPI_MODE = 2`, values 0 / 1 / 2 of `PARA_ASIL_TARGET`: default 94 984 / 164 153 / 200 056 µm²; XIP window on 124 797 / 213 666 / 251 562 µm²; largest 287 537 / 400 829 / 451 680 µm² |
 | PPA-003 | Dynamic and leakage power | No limit set (DEC-005) | Needs a workload and a target library | By the integrator with a documented activity file | Not estimated |
 | PERF-001 | XIP first-beat latency and sustained read bandwidth | No target set (DEC-005) | Table below | RTL simulation; no wire, pad or flash delay | Measured, 16-beat bursts: 8-8-8 at 300 MHz SCLK 97 ns and 215 MB/s; 8D-8D-8D at 150 MHz SCLK 134 ns and 191 MB/s |
 
@@ -838,17 +839,17 @@ Worst path of each build, delay / most cells. The columns are the values of `PAR
 
 | `PARA_SPI_MODE` | Configuration | Value 0 | Value 1 | Value 2 |
 |---|---|---|---|---|
-| 2 | Default | 1228 ps / 13 | 1244 ps / 15 | 1246 ps / 15 |
-| 2 | XIP window 16 MiB | 1315 ps / 13 | 1251 ps / 15 | 1258 ps / 15 |
-| 2 | Largest | 1263 ps / 15 | 1476 ps / **17** | 1360 ps / **17** |
-| 1 | Default | 1055 ps / 12 | 1169 ps / 15 | 1234 ps / 15 |
-| 1 | XIP window 16 MiB | 1116 ps / 13 | 1149 ps / 15 | 1279 ps / **16** |
-| 1 | Largest | 1060 ps / 13 | 1270 ps / **16** | 1240 ps / **16** |
-| 0 | Default | 1037 ps / 12 | 1208 ps / 15 | 1163 ps / **17** |
-| 0 | XIP window 16 MiB | 1369 ps / 14 | 1239 ps / **16** | 1205 ps / **17** |
-| 0 | Largest | 1096 ps / 13 | 1175 ps / **16** | 1187 ps / **16** |
+| 2 | Default | 1194 ps / 14 | 1259 ps / 15 | 1256 ps / **16** |
+| 2 | XIP window 16 MiB | 1204 ps / 13 | 1259 ps / 15 | 1223 ps / **16** |
+| 2 | Largest | 1213 ps / 13 | 1296 ps / **16** | 1301 ps / **17** |
+| 1 | Default | 1084 ps / 12 | 1253 ps / 15 | 1155 ps / **16** |
+| 1 | XIP window 16 MiB | 1108 ps / 13 | 1161 ps / 15 | 1257 ps / **16** |
+| 1 | Largest | 1119 ps / 13 | 1166 ps / **17** | 1216 ps / **16** |
+| 0 | Default | 1055 ps / 12 | 1172 ps / **16** | 1195 ps / **16** |
+| 0 | XIP window 16 MiB | 1147 ps / 14 | 1244 ps / 15 | 1283 ps / 15 |
+| 0 | Largest | 1208 ps / 13 | 1232 ps / **16** | 1221 ps / **16** |
 
-The bold builds need a repeated depth check in the synthesis of the integrator (`syn/SYN_REPORT_2026-12-26.md`).
+The bold builds need a repeated depth check in the synthesis of the integrator (`syn/SYN_REPORT_2026-12-27.md`).
 
 **Cost of the safety mechanisms.** The checks add no clock cycle to accepted data except these: 2 to 3 `i_clk_serial` cycles before each command, for its check; one read-clock cycle after each word of the controller TX FIFO and of the XIP response FIFO; and with `PARA_ASIL_TARGET = 2` one `i_clk_apb` wait state per APB transfer and one `i_clk_apb` cycle before a word of the controller RX FIFO becomes visible. The table below is for value 0.
 
@@ -891,7 +892,15 @@ Module and instance names are those of the RTL. Cells of `000_Common` (synchroni
 
 | Module | Responsibility | Parent / instance | Clock/reset domains |
 |---|---|---|---|
-| `m_ospi` | Top: protocol integration, status and interrupt logic, target configuration flops, mailbox request flops | Top | All |
+| `m_ospi` | Top: interface, parameters, connections and named instances only | Top | All |
+| `m_ospi_fifo_strobe` | Registers the FIFO strobes and the TX word of the APB decode and steers them to the FIFOs of the active role | `m_ospi/u_fifo_strobe` | `i_clk_apb` |
+| `m_ospi_cfg_send` | Sends the configuration and control bundles when they change or on a refresh; holds a command until the control value has arrived | `m_ospi/u_cfg_send` | `i_clk_apb` |
+| `m_ospi_tgt_cfg` | Quasi-static target configuration flops, updated only while the target cannot use them | `m_ospi/u_tgt_cfg` | `i_clk_apb`; APB reset and target reset |
+| `m_ospi_apb_sts` | Role decode, status flags, read data of the active role, role lock | `m_ospi/u_apb_sts` | Combinational |
+| `m_ospi_irq` | Collects the events of both roles into the four interrupt causes; error code; interrupt output | `m_ospi/u_irq` | `i_clk_apb` |
+| `m_ospi_csr_map` | Hides the registers of the safety section with `PARA_ASIL_TARGET = 0` | `m_ospi/u_csr_map` | Combinational |
+| `m_ospi_eng_route` | Routes the words, stalls and errors of the controller engine to the owner of the command | `m_ospi/u_eng_route` | `i_clk_serial` |
+| `m_ospi_pad_if` | Connects the eight-lane data path to the pads of the build; releases the pads in fail-stop | `m_ospi/u_pad_if` | Combinational |
 | `m_ospi_reset_sync` | Reset-release synchronization per domain, scan reset multiplexers | `m_ospi/u_rst_sync` | APB, AXI, serial; the target copy releases through APB |
 | `m_ospi_apb_decode` | APB address decode, response mux, role-routed FIFO windows, role-change veto | `m_ospi/u_apb_decode` | `i_clk_apb` |
 | `m_vlsit_csr_ospi` | Generated CSR register set | `m_ospi/u_csr_ospi` | `i_clk_apb` |
@@ -916,8 +925,14 @@ Module and instance names are those of the RTL. Cells of `000_Common` (synchroni
 | `m_ospi_mailbox` | One-entry request/acknowledge crossing for a data bundle | `m_ospi/u_cfg_mailbox_axi`, `u_ctrl_mailbox_serial`; `m_ospi_cdc/u_indirect_cmd_mailbox`, `u_indirect_rsp_mailbox`, `u_xip_req_mailbox` | Two per instance |
 | `m_ospi_event_sync` | Pulse crossing for the three controller error events (`m_vlsit_event_sync`) | `m_ospi/u_ctrl_event_sync` | `i_clk_serial` to `i_clk_apb` |
 | `m_ospi_sync_bus` | Two-flop synchronizers for independent level bits | `m_ospi/u_tgt_cs_sync_axi`, `u_tgt_cs_sync_apb`, `u_ctrl_sts_sync_apb`, `u_xip_sts_sync_apb`, `u_tgt_err_sync_apb`; `m_ospi_dqs_capture/u_wr_ptr_sync` (Gray code) | Destination clock |
-| `m_ospi_crc` | CRC-8 or CRC-16 of one word, one parity tree for each code bit | `m_ospi/gen_safe.u_crc_*`; in `m_ospi_edc_seq` | Combinational |
+| `m_ospi_crc` | CRC-8 or CRC-16 of one word, one parity tree for each code bit | In `m_ospi_edc_seq`, `m_ospi_code_*` and `m_ospi_bus_code_*` | Combinational |
 | `m_ospi_edc_seq` | Word code with sequence count, one side of a FIFO (SM-04) | `m_ospi/gen_safe.u_edc_*` | One per instance |
+| `m_ospi_code_apb` | APB side of the bundle codes: generators, check of the completion, refresh timer (SM-05) | `m_ospi/gen_safe.u_code_apb` | `i_clk_apb` |
+| `m_ospi_code_axi` | AXI side of the bundle codes: request generators, check of the configuration copy (SM-05) | `m_ospi/gen_safe.u_code_axi` | `i_clk_axi` |
+| `m_ospi_code_serial` | Serial side of the bundle codes: check of the control copy and of each command before it starts (SM-05) | `m_ospi/gen_safe.u_code_serial` | `i_clk_serial` |
+| `m_ospi_xip_guard` | Removes the rest of a burst after a wrong word, holds the next request, starts the AXI time limit (SM-04, SM-07) | `m_ospi/gen_safe.u_xip_guard` | `i_clk_axi` |
+| `m_ospi_bus_code_axi` | Codes of the AXI read address and read data channels (SM-11) | `m_ospi/gen_safe.gen_asil_d.u_bus_code_axi` | `i_clk_axi` |
+| `m_ospi_bus_code_apb` | Codes of the APB address, write data and read data (SM-11) | `m_ospi/gen_safe.gen_asil_d.u_bus_code_apb` | `i_clk_apb` |
 | `m_ospi_dcls_cmp` | Input delay, output delay, compare and reset release of one lockstep region | In each `m_ospi_dcls_*` | One per instance |
 | `m_ospi_dcls_serial` | Copy of the arbiter, XIP serial block, indirect response and controller core without the samplers (SM-06) | `m_ospi/gen_safe.gen_dcls_serial.u_dcls_serial` | `i_clk_serial` only |
 | `m_ospi_dcls_axi` | Copy of the AXI XIP subordinate and the response packer (SM-10A) | `m_ospi/gen_safe.gen_asil_d.u_dcls_axi` | `i_clk_axi` only |
@@ -929,7 +944,7 @@ Module and instance names are those of the RTL. Cells of `000_Common` (synchroni
 | `m_ospi_fault` | Alarm latches, fail-stop and dual-rail output (SM-12) | `m_ospi/gen_safe.u_fault` | APB, AXI, serial |
 | `m_ospi_err_inj` | Key, one-shot control and transfer of the error injection (SM-12) | `m_ospi/gen_safe.u_err_inj` | APB, AXI, serial |
 
-`m_ospi` is not a pure structural wrapper: it also holds the glue logic named in its row and the block `gen_safe`, which connects the safety modules.
+`m_ospi` is a structural wrapper: no process, function or operator on a signal. The block `gen_safe` in it holds the instances and connections of the safety modules.
 
 ### 14.3 Synthesis assumptions
 
@@ -938,17 +953,17 @@ Module and instance names are those of the RTL. Cells of `000_Common` (synchroni
 | Top / source file list | Top module `m_ospi`; `rtl/filelist.f` is complete: it lists every shared cell and library module, so it elaborates alone (BUG-042, `TC_FILELIST`). |
 | Frontend version and options | SystemVerilog IEEE 1800-2017. Synthesis shall define `VLSIT_SYNTHESIS`: the shared synchronizers then use library cells instead of their simulation model with delays and random metastability. Simulation leaves it undefined. |
 | Parameters/configuration | AXI address/data/ID widths and maximum XIP burst are parameters with user-selected defaults; controller CS count is parameterized; legal values are checked at elaboration |
-| Libraries/corners | No library-specific RTL constructs; SoC integration supplies target library, corners and RC. The reproducible estimate uses `syn/run_syn.sh` with FreePDK45 (`syn/SYN_REPORT_2026-12-26.md`). |
+| Libraries/corners | No library-specific RTL constructs; SoC integration supplies target library, corners and RC. The reproducible estimate uses `syn/run_syn.sh` with FreePDK45 (`syn/SYN_REPORT_2026-12-27.md`). |
 | Memory flow | All FIFO storage is flops in `m_ospi_fifo_mem` and `m_ospi_dqs_capture`; no memory macro is used or inferred |
-| Lint and rule check | Verilator on `rtl/filelist.f` with `VLSIT_SYNTHESIS`: 0 errors in each of the nine builds, no warning about widths or latches. VLSIT rule check: 106 errors of one rule, HIE-02 (logic in the top module), of which 50 were in version 1.0; they are open. `lint/LINT_REPORT_2026-12-26.md` lists every group with its reason |
+| Lint and rule check | Verilator on `rtl/filelist.f` with `VLSIT_SYNTHESIS`: 0 errors in each of the nine builds, no warning about widths or latches. VLSIT rule check: 0 errors. `lint/LINT_REPORT_2026-12-27.md` lists every group of warnings with its reason |
 
 ## 15. Verification specification
 
 ### 15.1 Scope and strategy
 
-**Evidence today.** Two suites run with Icarus Verilog in nine builds, one for each `PARA_SPI_MODE` and `PARA_ASIL_TARGET`. The specification tests passed in 1446 runs with 0 failed runs, 0 checker violations, no empty coverage bin and no false alarm. The tests of the inherited fixes passed, 429 of 429. `TC_TIMING_600` meets 600 MHz in all builds but misses the limit of 15 cells in 10 of 27 builds. With value 0 the outputs were equal to version 1.0 in 34 830 932 compared cycles. No engineer has reviewed the results yet. Results: `verification/docs/VERIFICATION_REPORT_2026-12-26.md`.
+**Evidence today.** Two suites run with Icarus Verilog in nine builds, one for each `PARA_SPI_MODE` and `PARA_ASIL_TARGET`. The specification tests passed in 1446 runs with 0 failed runs, 0 checker violations, no empty coverage bin and no false alarm. The tests of the inherited fixes passed, 429 of 429. `TC_TIMING_600` meets 600 MHz in all builds but misses the limit of 15 cells in 12 of 27 builds. With value 0 the outputs were equal to version 1.0 in 34 830 932 compared cycles. No engineer has reviewed the results yet. Results: `verification/docs/VERIFICATION_REPORT_2026-12-26.md`. The specification tests and the comparison with version 1.0 ran on the RTL before the hierarchy change of version 1.5; the present RTL is formally equivalent to it in 27 of 27 builds. The tests of the inherited fixes and the synthesis were repeated on the present RTL.
 
-Not done: a run with a commercial simulator, code coverage, gate-level simulation, formal proofs, CDC and RDC tool runs, and any test with a vendor flash model or real flash.
+Not done: a run with a commercial simulator, code coverage, gate-level simulation, formal property proofs, CDC and RDC tool runs, and any test with a vendor flash model or real flash.
 
 **Method.** The bench is written from this specification: APB4 and AXI4 drivers, a generic serial device for every SDR format and word length, a NOR-flash model with 24-bit and 32-bit addresses, QPI, 8-8-8 and 8D-8D-8D with a strobe, and an external controller for target role. Random stimulus uses a seed argument. The flash model is written for this bench from the format rules above; it is not a vendor model. The five configurations vary the bus widths, FIFO depth, chip selects, burst limit and XIP window, and the clock ratios, including all three clocks near 600 MHz with drifting phases. Emulation and silicon validation depend on the SoC project. Every random test shall log its seed and accept it as an argument; the log shall name the tool version and the commit.
 
@@ -1193,7 +1208,7 @@ A monitor output shall not be used to gate or reset only one domain of the IP: a
 | REQ-MODE-006 | m_ospi_controller_engine, m_ospi_target_engine, m_vlsit_csr_ospi | TEST-005, TEST-006 | BFM phase/edge checks for all four CPOL/CPHA combinations | CFG-STD-CTRL, CFG-STD-TGT |
 | REQ-MODE-007 | m_ospi_controller_engine, m_ospi_target_engine, m_vlsit_csr_ospi | TEST-005, TEST-006 | Directed minimum/maximum and representative word lengths in MSB/LSB order | CFG-STD-CTRL, CFG-STD-TGT |
 | REQ-ARCH-001 | m_ospi_controller_engine, m_ospi_target_engine, m_ospi_tgt_fifo_clock, m_ospi_pin_mux | TEST-008, TEST-016, SVA-002, WF-018 | RTL hierarchy review; target-edge checks in all CPOL/CPHA modes | All configurations |
-| REQ-ARCH-002 | m_ospi_apb_decode (veto), m_ospi (`w_role_lock`) | TEST-008, SVA-002; existing check TC_TOP_ROLE_VETO | Directed role-switch tests while idle, while controller busy, and while target CS is active | All configurations |
+| REQ-ARCH-002 | m_ospi_apb_decode (veto), m_ospi_apb_sts (`o_role_lock`) | TEST-008, SVA-002; existing check TC_TOP_ROLE_VETO | Directed role-switch tests while idle, while controller busy, and while target CS is active | All configurations |
 | REQ-ARCH-003 | m_ospi_arbiter, m_ospi_axi_xip, m_ospi_indirect | TEST-011, WF-013 | Concurrent request tests verify serialization and no controller operation while target role owns engine | All configurations |
 | REQ-IF-001 | m_ospi_apb_decode, m_vlsit_csr_ospi | TEST-009, WF-011 | APB4 protocol assertions and CSR access tests | All configurations |
 | REQ-IF-002 | m_ospi_axi_xip, m_ospi_cdc, m_ospi_xip_serial, m_ospi_xip_rsp_pack | TEST-001, TEST-002, WF-001, WF-002 | AXI4 protocol/CDC assertions; flash-model comparison; R backpressure and INCR burst-limit/unsupported type tests | XIP configurations |
@@ -1214,12 +1229,12 @@ A monitor output shall not be used to gate or reset only one domain of the IP: a
 | REQ-MODE-016 | m_ospi_ddr_engine | TEST-020 | Strobe switched off in the flash model | CFG-ODDR-CTRL |
 | REQ-SAFE-001 | m_ospi (`gen_safe`, `gen_no_safe`) | TEST-001 to TEST-021, TC_TOP_PARAM | Old and new RTL side by side with value 0 | All configurations |
 | REQ-SAFE-002 | m_ospi_edc_seq, m_ospi_crc | TEST-023 | Fault injection | CFG-ASIL-B, CFG-ASIL-D |
-| REQ-SAFE-003 | m_ospi, m_ospi_crc, m_ospi_arbiter | TEST-024 | Fault injection | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-003 | m_ospi_code_apb, m_ospi_code_axi, m_ospi_code_serial, m_ospi_crc, m_ospi_arbiter | TEST-024 | Fault injection | CFG-ASIL-B, CFG-ASIL-D |
 | REQ-SAFE-004 | m_ospi_dcls_serial, m_ospi_dcls_axi, m_ospi_dcls_apb, m_ospi_dcls_cmp | TEST-025, TC_DCLS_STRUCT | Fault injection; clock and source of every flop and input in the netlist | CFG-ASIL-B, CFG-ASIL-D |
 | REQ-SAFE-005 | m_ospi_capture_dup | TEST-026 | Fault injection; phase sweep | CFG-ASIL-B, CFG-ASIL-D |
 | REQ-SAFE-006 | m_ospi_watchdog | TEST-027 | Fault injection | CFG-ASIL-B, CFG-ASIL-D |
 | REQ-SAFE-007 | m_ospi_csr_guard | TEST-028 | Fault injection | CFG-ASIL-B, CFG-ASIL-D |
-| REQ-SAFE-008 | m_ospi, m_ospi_crc | TEST-029 | Independent code model on every access | CFG-ASIL-D |
+| REQ-SAFE-008 | m_ospi_bus_code_axi, m_ospi_bus_code_apb, m_ospi_crc | TEST-029 | Independent code model on every access | CFG-ASIL-D |
 | REQ-SAFE-009 | m_ospi_pad_mon | TEST-030 | Fault injection | CFG-ASIL-D |
 | REQ-SAFE-010 | m_ospi_fault | TEST-023 to TEST-031 | Status register and both rails in every fault test | CFG-ASIL-B, CFG-ASIL-D |
 | REQ-SAFE-011 | m_ospi_err_inj | TEST-031 | Injection into each checker | CFG-ASIL-B, CFG-ASIL-D |

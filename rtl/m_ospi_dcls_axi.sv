@@ -200,7 +200,7 @@ module m_ospi_dcls_axi #(
     .i_xip_en             (w_i_xip_en),
     .i_tgt_cs_active      (w_i_tgt_cs),
     .i_ctrl_en            (w_i_cfg[83]),
-    .i_controller_role    (~w_i_cfg[82]),
+    .i_target_role        (w_i_cfg[82]),
     .i_ctrl_cpol          (w_i_cfg[81]),
     .i_ctrl_cpha          (w_i_cfg[80]),
     .i_ctrl_lsb_first     (w_i_cfg[79]),

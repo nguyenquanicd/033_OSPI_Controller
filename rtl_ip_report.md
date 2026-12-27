@@ -4,7 +4,7 @@ Status: Implemented
 
 Version 1 was approved on 2026-12-26. Its RTL exceeded the approved change budget, so version 2 (end of section 8.11) was written and approved on 2026-12-26. It is implemented; the results are in section 9.
 
-Sections 1 to 7 describe the RTL before the change (version 1.0); most of their tables are generated from the source. Section 8 is the approved plan.
+Sections 1 to 7 describe the RTL before the change (version 1.0); most of their tables are generated from the source. Section 8 is the approved plan. The line numbers of `m_ospi.sv` in section 9.1 belong to commit `790ae82`; section 9.5 describes the later hierarchy change.
 
 ## 1. Inputs and scope
 | Item | Value |
@@ -2388,7 +2388,7 @@ Order of work: first the specification and the workbook; then the moved code wit
 
 Not changed: new modules, ports, register addresses, mechanisms, tests and validation commands.
 
-Known open item, not part of version 2: the rule HIE-02 (no logic in the top module) reports 100 errors in `m_ospi`, 50 of them in the old code and 50 in the safety section. Clearing them needs further modules and moves old code.
+Known open item, not part of version 2: the rule HIE-02 (no logic in the top module) reports 100 errors in `m_ospi`, 50 of them in the old code and 50 in the safety section. Clearing them needs further modules and moves old code. It was done later; see section 9.5.
 
 Do you approve plan version 2, including the listed RTL files, the defect decisions, the proposed behavior, the tests and
 the validation commands? Reply APPROVE, REVISE, or STOP.
@@ -2427,7 +2427,7 @@ the validation commands? Reply APPROVE, REVISE, or STOP.
 |---|---|---|---|
 | Lint, nine builds | `make lint` | PASS: 0 errors | `lint/LINT_REPORT_2026-12-26.md` |
 | Lint, diagnostics added by the change | `vlsit_ip_verify.py lint-diff` with the shared cells | FAIL by the tool: 0 errors, 44 more warnings (23 PINCONNECTEMPTY, 21 UNUSEDSIGNAL), from outputs and ports that value 0 does not use | reasons in `lint/LINT_REPORT_2026-12-26.md` |
-| VLSIT rule check | `make rule` | FAIL: 106 errors, all HIE-02; 50 in the baseline | `lint/LINT_REPORT_2026-12-26.md` |
+| VLSIT rule check | `make rule` | FAIL: 106 errors, all HIE-02; 50 in the baseline. Now 0 errors, see 9.5 | `lint/LINT_REPORT_2026-12-26.md` |
 | Tests, baseline and modified | `vlsit_ip_verify.py matrix` | PASS (21 test(s), 0 expectation(s) not met, simulator iverilog) | table below |
 | Specification tests, nine builds | `run_req_tests.sh` | PASS: 1446 runs, 0 failed, 0 empty bins | `verification/docs/VERIFICATION_REPORT_2026-12-26.md` |
 | `TC_BUG_SET`, `TC_DCLS_STRUCT` | `run_bug_tests.sh` | PASS: 429 of 429; `TC_TIMING_600` is the next row | same report |
@@ -2467,7 +2467,7 @@ Test matrix (default configuration, reduced random part):
 **Not met**
 
 - Timing goal: the limit of 15 cells per path is missed in 10 of 27 builds, with 16 or 17 cells. The delay limit is met everywhere.
-- HIE-02: 106 errors, not part of plan version 2.
+- HIE-02: 106 errors, not part of plan version 2. Closed on 2026-12-27, see 9.5.
 - The strict count of the safety analysis, over the functional logic alone, is below the limit of both targets (`safety/`, section 8).
 
 **Deviations from the plan**
@@ -2487,3 +2487,19 @@ Test matrix (default configuration, reduced random part):
 - No code coverage, gate-level simulation, formal proof or sign-off tool was run. No engineer has reviewed the tests.
 
 Completion: all items of plan version 2 are implemented, except the depth part of the timing goal.
+
+### 9.5 Later change: logic taken out of the top module (2026-12-27)
+
+Requested by the user: remove the 106 HIE-02 errors without a change of function.
+
+- `m_ospi` holds only connections and instances. Its logic is in 14 new modules, and seven present modules took over small gates at their ports. The list is in `lint/LINT_REPORT_2026-12-27.md` and in section 14.2 of the specification (version 1.5).
+- Ports of `m_ospi`, registers, instance names, lockstep regions and cycle behavior are unchanged. The version register is also unchanged.
+
+| Check | Result |
+|---|---|
+| VLSIT rule check | PASS: 0 errors, 50 warnings as before |
+| Lint, nine builds | PASS: 0 errors |
+| Formal equivalence with commit `790ae82`, 27 builds | PASS: all proven; three faults added on purpose were found |
+| `TC_BUG_SET`, `TC_DCLS_STRUCT`, nine builds | PASS: 429 of 429 |
+| Synthesis estimate, 27 builds | 600 MHz met in all, worst path 1301 ps; more than 15 cells per path in 12 builds (10 before), `syn/SYN_REPORT_2026-12-27.md` |
+| Safety analysis against the RTL | PASS for both targets; flop counts and metrics unchanged |
