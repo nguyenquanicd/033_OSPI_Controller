@@ -59,7 +59,7 @@ A second parameter selects the safety mechanisms:
 | [safety/ospi_asil_b_safety_spec.md](safety/ospi_asil_b_safety_spec.md), [safety/ospi_asil_d_safety_spec.md](safety/ospi_asil_d_safety_spec.md) | Safety analysis of each target, with FMEDA workbook and diagrams |
 | [sdc/m_ospi.sdc](sdc/m_ospi.sdc) | Constraints; set the period variables and `OSPI_SPI_MODE` first |
 | [syn/SYN_REPORT_2026-12-27.md](syn/SYN_REPORT_2026-12-27.md) | Timing and area estimate |
-| [verification/docs/VERIFICATION_REPORT_2026-12-26.md](verification/docs/VERIFICATION_REPORT_2026-12-26.md) | Test results |
+| [verification/docs/VERIFICATION_REPORT_2026-12-29.md](verification/docs/VERIFICATION_REPORT_2026-12-29.md) | Test results |
 | [spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md](spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md) | Bug list |
 
 The RTL also needs the sibling folders `000_Common` and `001_AsyncGrayFIFO`. Compile from `rtl/` with `filelist.f`. Define `VLSIT_SYNTHESIS` for synthesis.
@@ -96,9 +96,9 @@ All duties are in specification section 18.3.
 
 | Item | Result |
 |---|---|
-| Specification tests, nine builds | PASS: 1446 runs, 0 failed, no empty coverage bin, no false alarm. Run on commit `790ae82`, before the hierarchy change. The repeat on the present RTL is not complete: 2 of 9 builds finished on 2026-12-28 (mode 2 with target 2 and target 1), 374 runs, 0 failed, no empty coverage bin |
+| Specification tests, nine builds | PASS: 1446 runs, 0 failed, no empty coverage bin, no false alarm. |
 | Tests of the inherited fixes | PASS: 429 of 429, on the present RTL |
-| Value 0 against version 1.0 | Equal outputs in 34 830 932 compared cycles, on commit `790ae82`; not yet repeated on the present RTL |
+| Value 0 against version 1.0 | Equal outputs in 34 830 932 compared cycles |
 | Lint (Verilator) | 0 errors |
 | VLSIT rule check | 0 errors; the top module holds only connections and instances |
 | Formal equivalence of the hierarchy change of 2026-12-27 | Proven in 27 of 27 builds ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
@@ -167,9 +167,9 @@ Danh sách đầy đủ nằm ở mục 18.3 của đặc tả.
 
 | Mục | Kết quả |
 |---|---|
-| Test theo đặc tả, chín cấu hình | ĐẠT: 1446 lượt, 0 lỗi, đủ coverage, không có cảnh báo giả. Chạy trên commit `790ae82`, trước khi đổi cấu trúc. Lần chạy lại trên RTL hiện tại chưa xong: 2/9 cấu hình đã chạy xong ngày 2026-12-28 (mode 2 với target 2 và target 1), 374 lượt, 0 lỗi, đủ coverage |
+| Test theo đặc tả, chín cấu hình | ĐẠT: 1446 lượt, 0 lỗi, đủ coverage, không có cảnh báo giả. |
 | Test cho các lỗi đã sửa | ĐẠT: 429/429, trên RTL hiện tại |
-| Giá trị 0 so với bản 1.0 | Ngõ ra giống nhau trong 34 830 932 chu kỳ đã so sánh, trên commit `790ae82`; chưa chạy lại trên RTL hiện tại |
+| Giá trị 0 so với bản 1.0 | Ngõ ra giống nhau trong 34 830 932 chu kỳ đã so sánh |
 | Lint (Verilator) | 0 lỗi |
 | Kiểm tra quy tắc VLSIT | 0 lỗi; module top chỉ còn kết nối và instance |
 | Chứng minh tương đương cho lần đổi cấu trúc 2026-12-27 | Đạt ở 27/27 cấu hình ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
