@@ -2500,6 +2500,8 @@ Requested by the user: remove the 106 HIE-02 errors without a change of function
 | VLSIT rule check | PASS: 0 errors, 50 warnings as before |
 | Lint, nine builds | PASS: 0 errors |
 | Formal equivalence with commit `790ae82`, 27 builds | PASS: all proven; three faults added on purpose were found |
+| Specification tests on this RTL | NOT COMPLETE: 2 of 9 builds finished on 2026-12-28 (mode 2 with target 2: 189 runs; target 1: 185 runs), 0 failed, no empty coverage bin; the other seven builds have no result yet |
+| Comparison of value 0 with version 1.0 on this RTL | NOT COMPLETE: no finished build yet; equal on commit `790ae82` |
 | `TC_BUG_SET`, `TC_DCLS_STRUCT`, nine builds | PASS: 429 of 429 |
 | Synthesis estimate, 27 builds | PASS: 600 MHz and the new limit of 17 cells per path met in all, worst path 1301 ps, `syn/SYN_REPORT_2026-12-27.md` |
 | Safety analysis against the RTL | PASS for both targets; flop counts and metrics unchanged |
