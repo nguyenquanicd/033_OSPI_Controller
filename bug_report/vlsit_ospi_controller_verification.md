@@ -22,14 +22,14 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 
 | Bug ID | Title | Severity | Classification | Proposed action | Engineer Confirmation | Status |
 |---|---|---|---|---|---|---|
-| BUG-051 | Target joins an external frame that is already running when the serial reset ends | Medium | RTL defect | Fix RTL | Pending | Fixed - awaiting regression |
-| BUG-052 | A command overtakes the CTRL value it depends on and is flushed | Medium | RTL defect | Fix RTL | Pending | Fixed - awaiting regression |
-| BUG-053 | AXI request accepted during the internal reset is never answered (OBUG-001) | High | RTL defect | Fix RTL | Pending | Fixed - awaiting regression |
-| BUG-054 | APB transfer that starts during the internal reset hangs or loses a FIFO word (OBUG-002) | High | RTL defect | Fix RTL | Pending | Fixed - awaiting regression |
-| BUG-055 | TEST-031 checks an injected error before the request has reached its checker | Low | Testbench defect | Fix setup | Pending | Fixed - awaiting regression |
-| BUG-056 | Pad checker and target host used signals inside the design | Medium | Testbench defect | Fix setup | Pending | Fixed - awaiting regression |
-| BUG-057 | TEST-025 expects a cleared lockstep alarm to stay 0 while the two copies still differ | Low | Testbench defect | Fix setup | Pending | Fixed - awaiting regression |
-| BUG-058 | TEST-027 sets a watchdog limit that is shorter than a legal XIP read | Low | Testbench defect | Fix setup | Pending | Fixed - awaiting regression |
+| BUG-051 | Target joins an external frame that is already running when the serial reset ends | Medium | RTL defect | Fix RTL | Fix RTL | Closed |
+| BUG-052 | A command overtakes the CTRL value it depends on and is flushed | Medium | RTL defect | Fix RTL | Fix RTL | Closed |
+| BUG-053 | AXI request accepted during the internal reset is never answered (OBUG-001) | High | RTL defect | Fix RTL | Fix RTL | Closed |
+| BUG-054 | APB transfer that starts during the internal reset hangs or loses a FIFO word (OBUG-002) | High | RTL defect | Fix RTL | Fix RTL | Closed |
+| BUG-055 | TEST-031 checks an injected error before the request has reached its checker | Low | Testbench defect | Fix setup | Fix setup | Closed |
+| BUG-056 | Pad checker and target host used signals inside the design | Medium | Testbench defect | Fix setup | Fix setup | Closed |
+| BUG-057 | TEST-025 expects a cleared lockstep alarm to stay 0 while the two copies still differ | Low | Testbench defect | Fix setup | Fix setup | Closed |
+| BUG-058 | TEST-027 sets a watchdog limit that is shorter than a legal XIP read | Low | Testbench defect | Fix setup | Fix setup | Closed |
 
 ## 2. Summary
 
@@ -40,9 +40,9 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | High | 2 |
 | Medium | 3 |
 | Low | 3 |
-| Pending confirmation | 8 |
-| Engineer confirmed | 0 |
-| Closed | 0 |
+| Pending confirmation | 0 |
+| Engineer confirmed | 8 |
+| Closed | 8 |
 
 ## 3. Bugs
 
@@ -71,11 +71,11 @@ BUG-001 to BUG-050 are the numbers of the bugs of 017_QSPI_Controller, whose fix
 | Severity | Medium: a corrupt RX word and a driven pad after a late reset release |
 | Proposed action | Fix RTL: the target settings use the target reset (`rtl/m_ospi.sv`, commit `e86f1b6`). Test: TC_TOP_TGT_LATE_RST |
 | Conclusion | Inherited from 017_QSPI_Controller, where it has the same number. The fix is in the RTL and its test passes. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Fixed - awaiting regression |
+| Engineer Confirmation | Fix RTL |
+| Engineer | Nguyen Quan |
+| Date | 2026-12-29 |
+| Resolution | Commit `e86f1b6`. Before: TC_TOP_TGT_LATE_RST fails in all three builds, `verification/docs/VERIFICATION_REPORT_2026-12-24.md`. After: TC_TOP_TGT_LATE_RST passes in all nine builds on commit `0830774`, `verification/docs/VERIFICATION_REPORT_2026-12-29.md`. |
+| Status | Closed |
 
 ### BUG-052 A command overtakes the CTRL value it depends on and is flushed
 
@@ -100,11 +100,11 @@ BUG-001 to BUG-050 are the numbers of the bugs of 017_QSPI_Controller, whose fix
 | Severity | Medium: a legal command is refused; software can repeat it |
 | Proposed action | Fix RTL: the command waits until the serial domain has acknowledged the newest CTRL value (`rtl/m_ospi.sv`, commit `e86f1b6`). Test: TC_TOP_CMD_ORDER |
 | Conclusion | Inherited from 017_QSPI_Controller, where it has the same number. The fix is in the RTL and its test passes. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Fixed - awaiting regression |
+| Engineer Confirmation | Fix RTL |
+| Engineer | Nguyen Quan |
+| Date | 2026-12-29 |
+| Resolution | Commit `e86f1b6`. Before: TC_TOP_CMD_ORDER fails in all three builds, `verification/docs/VERIFICATION_REPORT_2026-12-24.md`. After: TC_TOP_CMD_ORDER passes in all nine builds on commit `0830774`, `verification/docs/VERIFICATION_REPORT_2026-12-29.md`. |
+| Status | Closed |
 
 ### BUG-053 AXI request accepted during the internal reset is never answered (OBUG-001)
 
@@ -129,11 +129,11 @@ BUG-001 to BUG-050 are the numbers of the bugs of 017_QSPI_Controller, whose fix
 | Severity | High: the bus manager hangs |
 | Proposed action | Fix RTL: both READY outputs are flops with reset value 0 (`rtl/m_ospi_axi_xip.sv`, commit `81563a8`). Test: TC_TOP_AXI_RST |
 | Conclusion | The fix is in the RTL and its test passes in all three builds. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Fixed - awaiting regression |
+| Engineer Confirmation | Fix RTL |
+| Engineer | Nguyen Quan |
+| Date | 2026-12-29 |
+| Resolution | Commit `81563a8`. Before: TC_TOP_AXI_RST reports 22 errors in each build, `verification/docs/VERIFICATION_REPORT_2026-12-24.md`. After: TC_TOP_AXI_RST passes in all nine builds on commit `0830774`, `verification/docs/VERIFICATION_REPORT_2026-12-29.md`. |
+| Status | Closed |
 
 ### BUG-054 APB transfer that starts during the internal reset hangs or loses a FIFO word (OBUG-002)
 
@@ -158,11 +158,11 @@ BUG-001 to BUG-050 are the numbers of the bugs of 017_QSPI_Controller, whose fix
 | Severity | High: the bus manager hangs, or data is lost without an error |
 | Proposed action | Fix RTL: a flop records the SETUP phase and the access waits for it (`rtl/m_ospi_apb_decode.sv`, commit `81563a8`). Test: TC_TOP_APB_RST |
 | Conclusion | The fix is in the RTL and its test passes in all three builds. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Fixed - awaiting regression |
+| Engineer Confirmation | Fix RTL |
+| Engineer | Nguyen Quan |
+| Date | 2026-12-29 |
+| Resolution | Commit `81563a8`. Before: TC_TOP_APB_RST reports 9 errors in the OSPI build, `verification/docs/VERIFICATION_REPORT_2026-12-24.md`. After: TC_TOP_APB_RST passes in all nine builds on commit `0830774`, `verification/docs/VERIFICATION_REPORT_2026-12-29.md`. |
+| Status | Closed |
 
 ### BUG-055 TEST-031 checks an injected error before the request has reached its checker
 
@@ -187,11 +187,11 @@ BUG-001 to BUG-050 are the numbers of the bugs of 017_QSPI_Controller, whose fix
 | Severity | Low: false failure, no effect on the design |
 | Proposed action | Fix setup: wait 6 cycles of each clock after the request, and state the software wait in the specification. Test: TEST-031 in configuration min |
 | Conclusion | The bench was wrong, not the RTL. The wait is in place and the test passes. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Fixed - awaiting regression |
+| Engineer Confirmation | Fix setup |
+| Engineer | Nguyen Quan |
+| Date | 2026-12-29 |
+| Resolution | Commit `790ae82`. Clean run: TEST-031 passes in 24 of 24 runs, `verification/docs/regression_m<mode>[_a<value>]_2026-12-29.txt`. |
+| Status | Closed |
 
 ### BUG-056 Pad checker and target host used signals inside the design
 
@@ -216,11 +216,11 @@ BUG-001 to BUG-050 are the numbers of the bugs of 017_QSPI_Controller, whose fix
 | Severity | Medium: a role defect could stay hidden; none was found with the corrected checker |
 | Proposed action | Fix setup: `verification/models/ospi_ref_model.sv` predicts the role from the bus and chip select pins, and the pad checker uses pins only. Test: TEST-008 with faulty copies of the RTL |
 | Conclusion | The models are now separate files without RTL and without internal signals. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Fixed - awaiting regression |
+| Engineer Confirmation | Fix setup |
+| Engineer | Nguyen Quan |
+| Date | 2026-12-29 |
+| Resolution | Commit `790ae82`. Clean run: TEST-008 passes in 45 of 45 runs, `verification/docs/regression_m<mode>[_a<value>]_2026-12-29.txt`. |
+| Status | Closed |
 
 ### BUG-057 TEST-025 expects a cleared lockstep alarm to stay 0 while the two copies still differ
 
@@ -245,11 +245,11 @@ BUG-001 to BUG-050 are the numbers of the bugs of 017_QSPI_Controller, whose fix
 | Severity | Low: false failure, no effect on the design |
 | Proposed action | Fix setup: after a clear in fail-stop the bit of the region with the injected fault may be 1; every other bit must be 0. State this in the specification. Test: TEST-025 in all configurations |
 | Conclusion | The RTL follows the specification. The bench was too strict; the clear itself is still checked by the cases whose fault is removed. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Fixed - awaiting regression |
+| Engineer Confirmation | Fix setup |
+| Engineer | Nguyen Quan |
+| Date | 2026-12-29 |
+| Resolution | Commit `790ae82`. Clean run: TEST-025 passes in 24 of 24 runs, `verification/docs/regression_m<mode>[_a<value>]_2026-12-29.txt`. |
+| Status | Closed |
 
 ### BUG-058 TEST-027 sets a watchdog limit that is shorter than a legal XIP read
 
@@ -274,11 +274,11 @@ BUG-001 to BUG-050 are the numbers of the bugs of 017_QSPI_Controller, whose fix
 | Severity | Low: false failure, no effect on the design |
 | Proposed action | Fix setup: calculate the limit from the length of the read and the clock periods. Test: TEST-027 in all configurations |
 | Conclusion | The watchdog works as specified. The limit of the bench was too short for this clock set. |
-| Engineer Confirmation | Pending |
-| Engineer |  |
-| Date |  |
-| Resolution |  |
-| Status | Fixed - awaiting regression |
+| Engineer Confirmation | Fix setup |
+| Engineer | Nguyen Quan |
+| Date | 2026-12-29 |
+| Resolution | Commit `790ae82`. Clean run: TEST-027 passes in 24 of 24 runs, `verification/docs/regression_m<mode>[_a<value>]_2026-12-29.txt`. |
+| Status | Closed |
 
 ## 4. Closing rules
 

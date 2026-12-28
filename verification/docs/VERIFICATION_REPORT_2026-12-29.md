@@ -10,7 +10,7 @@ RTL of specification version 1.5 (commit `0830774`): the logic of the top module
 - **Value 0 behaves like version 1.0.** Both ran side by side in 390 runs; all outputs were equal in each of 34 830 932 compared cycles. The version register is the only intended difference.
 - **The hierarchy change did not change the function.** The RTL is formally equivalent to commit `790ae82` in 27 of 27 builds, and every count in the table below equals the count of the earlier regression.
 
-This is not a sign-off, and no engineer has reviewed the tests yet.
+This is not a sign-off; see [Engineer review](#engineer-review) and [Not covered](#not-covered).
 
 ## Results
 
@@ -31,6 +31,16 @@ The builds ran from 2026-12-28 to 2026-12-29. The line of every run with its see
 ## Unchanged from the earlier report
 
 The bench is the same as in [VERIFICATION_REPORT_2026-12-26.md](VERIFICATION_REPORT_2026-12-26.md) (same sha256 in the regression files). The description of the safety tests, the before and after comparison with version 1.0, and the fault detection of the bench are in that report. The before and after comparison and the fault detection were not repeated on this RTL.
+
+## Engineer review
+
+| Item | Decision | Engineer | Date |
+|---|---|---|---|
+| Test results of this report | Approved | Nguyen Quan | 2026-12-29 |
+| BUG-051 to BUG-054, RTL defects | Confirmed, `Fix RTL`, closed | Nguyen Quan | 2026-12-29 |
+| BUG-055 to BUG-058, bench defects | Confirmed, `Fix setup`, closed | Nguyen Quan | 2026-12-29 |
+
+The approval is for the results. A review of each test source is not recorded, and no waveforms exist yet. The bugs are in [the bug report](../../bug_report/vlsit_ospi_controller_verification.md).
 
 ## Not covered
 

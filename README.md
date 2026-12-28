@@ -107,7 +107,7 @@ All duties are in specification section 18.3.
 | Safety analysis, estimate | Value 1 meets the ASIL B limits. Value 2 meets the ASIL D limits only with the clock monitor, reset monitor and LBIST of the SoC |
 | Code coverage, gate-level simulation, formal property proofs, sign-off tools | Not run |
 
-The failure rates in the safety analysis are placeholders, so its result is not evidence for certification. Bugs BUG-051 to BUG-058 wait for the confirmation of an engineer.
+The failure rates in the safety analysis are placeholders, so its result is not evidence for certification. Nguyen Quan approved the test results and confirmed BUG-051 to BUG-058 on 2026-12-29; all eight bugs are closed.
 
 ---
 
@@ -178,4 +178,4 @@ Danh sách đầy đủ nằm ở mục 18.3 của đặc tả.
 | Phân tích safety (ước tính) | Giá trị 1 đạt ngưỡng ASIL B. Giá trị 2 chỉ đạt ngưỡng ASIL D khi SoC có bộ giám sát clock, giám sát reset và LBIST |
 | Code coverage, mô phỏng mức cổng, chứng minh thuộc tính formal, công cụ sign-off | Chưa chạy |
 
-Tỉ lệ lỗi trong phân tích safety là số giữ chỗ, nên kết quả chưa phải bằng chứng để chứng nhận. Các lỗi BUG-051 đến BUG-058 đang chờ kỹ sư xác nhận.
+Tỉ lệ lỗi trong phân tích safety là số giữ chỗ, nên kết quả chưa phải bằng chứng để chứng nhận. Nguyen Quan đã duyệt kết quả test và xác nhận BUG-051 đến BUG-058 ngày 2026-12-29; cả tám lỗi đã đóng.

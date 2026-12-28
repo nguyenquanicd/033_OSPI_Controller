@@ -2484,7 +2484,7 @@ Test matrix (default configuration, reduced random part):
 - The held APB address of value 2 (`reg_apb_paddr`) has no mechanism; the RTL was not changed for it (REC-16 of the safety analysis).
 - The clock monitor, the reset monitor and the LBIST are outside the IP. The ASIL D limits are met only with them.
 - Failure rates are placeholders and diagnostic coverages are assumed values.
-- No code coverage, gate-level simulation, formal proof or sign-off tool was run. No engineer has reviewed the tests.
+- No code coverage, gate-level simulation, formal proof or sign-off tool was run. Nguyen Quan approved the test results of `verification/docs/VERIFICATION_REPORT_2026-12-29.md` on 2026-12-29.
 
 Completion: all items of plan version 2 are implemented, except the depth part of the timing goal.
 
