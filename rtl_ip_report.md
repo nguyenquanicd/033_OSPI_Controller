@@ -2482,7 +2482,7 @@ Test matrix (default configuration, reduced random part):
 **Remaining risks**
 
 - The held APB address of value 2 (`reg_apb_paddr`) is compared with the bus address since 2026-12-29 (REC-16). The comparison detects a fault but does not correct the access.
-- The clock monitor, the reset monitor and the LBIST are outside the IP. Fault injection of 2026-12-29 shows that value 2 does not meet the ASIL D limit for permanent faults, also with them: 97.4 % of 99 % (REC-17 to REC-20).
+- The clock monitor, the reset monitor and the LBIST are outside the IP. REC-17 to REC-20 changed value 2 on 2026-12-29 (`safety/RTL_CHANGE_REC17_REC20_2026-12-29.md`). With the duties of section 18.3 done by the SoC, value 2 reaches 99.04 % for permanent and 99.58 % for transient faults; the ASIL D limit is 99 %. **The margin for permanent faults is only 0.04 points:** without the SoC part the value is 98.68 %, and with 97 % instead of 99 % coverage of the lockstep it is also below the limit. The failure rates are placeholders, so this is an estimate and not evidence for certification.
 - Failure rates are placeholders. Diagnostic coverages are assumed values, corrected with the fault injection where it was worse.
 - Code coverage was measured for one build of nine. No gate-level simulation with delays, formal proof or sign-off tool was run. Nguyen Quan approved the test results of `verification/docs/VERIFICATION_REPORT_2026-12-29.md` on 2026-12-29.
 

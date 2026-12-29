@@ -1,6 +1,6 @@
 {
   "ip": "OSPI Controller",
-  "spec_revision": "1.6",
+  "spec_revision": "1.7",
   "rtl": [
     "rtl"
   ],
