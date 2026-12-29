@@ -78,6 +78,7 @@ m_ospi_fault.sv
 m_ospi_err_inj.sv
 m_ospi_dcls_serial.sv
 m_ospi_dcls_axi.sv
+m_ospi_event_chk.sv
 m_ospi_dcls_apb.sv
 csr/m_vlsit_csr_sync.sv
 csr/m_vlsit_csr_ospi.sv

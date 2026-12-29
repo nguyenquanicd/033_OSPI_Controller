@@ -20,7 +20,8 @@ module m_ospi_pad_mon #(
   // Parameter unit: bit
   parameter logic [31:0] PARA_IO_W = 32'd8,
   localparam logic [31:0] LPARA_ENG_W = PARA_NUM_CS + 32'd17,
-  localparam logic [31:0] LPARA_PADS_W = PARA_NUM_CS + 32'd1 + 32'd2 * PARA_IO_W
+  localparam logic [31:0] LPARA_PADS_W = PARA_NUM_CS + 32'd1 + 32'd2 * PARA_IO_W,
+  localparam logic [31:0] LPARA_SEL_W = 32'd3
 ) (
   // Controller clock and reset
   input  wire                    i_clk_serial,
@@ -36,6 +37,9 @@ module m_ospi_pad_mon #(
   input  wire  [PARA_NUM_CS-1:0] i_spi_cs_ctrl_n,
   input  wire  [PARA_IO_W-1:0]   i_spi_io_o,
   input  wire  [PARA_IO_W-1:0]   i_spi_io_oe,
+
+  // Target role as the pin mux selects it, synchronized to i_clk_serial
+  input  wire                    i_tgt_sel,
 
   // Compare window (a command runs and no fail-stop) and self-test
   input  wire                    i_busy,
@@ -54,6 +58,12 @@ module m_ospi_pad_mon #(
   logic reg_en;
   logic reg_bad;
   logic reg_bad_inj;
+  logic w_idle_diff;
+  logic reg_idle_en;
+  logic reg_idle_d1;
+  logic reg_idle_d2;
+  logic reg_idle_bad;
+  logic [LPARA_SEL_W-1:0] reg_sel_d;
 
   // Expected data and output enables of the pads that exist.
   assign w_exp_io = i_ddr_sel ? i_ddr_pads[8 +: PARA_IO_W] : i_sdr_pads[8 +: PARA_IO_W];
@@ -78,8 +88,33 @@ module m_ospi_pad_mon #(
     end
   end
 
+  // While no command runs, the clock, the chip selects and the output enables must still follow the
+  // engine flops. The data have no meaning then, because no output is enabled.
+  assign w_idle_diff = (reg_exp[LPARA_PADS_W-1 -: PARA_NUM_CS+32'd1] !=
+                        reg_pads[LPARA_PADS_W-1 -: PARA_NUM_CS+32'd1]) |
+                       (reg_exp[PARA_IO_W-1:0] != reg_pads[PARA_IO_W-1:0]);
+
+  // In the target role the pads belong to the target engine. Its select reaches this clock domain
+  // later than the pads change, so the result waits two cycles before the select decides on it,
+  // and it stays masked for the same time after the select has ended.
+  always_ff @(posedge i_clk_serial, negedge i_rst_n_serial) begin : p_ff_idle_mon
+    if (!i_rst_n_serial) begin
+      reg_idle_en <= 1'b0;
+      reg_idle_d1 <= 1'b0;
+      reg_idle_d2 <= 1'b0;
+      reg_idle_bad <= 1'b0;
+      reg_sel_d <= '0;
+    end else begin
+      reg_idle_en <= ~i_busy & ~i_fail;
+      reg_idle_d1 <= reg_idle_en & w_idle_diff;
+      reg_idle_d2 <= reg_idle_d1;
+      reg_idle_bad <= reg_idle_d2 & ~i_tgt_sel & ~(|reg_sel_d);
+      reg_sel_d <= {reg_sel_d[LPARA_SEL_W-2:0], i_tgt_sel};
+    end
+  end
+
   // Mismatch, and mismatch without an injected error.
-  assign o_alarm = reg_bad;
-  assign o_fatal = reg_bad & ~reg_bad_inj;
+  assign o_alarm = reg_bad | reg_idle_bad;
+  assign o_fatal = (reg_bad & ~reg_bad_inj) | reg_idle_bad;
 
 endmodule

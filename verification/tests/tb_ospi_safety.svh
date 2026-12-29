@@ -207,6 +207,19 @@
   `define FLOP(tag, sig, msk, bitn, what) begin fresh; fork : tag begin cmd(8'h0B, 0, 1, 3, 32'h100, 8, 64); #(200.0 * Tser); disable tag; end begin @(negedge cs_any); #(40.3 * Tser); `SEU(sig, msk) t_seu = $realtime; wait (dut.w_fail_serial === 1'b1); t_lat = $realtime - t_seu; #(50.0 * Tser); end join \
     `CHK(t_lat < 12.0 * Tser + 6.0 * (Tapb + Taxi), 1, {"reaction time, ", what}); psel = 0; penable = 0; #(4.0 * Tapb); alarm_is(1 << (bitn), 18'h20000, 1, what); stopped(what, 1 << (bitn)); end   // main logic and copy may stay different until the reset
   real t_seu, t_lat;
+`ifdef SAFE_D
+  // One flop fault in idle in a module of the APB region: alarm and fail-stop.
+  `define LSP(sig, msk, what) begin fresh; #(40.0 * Tapb); @(posedge clk_apb); #0.1; `SEU(sig, msk) alarm_is(1 << B_DAPB, 0, 1, what); stopped(what); end
+  // An event of only one crossing: alarm of the APB region within three slots of 256 cycles, no fail-stop, one report only.
+  `define EVT1(sig, what) begin fresh; #(40.0 * Tapb); alarm_ok = 1; @(posedge clk_apb); #0.1; `SEU(sig, 1) #(780.0 * Tapb); alarm_is(1 << B_DAPB, 0, 0, what); wr(A_RAW, 15); alarm_clear(0, what); #(780.0 * Tapb); rd_chk(A_ALM, 0, {what, ": status later"}); ind_read(R_DONE, {what, ": command after the event"}); end
+  integer n_ev;
+  // An event that the main crossing loses.
+  `define EVL(b) begin fresh; #(40.0 * Tapb); force `EVB(b).reg_event_pulse = 1'b0; ev_src(1 << b, 20); #(780.0 * Tapb); release `EVB(b).reg_event_pulse; ev_free; alarm_is(1 << B_DAPB, 0, 0, "lost event"); rd_chk(A_RAW, 0, "cause of a lost event"); alarm_clear(0, "lost event"); end
+  `define EVB(b) dut.u_ctrl_event_sync.u_vlsit_event_sync.gen_event[b]
+  task ev_free; begin release dut.u_ctrl_event_sync.i_event_src; release `DAL.u_ctrl_event_sync_dup.i_event_src; end endtask
+  // Pulses of the engine side of both crossings.
+  task ev_src(input [2:0] b, input integer gap); begin @(posedge clk_ser); #0.1; force dut.u_ctrl_event_sync.i_event_src = b; force `DAL.u_ctrl_event_sync_dup.i_event_src = b; @(posedge clk_ser); #0.1; force dut.u_ctrl_event_sync.i_event_src = 3'd0; force `DAL.u_ctrl_event_sync_dup.i_event_src = 3'd0; repeat (gap) @(posedge clk_ser); end endtask
+`endif
   // ---------------------------------------------------------------- TEST-025 Lockstep regions
   // Priority   : high: main mechanism against faults of the engines
   // Purpose    : each compared output and state faults in both copies raise the alarm and stop the IP
@@ -221,6 +234,9 @@
   //              C4 CS high and all drivers off within the time of section 18.2
   //              C5 reads give SLVERR and commands fl_err until reset
   //              C6 after reset reads and commands are right
+  //              C7 target 2: flops of the FIFO strobe, interrupt and send modules, as C2 to C6; C1 covers the status logic
+  //              C8 target 2: an added or a lost controller event gives one alarm without fail-stop; any train of events
+  //                 without a fault gives none
   // Outcome    : each fault is reported by SM-06, SM-10A or SM-10B
   // Defect     : an output outside the compare; copy shares a flop with the main logic
   // Oracle     : constants from section 18 and independent flash model (MDL-01) and reference image (MDL-03)
@@ -240,6 +256,14 @@
     fresh; #(40.0 * Tapb); `SWEEP(`DAL.u_dcls_apb.u_dcls_cmp.i_main_out, $bits(`DAL.u_dcls_apb.u_dcls_cmp.i_main_out), clk_apb, `DAL.u_dcls_apb.o_alarm, "APB region")
     alarm_is(1 << B_DAPB, 0, 1, "APB region outputs"); stopped("APB region outputs");
     `FLOP(op4, dut.u_indirect.o_busy, 1, B_DAPB, "indirect state")
+    `LSP(dut.u_fifo_strobe.reg_tx_push_data, bitm(rnd(0, 31)), "TX push data") `LSP(dut.u_irq.reg_tgt_err_tgl_d, bitm(rnd(0, 1)), "interrupt edge flop")
+    `LSP(dut.u_cfg_send.reg_cfg_sent, bitm(rnd(0, 118)), "sent configuration") `LSP(dut.u_cfg_send.reg_ctrl_sent, bitm(rnd(0, 2)), "sent control bundle")
+    `EVT1(dut.u_ctrl_event_sync.u_vlsit_event_sync.gen_event[0].reg_req_seen, "added tx_err event") `EVT1(dut.u_ctrl_event_sync.u_vlsit_event_sync.gen_event[1].reg_req_seen, "added rx_err event")
+    `EVT1(dut.u_ctrl_event_sync.u_vlsit_event_sync.gen_event[2].reg_req_seen, "added fl_err event") `EVT1(`DAL.u_ctrl_event_sync_dup.u_vlsit_event_sync.gen_event[1].reg_req_seen, "event of the second crossing")
+    `EVL(0) `EVL(1) `EVL(2)
+    // Trains with every distance, also pulses that the crossings merge.
+    fresh; #(40.0 * Tapb); alarm_ok = 0; #1; for (n_ev = 0; n_ev < 600; n_ev = n_ev + 1) ev_src(rnd(1, 7), (n_ev < 300) ? rnd(0, 12) : rnd(0, 90)); ev_free; #(1100.0 * Tapb);
+    rd_chk(A_ALM, 0, "status after event trains"); wr(A_RAW, 15); alarm_ok = 1; ind_read(R_DONE, "command after event trains");
 `endif
   end endtask
 
@@ -326,6 +350,10 @@
   integer n_rb;
   `define FLIP(f) for (n_rb = 0; n_rb < $bits(`R(f)); n_rb = n_rb + 1) begin @(posedge clk_apb); #0.1; `SEU(`R(f), bitm(n_rb)) seen = 0; repeat (3) begin @(posedge clk_apb); #0.1; if (dut.gen_safe.u_csr_guard.o_alarm) seen = 1; end \
     `CHK(seen, 1, "flip of a register bit"); `SEU(`R(f), bitm(n_rb)) repeat (3) @(posedge clk_apb); `CHK(dut.gen_safe.u_csr_guard.o_alarm, 0, "guard after the repair"); end
+`ifdef SAFE_D
+  // One wrong bit in the read data of the register block during a read of address a.
+  task rd_flip(input [15:0] a, input integer b); reg [31:0] v; begin fork rd(a, v); begin @(posedge dut.w_csr_pready); #0.1; `SEU(dut.u_csr_ospi.reg_rdata, bitm(b)) end join end endtask
+`endif
   // ---------------------------------------------------------------- TEST-028 Register faults
   // Priority   : medium: one mechanism, exhaustive sweep
   // Purpose    : a flip of any writable register bit is found
@@ -340,6 +368,8 @@
   //              C4 only the CSR alarm, with fail-stop
   //              C5 stopped state until reset
   //              C6 reads and commands are right after reset
+  //              C7 target 2: a wrong bit in the read data of each register, a wrong read address, an answer at the
+  //                 wrong time and with the wrong kind, a flip of an interrupt cause and of the start bit, as C4 and C5
   // Outcome    : each fault is reported by SM-08 or SM-09
   // Defect     : a field missing in the parity or the copy
   // Oracle     : constant expected alarm
@@ -347,7 +377,7 @@
   // Waveform   : N/A, not one of the ten highest risks
   // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_028;
-    integer it; begin
+    integer it; reg [31:0] v; begin
       for (it = 0; it < 2; it = it + 1) begin
         fresh; alarm_ok = 0; #1; wr(A_CTRL, rnd32(0) & ~32'h1); wr(A_CLKDIV, rnd32(0)); wr(A_FRAME, rnd32(0)); wr(A_XIP_CFG, rnd32(0) & ~32'h1); wr(A_XIP_MODE, rnd32(0)); wr(A_CMD, rnd32(0) & 32'hFF_FFFF); wr(A_ADDR, rnd32(0)); wr(A_LEN, rnd32(0)); wr(A_IEN, rnd32(0));
         wr(A_CS, rnd32(0)); wr(A_OPEXT, rnd32(0)); wr(A_WAXI, rnd32(0)); wr(A_WAPB, rnd32(0)); wr(A_INJ, rnd32(0)); wr(A_RAW, 15); #(40.0 * Tapb); rd_chk(A_ALM, 0, "status after legal writes"); alarm_ok = 1;
@@ -357,6 +387,16 @@
         `FLIP(opext_xip_ext_en) `FLIP(opext_xip_ext) `FLIP(opext_cmd_ext_en) `FLIP(opext_cmd_ext) `FLIP(wdt_axi_limit) `FLIP(wdt_apb_limit)
         alarm_is(1 << B_CSR, 0, 1, "register faults");
       end
+`ifdef SAFE_D
+      for (it = 0; it < 26; it = it + 1) begin fresh; rd_flip(4 * it, rnd(0, 31)); alarm_is(1 << B_CSR, 0, 1, "read data of a register"); end
+      stopped("read data of a register");
+      // The register block reads another address than the bus asked for: 08h in place of 0Ch.
+      fresh; fork rd(A_XIP_CFG, v); begin @(posedge dut.u_csr_ospi.w_rd_en); #0.1; `SEU(dut.u_csr_ospi.reg_addr, 4) end join `CHK(v, 7, "data of the wrong address"); alarm_is(1 << B_CSR, 0, 1, "read address"); stopped("read address");
+      fresh; #(20.0 * Tapb); @(posedge clk_apb); #0.1; `SEU(dut.u_csr_ospi.g_sync_csr.reg_pready, 1) alarm_is(1 << B_CSR, 1 << B_DAPB, 1, "answer without an access"); stopped("answer without an access");
+      fresh; fork apb(0, A_ADDR, 0, 0); begin @(posedge dut.w_csr_pready); #0.1; `SEU(dut.u_csr_ospi.reg_slverr, 1) end join `CHK(last_err, 1, "false error response"); alarm_is(1 << B_CSR, 0, 1, "false error response"); stopped("false error response");
+      `define EVF(f) fresh; #(20.0 * Tapb); @(posedge clk_apb); #0.1; `SEU(`R(f), 1) alarm_is(1 << B_CSR, 0, 1, "event bit"); stopped("event bit");
+      `EVF(irq_raw_done) `EVF(irq_raw_tx_err) `EVF(irq_raw_rx_err) `EVF(irq_raw_fl_err) `EVF(cmd_start)
+`endif
       fresh; @(posedge clk_apb); #0.1; `SEU(`R(clkdiv_divisor), 4) alarm_is(1 << B_CSR, 0, 1, "register fault"); @(posedge clk_apb); #0.1; `SEU(`R(clkdiv_divisor), 4) stopped("register fault");
     end
   endtask
@@ -428,6 +468,7 @@
   // ---------------------------------------------------------------- helpers of TEST-030
 `ifdef SAFE_D
   `define PADF(sig, val, what) begin fresh; cmd(8'h0B, 0, 1, 3, 32'h100, 8, 64); @(negedge cs_any); #(30.3 * Tser); force sig = val; #(24.0 * Tser); `CHK(dut.w_fail_serial, 1, {"fail-stop, ", what}); release sig; alarm_is(1 << B_PAD, 0, 1, what); stopped(what); end
+  `define PADI(sig, val, what) begin fresh; #(40.0 * Tser); force sig = val; #(12.0 * Tser); `CHK(dut.w_fail_serial, 1, {"fail-stop, ", what}); release sig; alarm_is(1 << B_PAD, 0, 1, what); stopped(what); end
   // ---------------------------------------------------------------- TEST-030 Pad monitor
   // Priority   : high: logic behind the lockstep has no other check
   // Purpose    : stuck pads behind the pin multiplexer are found
@@ -442,6 +483,9 @@
   //              C4 pads released
   //              C5 reads and commands refused until reset
   //              C6 traffic is right after reset
+  //              C7 the same for SCLK, CS and the output enables while no command runs, within 12 serial cycles
+  //              C8 no alarm when an external frame starts right after the change to the target role or ends right
+  //                 before the change back
   // Outcome    : each fault is reported by SM-14
   // Defect     : a pad signal missing in the compare
   // Oracle     : constant expected alarm and independent flash model (MDL-01) and reference image (MDL-03)
@@ -452,6 +496,15 @@
     `PADF(`DAL.u_pad_mon.i_clk_spi_ctrl, 1'b1, "SCLK stuck at 1") `PADF(`DAL.u_pad_mon.i_clk_spi_ctrl, 1'b0, "SCLK stuck at 0") `PADF(`DAL.u_pad_mon.i_spi_cs_ctrl_n, {NCS{1'b1}}, "CS stuck at 1") `PADF(`DAL.u_pad_mon.i_spi_io_o[0], ~dut.w_sdr_pads[8], "IO0 inverted")
     `PADF(`DAL.u_pad_mon.i_spi_io_oe[0], 1'b0, "OE0 stuck at 0") `PADF(`DAL.u_pad_mon.i_spi_io_oe[1], 1'b1, "OE1 stuck at 1")
     if (NCS > 1) `PADF(`DAL.u_pad_mon.i_spi_cs_ctrl_n, {NCS{1'b0}}, "second chip select low")
+    `PADI(`DAL.u_pad_mon.i_clk_spi_ctrl, 1'b1, "SCLK in idle") `PADI(`DAL.u_pad_mon.i_spi_io_oe[0], 1'b1, "OE0 in idle") `PADI(`DAL.u_pad_mon.i_spi_io_oe[1], 1'b1, "OE1 in idle") `PADI(`DAL.u_pad_mon.i_spi_cs_ctrl_n, {NCS{1'b0}}, "CS in idle")
+    // Role changes with an external frame close to them; the serial clock domain sees the role later than the pads.
+    fresh; alarm_ok = 0; #1;
+    for (k = 0; k < 40; k = k + 1) begin
+      h_wl = 8; h_cpol = 0; h_cpha = 0; h_sclk = 0; h_tx[0] = 8'h77; host_on = 1; wr(A_FRAME, 7);
+      fork wr(A_CTRL, 3); begin wait (dut.w_tgt_en_cfg === 1'b1); #(0.05 * rnd(0, 80) * Tser); h_cs_n = 0; end join
+      #(rnd(0, 6) * Tser); h_cs_n = 1; #(12.0 * Tapb); host_on = 0; wr(A_CTRL, 1); #(rnd(0, 20) * Tser);
+    end
+    #(20.0 * (Tapb + Tser)); rd_chk(A_ALM, 0, "status after fast role changes"); alarm_ok = 1; wr(A_RAW, 15); fresh; ind_read(R_DONE, "command after fast role changes");
   end endtask
 `else
   task test_030; errors = errors; endtask

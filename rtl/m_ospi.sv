@@ -105,8 +105,8 @@ module m_ospi #(
   localparam logic [31:0] LPARA_AXI_IN_W = 32'd165 + 32'd2 * PARA_AXI_ID_W + PARA_AXI_ADDR_W,
   localparam logic [31:0] LPARA_AXI_OUT_W = 32'd171 + 32'd3 * PARA_AXI_ID_W + PARA_AXI_DATA_W +
                                              PARA_AXI_ADDR_W,
-  localparam logic [31:0] LPARA_APB_IN_W = 32'd272,
-  localparam logic [31:0] LPARA_APB_OUT_W = 32'd312,
+  localparam logic [31:0] LPARA_APB_IN_W = 32'd495,
+  localparam logic [31:0] LPARA_APB_OUT_W = 32'd412,
   localparam logic [31:0] LPARA_CTRL_EVENT_W = 32'd3,
   localparam logic [31:0] LPARA_TGT_ERR_W = 32'd2,
   localparam logic [31:0] LPARA_FIFO_DATA_W = 32'd32,
@@ -1926,6 +1926,7 @@ module m_ospi #(
 
       // ---------------------------------------------------------------- SM-08, SM-09: registers
       logic [447:0] w_guard_regs;
+      logic [319:0] w_guard_sts;
 
       // Register fields at their register positions, first register at the right.
       assign w_guard_regs = {
@@ -1949,8 +1950,24 @@ module m_ospi #(
         w_ospi_ctrl_en
       };
 
+      // Read values of the registers that hardware writes or that are constant, sts at the right.
+      assign w_guard_sts = {
+        30'd0, w_err_inj_refused, w_err_inj_armed,
+        14'd0, w_err_inj_sel,
+        16'd0, w_err_inj_key,
+        w_fail_apb, 13'd0, w_alm_sts,
+        4'd0, w_safe_mechanisms, 14'd0, PARA_ASIL_TARGET[1:0],
+        24'd0, LPARA_DATA_LANES[3:0], 1'b0, LPARA_DDR_EN[0], PARA_SPI_MODE[1:0],
+        LPARA_ID_CODE[15:0], LPARA_VER_MAJOR[7:0], LPARA_VER_MINOR[7:0],
+        28'd0, w_irq_sts,
+        28'd0, w_irq_raw,
+        24'd0, w_ospi_sts_err_code, w_ospi_sts_rx_empty, w_ospi_sts_rx_full, w_ospi_sts_tx_empty,
+        w_ospi_sts_tx_full, w_ospi_sts_busy
+      };
+
       m_ospi_csr_guard #(
-        .PARA_COPY (LPARA_GUARD_COPY)
+        .PARA_COPY     (LPARA_GUARD_COPY),
+        .PARA_RD_CHECK (LPARA_GUARD_COPY)
       ) u_csr_guard (
         .i_clk_apb   (i_clk_apb),
         .i_rst_n_apb (w_rst_n_apb),
@@ -1959,9 +1976,16 @@ module m_ospi #(
         .i_pwrite    (w_csr_pwrite),
         .i_paddr     (w_csr_paddr_map),
         .i_pwdata    (w_csr_pwdata),
+        .i_pstrb     (w_csr_pstrb),
         .i_pready    (w_csr_pready),
         .i_pslverr   (w_csr_pslverr),
+        .i_prdata    (w_csr_prdata),
         .i_regs      (w_guard_regs),
+        .i_sts_regs  (w_guard_sts),
+        .i_cmd_start (w_ospi_cmd_start),
+        .i_start_we  (w_ind_cmd_start_hw_we),
+        .i_start_data(w_ind_cmd_start_hw_data),
+        .i_irq_set   (w_irq_set),
         .i_inject    (w_inj_apb[4]),
         .o_alarm     (w_alarm_apb[4]),
         .o_fatal     (w_fatal_csr)
@@ -2061,6 +2085,13 @@ module m_ospi #(
 
         // Inputs and outputs of the region, in the order of the ports in m_ospi_dcls_apb.
         assign w_apb_in = {
+          i_apb_psel, w_ospi_ctrl_en, w_ctrl_tx_full, w_ctrl_tx_nonempty_apb, w_ctrl_rx_full_apb,
+          w_ctrl_rx_empty, w_ctrl_rx_data, w_tgt_tx_full, w_tgt_tx_nonempty_apb, w_tgt_rx_full_apb,
+          w_tgt_rx_empty, w_tgt_rx_data, w_rx_chk_valid, w_rx_chk_bad, w_ctrl_busy_apb,
+          w_xip_active_apb, w_ctrl_event_apb, w_tgt_err_tgl_apb, w_tgt_rx_partial_err,
+          w_tgt_frame_cfg_err, w_tgt_frame_done, w_safe_rx_err_apb, w_irq_inj, w_irq_raw, w_irq_en,
+          w_cfg_csr_bus, w_cfg_refresh, w_cfg_mbx_ready, w_ctrl_refresh, w_ctrl_mbx_ready,
+          w_ind_mbx_ready_apb,
           w_apb_psel, i_apb_penable, i_apb_pwrite, w_apb_paddr, i_apb_pwdata, i_apb_pstrb,
           i_apb_pprot, w_csr_pready, w_csr_prdata, w_csr_pslverr, w_apb_tx_full, w_apb_rx_empty,
           w_apb_rx_data, w_apb_rx_bad, w_ospi_ctrl_role, w_tgt_cs_active_apb, w_tgt_head_full,
@@ -2069,12 +2100,32 @@ module m_ospi #(
         };
         // Outputs of the main logic, in the port order of the region.
         assign w_apb_out = {
+          w_target_apb, w_tgt_word_len_ok_apb, w_frame_word_bits, w_apb_tx_full, w_ospi_sts_tx_empty,
+          w_ospi_sts_rx_full, w_apb_rx_empty, w_apb_rx_data, w_apb_rx_bad, w_ospi_sts_busy,
+          w_role_lock, w_irq_set, w_irq_sts, w_ospi_sts_err_code, o_int_ospi, w_ctrl_tx_push,
+          w_ctrl_rx_pop, w_tgt_tx_push, w_tgt_rx_pop, w_role_veto_event, w_tx_push_data,
+          w_cfg_mbx_valid, w_ctrl_mbx_valid, w_ind_cmd_ready_apb, w_ind_mbx_valid_apb,
           w_csr_psel, w_csr_penable, w_csr_pwrite, w_csr_paddr, w_csr_pwdata, w_csr_pstrb,
           w_csr_pprot, w_apb_tx_push, w_apb_tx_data, w_apb_rx_pop, w_apb_tgt_head_push,
           w_apb_tgt_head_data, w_role_veto, o_apb_pready, o_apb_prdata,
           o_apb_pslverr, w_ind_cmd_start_hw_we, w_ind_busy_apb, w_ind_done_event_apb,
           w_ind_err_event_apb, w_ind_cmd_valid_apb, w_ind_cmd_data_apb
         };
+
+        // Second crossing of the controller events. It has synchronizers, so it stays outside of
+        // the lockstep region, which gets the pulses of both crossings in the APB domain.
+        logic [LPARA_CTRL_EVENT_W-1:0] w_ctrl_event_dup;
+
+        m_ospi_event_sync #(
+          .PARA_EVENT_W (LPARA_CTRL_EVENT_W)
+        ) u_ctrl_event_sync_dup (
+          .i_clk_src   (i_clk_serial),
+          .i_rst_n_src (w_rst_n_serial),
+          .i_clk_dst   (i_clk_apb),
+          .i_rst_n_dst (w_rst_n_apb),
+          .i_event_src (w_ctrl_event_src),
+          .o_event_dst (w_ctrl_event_dup)
+        );
 
         m_ospi_dcls_apb u_dcls_apb (
           .i_clk_apb    (i_clk_apb),
@@ -2083,6 +2134,8 @@ module m_ospi #(
           .i_rst_n_scan (i_rst_n_scan),
           .i_in         (w_apb_in),
           .i_main_out   (w_apb_out),
+          .i_event_main (w_ctrl_event_apb),
+          .i_event_dup  (w_ctrl_event_dup),
           .i_inject     (w_inj_apb[2]),
           .o_alarm      (w_alarm_apb[2]),
           .o_fatal      (w_fatal_dcls_apb)
@@ -2142,7 +2195,19 @@ module m_ospi #(
           .o_alarm         (w_alarm_apb[5])
         );
 
-        // SM-14: pad monitor, active while an engine runs a command.
+        // SM-14: pad monitor. All pads are compared while an engine runs a command. The clock, the
+        // chip selects and the output enables are compared in idle too, except in the target role.
+        logic w_tgt_sel_serial;
+
+        m_ospi_sync_bus #(
+          .PARA_SYNC_W (32'd1)
+        ) u_tgt_sel_sync (
+          .i_clk_dst   (i_clk_serial),
+          .i_rst_n_dst (w_rst_n_serial),
+          .i_data_src  (w_tgt_en_cfg),
+          .o_data_dst  (w_tgt_sel_serial)
+        );
+
         m_ospi_pad_mon #(
           .PARA_NUM_CS (PARA_NUM_CS),
           .PARA_IO_W   (LPARA_IO_W)
@@ -2156,6 +2221,7 @@ module m_ospi #(
           .i_spi_cs_ctrl_n (o_spi_cs_ctrl_n),
           .i_spi_io_o      (o_spi_io_o),
           .i_spi_io_oe     (o_spi_io_oe),
+          .i_tgt_sel       (w_tgt_sel_serial),
           .i_busy          (w_eng_busy),
           .i_fail          (w_fail_serial),
           .i_inject        (w_inj_serial[6]),
