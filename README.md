@@ -57,9 +57,12 @@ A second parameter selects the safety mechanisms:
 | [rtl/m_ospi_ctrl_core.sv](rtl/m_ospi_ctrl_core.sv) | Selects the SDR or the 8D engine |
 | [rtl/m_ospi_ddr_engine.sv](rtl/m_ospi_ddr_engine.sv), [rtl/m_ospi_dqs_capture.sv](rtl/m_ospi_dqs_capture.sv) | 8D-8D-8D engine and strobe capture |
 | [safety/ospi_asil_b_safety_spec.md](safety/ospi_asil_b_safety_spec.md), [safety/ospi_asil_d_safety_spec.md](safety/ospi_asil_d_safety_spec.md) | Safety analysis of each target, with FMEDA workbook and diagrams |
+| [safety/FAULT_INJECTION_REPORT_2026-12-29.md](safety/FAULT_INJECTION_REPORT_2026-12-29.md) | Fault injection on the netlist of values 1 and 2 |
 | [sdc/m_ospi.sdc](sdc/m_ospi.sdc) | Constraints; set the period variables and `OSPI_SPI_MODE` first |
 | [syn/SYN_REPORT_2026-12-27.md](syn/SYN_REPORT_2026-12-27.md) | Timing and area estimate |
+| [verification/docs/dv_spec.md](verification/docs/dv_spec.md) | Design verification specification |
 | [verification/docs/VERIFICATION_REPORT_2026-12-29.md](verification/docs/VERIFICATION_REPORT_2026-12-29.md) | Test results |
+| [verification/docs/COVERAGE_REPORT_2026-12-29.md](verification/docs/COVERAGE_REPORT_2026-12-29.md) | Code coverage |
 | [spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md](spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md) | Bug list |
 
 The RTL also needs the sibling folders `000_Common` and `001_AsyncGrayFIFO`. Compile from `rtl/` with `filelist.f`. Define `VLSIT_SYNTHESIS` for synthesis.
@@ -102,12 +105,13 @@ All duties are in specification section 18.3.
 | Lint (Verilator) | 0 errors |
 | VLSIT rule check | 0 errors; the top module holds only connections and instances |
 | Formal equivalence of the hierarchy change of 2026-12-27 | Proven in 27 of 27 builds ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
-| Synthesis estimate, FreePDK45 | 600 MHz and the limit of 17 cells per path are met in 27 of 27 builds; worst path 1301 ps |
-| Area, mode 2, default | 94 984 / 164 153 / 200 056 µm² for value 0 / 1 / 2 |
-| Safety analysis, estimate | Value 1 meets the ASIL B limits. Value 2 meets the ASIL D limits only with the clock monitor, reset monitor and LBIST of the SoC |
-| Code coverage, gate-level simulation, formal property proofs, sign-off tools | Not run |
+| Synthesis estimate, FreePDK45 | 600 MHz and the limit of 17 cells per path are met in 27 of 27 builds; worst path 1318 ps |
+| Area, mode 2, default | 94 984 / 164 153 / 200 139 µm² for value 0 / 1 / 2 |
+| Safety analysis, estimate | Value 1 meets the ASIL B limits. **Value 2 does not meet the ASIL D limit for permanent faults: 97.4 % of 99 %**, also with the monitors and LBIST of the SoC. [Fault injection](safety/FAULT_INJECTION_REPORT_2026-12-29.md) found the weak points; the repair needs an RTL change |
+| Code coverage, mode 2 with value 2 | Line 98.8 %, expression 92.2 %, toggle 83.2 % |
+| Gate-level simulation with delays, formal property proofs, sign-off tools | Not run |
 
-The failure rates in the safety analysis are placeholders, so its result is not evidence for certification. Nguyen Quan approved the test results and confirmed BUG-051 to BUG-058 on 2026-12-29; all eight bugs are closed.
+The failure rates in the safety analysis are placeholders, so its result is not evidence for certification. Nguyen Quan approved the test results of specification 1.5 and confirmed BUG-051 to BUG-058 on 2026-12-29; all eight bugs are closed. The second run of value 2 for specification 1.6 passed and waits for approval.
 
 ---
 
@@ -173,9 +177,10 @@ Danh sách đầy đủ nằm ở mục 18.3 của đặc tả.
 | Lint (Verilator) | 0 lỗi |
 | Kiểm tra quy tắc VLSIT | 0 lỗi; module top chỉ còn kết nối và instance |
 | Chứng minh tương đương cho lần đổi cấu trúc 2026-12-27 | Đạt ở 27/27 cấu hình ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
-| Ước lượng tổng hợp, FreePDK45 | Đạt 600 MHz và giới hạn 17 cổng trên một đường ở 27/27 cấu hình; đường chậm nhất 1301 ps |
-| Diện tích, mode 2, cấu hình mặc định | 94 984 / 164 153 / 200 056 µm² cho giá trị 0 / 1 / 2 |
-| Phân tích safety (ước tính) | Giá trị 1 đạt ngưỡng ASIL B. Giá trị 2 chỉ đạt ngưỡng ASIL D khi SoC có bộ giám sát clock, giám sát reset và LBIST |
-| Code coverage, mô phỏng mức cổng, chứng minh thuộc tính formal, công cụ sign-off | Chưa chạy |
+| Ước lượng tổng hợp, FreePDK45 | Đạt 600 MHz và giới hạn 17 cổng trên một đường ở 27/27 cấu hình; đường chậm nhất 1318 ps |
+| Diện tích, mode 2, cấu hình mặc định | 94 984 / 164 153 / 200 139 µm² cho giá trị 0 / 1 / 2 |
+| Phân tích safety (ước tính) | Giá trị 1 đạt ngưỡng ASIL B. **Giá trị 2 không đạt ngưỡng ASIL D cho lỗi vĩnh viễn: 97,4 % so với 99 %**, kể cả khi SoC có đủ bộ giám sát và LBIST. [Tiêm lỗi](safety/FAULT_INJECTION_REPORT_2026-12-29.md) đã chỉ ra các điểm yếu; muốn khắc phục phải sửa RTL |
+| Code coverage, mode 2 với giá trị 2 | Dòng lệnh 98,8 %, biểu thức 92,2 %, toggle 83,2 % |
+| Mô phỏng mức cổng có trễ, chứng minh thuộc tính formal, công cụ sign-off | Chưa chạy |
 
-Tỉ lệ lỗi trong phân tích safety là số giữ chỗ, nên kết quả chưa phải bằng chứng để chứng nhận. Nguyen Quan đã duyệt kết quả test và xác nhận BUG-051 đến BUG-058 ngày 2026-12-29; cả tám lỗi đã đóng.
+Tỉ lệ lỗi trong phân tích safety là số giữ chỗ, nên kết quả chưa phải bằng chứng để chứng nhận. Nguyen Quan đã duyệt kết quả test của đặc tả 1.5 và xác nhận BUG-051 đến BUG-058 ngày 2026-12-29; cả tám lỗi đã đóng. Lượt chạy lại giá trị 2 cho đặc tả 1.6 đã đạt và đang chờ duyệt.

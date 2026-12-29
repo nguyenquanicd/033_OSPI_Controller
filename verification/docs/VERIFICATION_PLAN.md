@@ -48,4 +48,4 @@ Seeds are fixed per run and printed; `-s <offset>` gives another random set.
 
 ## Not planned here
 
-Code coverage, gate-level simulation, formal proofs, commercial CDC/RDC runs, and tests with a vendor model or real flash.
+Gate-level simulation with delays, formal proofs, commercial CDC/RDC runs, and tests with a vendor model or real flash.

@@ -32,6 +32,23 @@ The builds ran from 2026-12-28 to 2026-12-29. The line of every run with its see
 
 The bench is the same as in [VERIFICATION_REPORT_2026-12-26.md](VERIFICATION_REPORT_2026-12-26.md) (same sha256 in the regression files). The description of the safety tests, the before and after comparison with version 1.0, and the fault detection of the bench are in that report. The before and after comparison and the fault detection were not repeated on this RTL.
 
+## Update: comparison of the held APB address
+
+After the results above, one module of value 2 changed (`m_ospi_bus_code_apb`, commit `06a7d34`). Values 0 and 1 do not contain this module, so their results stay valid. The builds of value 2 were run again:
+
+| Mode | Value | Runs | Failed | Checks | Coverage bins hit | AXI read beats | APB transfers | SPI commands |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 2 | 189 | 0 | 997 383 | 949 of 949 | 21 767 | 415 303 | 10 259 |
+| 1 | 2 | 175 | 0 | 774 103 | 875 of 875 | 17 789 | 309 184 | 6 876 |
+| 0 | 2 | 170 | 0 | 710 030 | 755 of 755 | 14 821 | 280 758 | 5 771 |
+
+- Specification tests: PASS, 534 runs, 0 failed, no empty coverage bin, no checker violation, no false alarm. Logs: `regression_m<mode>_a2_2026-12-29_rec16.txt`.
+- Tests of the inherited fixes: PASS, 48 of 48 in each mode.
+- TEST-029 has new checks for this function. They fail on the RTL before the change and pass on the present RTL.
+- Timing: PASS in the nine builds of value 2, see [the synthesis report](../../syn/SYN_REPORT_2026-12-29.md).
+
+This update has no engineer review yet.
+
 ## Engineer review
 
 | Item | Decision | Engineer | Date |
@@ -40,13 +57,13 @@ The bench is the same as in [VERIFICATION_REPORT_2026-12-26.md](VERIFICATION_REP
 | BUG-051 to BUG-054, RTL defects | Confirmed, `Fix RTL`, closed | Nguyen Quan | 2026-12-29 |
 | BUG-055 to BUG-058, bench defects | Confirmed, `Fix setup`, closed | Nguyen Quan | 2026-12-29 |
 
-The approval is for the results. A review of each test source is not recorded, and no waveforms exist yet. The bugs are in [the bug report](../../bug_report/vlsit_ospi_controller_verification.md).
+The approval is for the results of the first table. A review of each test source is not recorded. The ten [waveforms](../waves/README.md) were made after the approval and have no engineer review. The bugs are in [the bug report](../../bug_report/vlsit_ospi_controller_verification.md).
 
 ## Not covered
 
-- Commercial simulator, code coverage, gate-level simulation, formal property proofs, commercial CDC and RDC tools, sign-off STA.
+- Commercial simulator, code coverage of the builds other than mode 2 with value 2 ([report](COVERAGE_REPORT_2026-12-29.md)), gate-level simulation with delays, formal property proofs, commercial CDC and RDC tools, sign-off STA.
 - Vendor flash model or real flash. The flash model was written for this bench from the format rules of the specification.
-- Large-scale fault injection for the diagnostic coverage.
+- Fault injection for the diagnostic coverage was done on the netlist, outside this bench: [report](../../safety/FAULT_INJECTION_REPORT_2026-12-29.md).
 - The clock monitor, the reset monitor and the LBIST: they are outside the IP and belong to the SoC.
-- The held APB address of value 2 (`reg_apb_paddr`) has no mechanism; see REC-16 of the safety analysis.
-- A design verification specification, test headers with five checks each, and waveforms of the ten priority tests are not written yet.
+- 8D transfers of 255 bytes and more and a clock divider of 257 have no test in the suite. A trial outside the suite found no error.
+- An engineer review of [dv_spec.md](dv_spec.md), of the test sources and of the waveforms.

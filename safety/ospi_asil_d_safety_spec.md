@@ -2,22 +2,23 @@
 
 | Item | Value |
 |---|---|
-| Version / date | 0.3 / 2026-12-27 |
+| Version / date | 0.4 / 2026-12-29 |
 | Target | ASIL D |
-| Source specification | 033_OSPI_Controller specification 1.5 and the RTL of this version. Version 0.3 changes only the names and lines of the hierarchy; the sizes are those of version 0.2, because each build is formally equivalent to it |
+| Source specification | 033_OSPI_Controller specification 1.6 and the RTL of this version |
 | Development | Safety Element out of Context (SEooC) |
 | Selected configuration | CFG-4 ASIL D set |
-| Result | PASS (estimate), score 94.3 |
+| Result | FAIL (estimate), score 75.9 |
 | Credited mechanisms at integration | SM-15, SM-16, SM-17 |
 | Evidence level | ESTIMATE |
 | Diagrams | ospi_asil_d_safety.drawio |
 | FMEDA workbook | ospi_asil_d_fmeda.xlsx |
+| Safety manual | ospi_asil_d_safety_manual.md |
 
 > This document supports an ISO 26262:2018 safety case. It is not a certificate, a confirmation review or a functional safety assessment. Failure rates or coverages are assumptions, so the verdict compares configurations and is not sign-off evidence.
 
 ## Tóm tắt tiếng Việt (Vietnamese summary)
 
-**Kết quả (ước tính, chưa phải bằng chứng sign-off):** RTL với `PARA_ASIL_TARGET` = 2 qua các ngưỡng ASIL D **chỉ khi SoC có đủ phần việc bên ngoài** (CFG-4): SPFM 99,2 % (lỗi vĩnh viễn) và 99,7 % (lỗi thoáng qua). Khi thiếu phần đó (CFG-4N), SPFM lỗi vĩnh viễn là 98,8 %, **không đạt** ngưỡng 99 %.
+**Kết quả (ước tính, chưa phải bằng chứng sign-off): không đạt ASIL D.** Với RTL có `PARA_ASIL_TARGET` = 2 và SoC làm đủ phần việc bên ngoài (CFG-4), SPFM lỗi vĩnh viễn là 97,4 %, dưới ngưỡng 99 %. SPFM lỗi thoáng qua là 99,4 %, đạt ngưỡng. Bản 0.3 ghi 99,2 %, vì một số độ bao phủ khi đó là giả định. Tiêm lỗi ngày 2026-12-29 cho thấy các giả định đó sai.
 
 **Việc bắt buộc của người tích hợp SoC:** bộ giám sát clock (SM-15), bộ giám sát reset (SM-16) và LBIST khi khởi động (SM-17) **nằm ngoài IP**, nhưng được tính vào điểm của CFG-3 và CFG-4. SoC phải tự làm các phần này theo mục 2. Nếu thiếu, độ bao phủ của lockstep cũng không còn cơ sở, vì một lỗi clock hoặc reset có thể làm sai cả hai bản.
 
@@ -27,16 +28,16 @@
 
 **Rủi ro chính:**
 
-1. Tỉ lệ lỗi là số giữ chỗ, độ bao phủ lấy từ tài liệu và lập luận. Cần dữ liệu của nhà máy và tiêm lỗi diện rộng.
-2. Biên hẹp: nếu chỉ tính logic chức năng, SPFM lỗi vĩnh viễn là 98,5 %, dưới ngưỡng 99 % (mục 8).
-3. Diện tích tăng khoảng 81 % theo cách đo từng khối.
-4. Địa chỉ APB được giữ trong một thanh ghi sau bước kiểm tra mã, và chưa có cơ chế nào giám sát thanh ghi này. Khi thêm REC-16, SPFM lỗi vĩnh viễn thành 99,3 % và cấu hình thiếu phần SoC cũng đạt 99,0 %.
+1. Lỗi trong đường đọc và ghi thanh ghi, xung ghi TX, logic trạng thái và ngắt, và pin mux có thể ra chân mà không có cảnh báo. Khi làm REC-17 đến REC-20, SPFM lỗi vĩnh viễn ước tính là 99,3 % tính chung các mục tiêu, và 98,9 % nếu thiếu phần của SoC. Việc này cần sửa RTL và tiêm lỗi lại.
+2. Tỉ lệ lỗi là số giữ chỗ. Cần dữ liệu của nhà máy.
+3. Nếu chỉ tính logic chức năng, SPFM lỗi vĩnh viễn là 95,2 % (mục 8).
+4. Diện tích tăng khoảng 81 % theo cách đo từng khối, chưa tính các khuyến nghị mới.
 
 ## 1. Scope and element description
 
 The element is the OSPI controller with `PARA_SPI_MODE` 2 and a 16 MiB XIP window. The target role is excluded (AOU-02).
 
-Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration. It is in the RTL and in the specification 1.5. The analysis is made on the build with value 2.
+Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration. It is in the RTL and in the specification 1.6. The analysis is made on the build with value 2.
 
 | Value | Set | Configuration here |
 |---|---|---|
@@ -296,6 +297,31 @@ The injection of SM-06, SM-10A and SM-10B inverts one compared bit; the LBIST co
 | SM-16 | External reset monitor | AOU-05 | The IP has no reset monitor. The SoC monitors i_rst_n_apb, i_rst_n_axi and i_rst_n_serial and the three synchronised resets, which the IP brings out as observation outputs when PARA_ASIL_TARGET is 1 or 2. A reset that is active without a request, or stays inactive after a request, raises an alarm within 1 ms that does not pass through the IP. It covers at least 90 % of the reset faults, and the SoC tests it at each power-up. Without this monitor the integrator must use the score of CFG-3N or CFG-4N. |
 | SM-17 | External start-up LBIST | AOU-06 | The SoC runs LBIST on the IP at each power-up before the first access, with a stuck-at coverage of at least 90 % and within 100 ms. The software then injects one error into each checker and reads the alarm back (HSR-16). |
 
+### Evidence of the coverage
+
+A mechanism that runs only at start-up or on demand gets no credit for transient faults.
+
+| ID | Name | Runs | DC permanent | DC transient | DC latent | Method | Formula or basis | Campaigns | Confidence |
+|---|---|---|---|---|---|---|---|---|---|
+| SM-01 | DQS timeout | not stated | 60.00 % | 60.00 % | 60.00 % | not stated | low: sees a missing strobe, not wrong data; a detected fault latches an alarm or error, so it is not latent | - | assumed |
+| SM-02 | XIP short read check | not stated | 60.00 % | 60.00 % | 60.00 % | not stated | low: sees missing bytes before the response FIFO only; a detected fault latches an alarm or error, so it is not latent | - | assumed |
+| SM-03 | Command legality check | not stated | 10.00 % | 10.00 % | 10.00 % | not stated | about 15 of the 147 command bits can become illegal, so 10 %; a detected fault latches an alarm or error, so it is not latent | - | assumed |
+| SM-04 | Word EDC with sequence | not stated | 99.00 % | 99.00 % | 99.00 % | not stated | ISO 26262-5 Annex D, information redundancy: high; the count finds lost, repeated and swapped words; a detected fault latches an alarm or error, so it is not latent | FI-01, FI-09 | literature |
+| SM-05 | Command and configuration CRC | not stated | 99.00 % | 99.00 % | 99.00 % | not stated | ISO 26262-5 Annex D, information redundancy: high; a detected fault latches an alarm or error, so it is not latent | FI-02 | literature |
+| SM-06 | Serial domain lockstep (DCLS) | not stated | 99.00 % | 99.00 % | 99.00 % | not stated | ISO 26262-5 Annex D, hardware redundancy: high; a detected fault latches an alarm or error, so it is not latent | FI-03 | literature |
+| SM-07 | Transaction watchdogs | not stated | 90.00 % | 90.00 % | 90.00 % | not stated | ISO 26262-5 Annex D, time monitoring: medium; a detected fault latches an alarm or error, so it is not latent | FI-07 | literature |
+| SM-08 | CSR parity | not stated | 60.00 % | 60.00 % | 60.00 % | not stated | ISO 26262-5 Annex D, one-bit redundancy: low; a detected fault latches an alarm or error, so it is not latent | - | literature |
+| SM-09 | CSR shadow copy | not stated | 99.00 % | 99.00 % | 99.00 % | not stated | ISO 26262-5 Annex D, block replication: high; a detected fault latches an alarm or error, so it is not latent | FI-06 | literature |
+| SM-10A | AXI domain lockstep (DCLS) | not stated | 99.00 % | 99.00 % | 99.00 % | not stated | ISO 26262-5 Annex D, hardware redundancy: high; a detected fault latches an alarm or error, so it is not latent | FI-04 | literature |
+| SM-10B | APB domain lockstep (DCLS) | not stated | 99.00 % | 99.00 % | 99.00 % | not stated | ISO 26262-5 Annex D, hardware redundancy: high; a detected fault latches an alarm or error, so it is not latent | - | literature |
+| SM-11 | Bus EDC | not stated | 99.00 % | 99.00 % | 99.00 % | not stated | ISO 26262-5 Annex D, information redundancy: high; a detected fault latches an alarm or error, so it is not latent | - | literature |
+| SM-12 | Alarm collector with self-test | not stated | 0.00 % | 0.00 % | 90.00 % | not stated | one injection for each checker and alarm | - | assumed |
+| SM-13 | Duplicate capture | not stated | 99.00 % | 99.00 % | 99.00 % | not stated | ISO 26262-5 Annex D, hardware redundancy: high; a detected fault latches an alarm or error, so it is not latent | FI-05 | literature |
+| SM-14 | Pad output monitor | not stated | 90.00 % | 90.00 % | 90.00 % | not stated | ISO 26262-5 Annex D, monitored outputs: medium here, because it works only while a command runs; a detected fault latches an alarm or error, so it is not latent | - | literature |
+| SM-15 | External clock monitor | not stated | 90.00 % | 90.00 % | 90.00 % | not stated | ISO 26262-5 Annex D, clock monitoring: medium; a detected fault latches an alarm or error, so it is not latent | FI-08 | literature |
+| SM-16 | External reset monitor | not stated | 90.00 % | 90.00 % | 90.00 % | not stated | ISO 26262-5 Annex D, reset monitoring: medium; a detected fault latches an alarm or error, so it is not latent | - | literature |
+| SM-17 | External start-up LBIST | not stated | 0.00 % | 0.00 % | 90.00 % | not stated | stuck-at coverage target of the test insertion | - | assumed |
+
 ### Error injection for software tests in silicon
 
 Software uses these controls on the real chip to prove that each mechanism still detects an error and that its alarm arrives. Scope `detector`: the error enters before the check. Scope `alarm`: only the alarm is forced, so the detector stays untested.
@@ -353,7 +379,7 @@ Software test sequence, for each row: bring the element into the state that the 
 | SM-09 | CSR shadow copy | implemented | m_ospi.sv:1954, m_ospi_csr_guard.sv:133 |  |
 | SM-10A | AXI domain lockstep (DCLS) | implemented | m_ospi.sv:2039, m_ospi_dcls_cmp.sv:65 |  |
 | SM-10B | APB domain lockstep (DCLS) | implemented | m_ospi.sv:2079, m_ospi_dcls_cmp.sv:65 |  |
-| SM-11 | Bus EDC | implemented | m_ospi_bus_code_axi.sv:81, m_ospi_bus_code_apb.sv:134, m_ospi_bus_code_apb.sv:130, m_ospi_bus_code_axi.sv:73 | the ends in the bus managers are built by the SoC (AOU-10) |
+| SM-11 | Bus EDC | implemented | m_ospi_bus_code_axi.sv:81, m_ospi_bus_code_apb.sv:136, m_ospi_bus_code_apb.sv:132, m_ospi_bus_code_axi.sv:73, m_ospi_bus_code_apb.sv:175 | the ends in the bus managers are built by the SoC (AOU-10) |
 | SM-12 | Alarm collector with self-test | implemented | m_ospi.sv:2187, m_ospi.sv:2223, m_ospi_fault.sv:192 |  |
 | SM-13 | Duplicate capture | implemented | m_ospi.sv:1975, m_ospi_capture_dup.sv:105 |  |
 | SM-14 | Pad output monitor | implemented | m_ospi.sv:2149, m_ospi_pad_mon.sv:63 |  |
@@ -438,9 +464,9 @@ Software test sequence, for each row: bring the element into the state that the 
 
 | Block | State | Protected by | Failure modes without a mechanism |
 |---|---|---|---|
-| m_ospi/glue modules of m_ospi | partly covered | SM-04, SM-05, SM-07, SM-14 | FM-011, FM-012 |
+| m_ospi/glue modules of m_ospi | partly covered | SM-04, SM-05, SM-07, SM-11, SM-14 | FM-003, FM-004, FM-187 |
 | m_ospi/u_apb_decode | covered | SM-10B, SM-11 | - |
-| m_ospi/u_csr_ospi | covered | SM-09, SM-11 | - |
+| m_ospi/u_csr_ospi | partly covered | SM-09 | FM-019, FM-020 |
 | m_ospi/u_indirect | covered | SM-03, SM-05, SM-07, SM-10B | - |
 | m_ospi/u_indirect_rsp | covered | SM-06, SM-07 | - |
 | m_ospi/u_axi_xip | covered | SM-03, SM-07, SM-10A, SM-11 | - |
@@ -448,8 +474,8 @@ Software test sequence, for each row: bring the element into the state that the 
 | m_ospi/u_xip_serial | covered | SM-02, SM-06 | - |
 | m_ospi/u_arb | covered | SM-03, SM-06, SM-07 | - |
 | m_ospi/u_rst_sync | covered | SM-07, SM-16 | - |
-| m_ospi/u_pin_mux | covered | SM-14 | - |
-| m_ospi/u_ctrl_event_sync | NOT covered | - | FM-059, FM-060 |
+| m_ospi/u_pin_mux | partly covered | SM-14 | FM-185 |
+| m_ospi/u_ctrl_event_sync | NOT covered | - | FM-059, FM-060, FM-183, FM-188 |
 | m_ospi/u_ctrl_tx_fifo/u_afifo_wr | covered | SM-04, SM-07 | - |
 | m_ospi/u_ctrl_tx_fifo/u_mem | covered | SM-04 | - |
 | m_ospi/u_ctrl_tx_fifo/u_afifo_rd | covered | SM-04, SM-07 | - |
@@ -462,11 +488,11 @@ Software test sequence, for each row: bring the element into the state that the 
 | m_ospi/u_cdc/u_xip_rsp_fifo/u_mem | covered | SM-04 | - |
 | m_ospi/u_cdc/u_xip_rsp_fifo/u_afifo_rd | covered | SM-04, SM-07 | - |
 | m_ospi/u_cdc/u_xip_rsp_fifo/own logic, level flags | covered | SM-04 | - |
-| m_ospi/u_cfg_mailbox_axi | covered | SM-03, SM-05, SM-07 | - |
-| m_ospi/u_ctrl_mailbox_serial | covered | SM-03, SM-05, SM-07 | - |
-| m_ospi/u_cdc/u_indirect_cmd_mailbox | covered | SM-03, SM-05, SM-07 | - |
-| m_ospi/u_cdc/u_xip_req_mailbox | covered | SM-03, SM-05, SM-07 | - |
-| m_ospi/u_cdc/u_indirect_rsp_mailbox | covered | SM-05, SM-07 | - |
+| m_ospi/u_cfg_mailbox_axi | partly covered | SM-03, SM-05, SM-07 | FM-190 |
+| m_ospi/u_ctrl_mailbox_serial | partly covered | SM-03, SM-05, SM-07 | FM-191 |
+| m_ospi/u_cdc/u_indirect_cmd_mailbox | partly covered | SM-03, SM-05, SM-07 | FM-192 |
+| m_ospi/u_cdc/u_xip_req_mailbox | partly covered | SM-03, SM-05, SM-07 | FM-193 |
+| m_ospi/u_cdc/u_indirect_rsp_mailbox | partly covered | SM-05, SM-07 | FM-194 |
 | m_ospi/u_ctrl_core/own logic of u_ctrl_core | covered | SM-14 | - |
 | m_ospi/u_ctrl_core/u_controller_engine | covered | SM-06 | - |
 | m_ospi/u_ctrl_core/u_sdr_sampler | covered | SM-13 | - |
@@ -587,35 +613,49 @@ Software test sequence, for each row: bring the element into the state that the 
 
 ## 7. Dependent failure analysis
 
-| ID | Initiator | Elements | Coupling mechanism | Measure | Residual |
-|---|---|---|---|---|---|
-| DFI-01 | Common clock | each lockstep pair SM-06, SM-10A, SM-10B; both captures of SM-13 | one clock for main and copy | copy runs 2 cycles late; external clock monitor SM-15 (AOU-04) | low with SM-15, open without it |
-| DFI-02 | Common reset | each lockstep pair | one synchronised reset for both | the reset of the copy comes 2 cycles after the reset of the main logic from two extra flops in m_ospi_dcls_cmp; external reset monitor SM-16 (AOU-05) | low with SM-16, open without it |
-| DFI-03 | Common supply and temperature | each lockstep pair | one supply domain | 2 cycle offset; supply and temperature monitor in the SoC (AOU-07) | to be confirmed by the integrator |
-| DFI-04 | Placement | each lockstep pair; both captures of SM-13 | adjacent cells, shared routing | separate regions in the floorplan | to be verified in layout |
-| DFI-05 | Shared input value | each lockstep pair | both copies use the same synchronised value | each such value carries its own code (SM-04, SM-05) or is compared (SM-13); a separate synchroniser for each copy would cause false alarms | single control bits such as FIFO flags are covered by SM-04 and SM-07 |
-| DFI-06 | Scan logic | all clocks and resets | i_scan_mode switches every clock and reset mux | tie-off of the integrator (AOU-12) | to be confirmed by the integrator |
-| DFI-07 | Synthesis | each lockstep pair, CSR shadow copy, EDC logic | the tool can merge equal flops | keep attribute on the second capture, constraints of the specification section 17.3, and a netlist check | to be verified after synthesis |
-| DFI-08 | Shared alarm collector | all checkers and u_fault | one collector for all alarms | dual-rail output, start-up injection SM-12; SLVERR is a second path | low |
-| DFI-09 | Shared pads | both captures of SM-13 | the same input pads and strobe | image CRC or ECC (AOU-03) | outside the IP |
+| ID | Class | Initiator | Redundancy | Elements | Coupling | Avoid or control | Mechanisms | Measure checked against the same initiator | Verification | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| DFI-01 | - | Common clock | - | each lockstep pair SM-06, SM-10A, SM-10B; both captures of SM-13 | one clock for main and copy | copy runs 2 cycles late; external clock monitor SM-15 (AOU-04) | - | - | - | low with SM-15, open without it |
+| DFI-02 | - | Common reset | - | each lockstep pair | one synchronised reset for both | the reset of the copy comes 2 cycles after the reset of the main logic from two extra flops in m_ospi_dcls_cmp; external reset monitor SM-16 (AOU-05) | - | - | - | low with SM-16, open without it |
+| DFI-03 | - | Common supply and temperature | - | each lockstep pair | one supply domain | 2 cycle offset; supply and temperature monitor in the SoC (AOU-07) | - | - | - | to be confirmed by the integrator |
+| DFI-04 | - | Placement | - | each lockstep pair; both captures of SM-13 | adjacent cells, shared routing | separate regions in the floorplan | - | - | - | to be verified in layout |
+| DFI-05 | - | Shared input value | - | each lockstep pair | both copies use the same synchronised value | each such value carries its own code (SM-04, SM-05) or is compared (SM-13); a separate synchroniser for each copy would cause false alarms | - | - | - | single control bits such as FIFO flags are covered by SM-04 and SM-07 |
+| DFI-06 | - | Scan logic | - | all clocks and resets | i_scan_mode switches every clock and reset mux | tie-off of the integrator (AOU-12) | - | - | - | to be confirmed by the integrator |
+| DFI-07 | - | Synthesis | - | each lockstep pair, CSR shadow copy, EDC logic | the tool can merge equal flops | keep attribute on the second capture, constraints of the specification section 17.3, and a netlist check | - | - | - | to be verified after synthesis |
+| DFI-08 | - | Shared alarm collector | - | all checkers and u_fault | one collector for all alarms | dual-rail output, start-up injection SM-12; SLVERR is a second path | - | - | - | low |
+| DFI-09 | - | Shared pads | - | both captures of SM-13 | the same input pads and strobe | image CRC or ECC (AOU-03) | - | - | - | outside the IP |
 
 ## 8. FMEDA results
 
 ### Sensitivity of the result
 
-| Check | CFG-4, limit 99 % |
+| Check, permanent / transient | CFG-4, limit 99 % |
 | --- | --- |
-| SPFM as counted by the method, permanent / transient | 99.2 % / 99.7 % |
-| SPFM over the functional logic alone, permanent / transient | **98.5 %** / 99.4 % |
-| Every coverage capped at 99 % | 99.2 % / 99.4 % |
-| Lockstep coverage 97 % in place of 99 % | **98.9 %** / 99.4 % |
-| Lockstep coverage 95 % in place of 99 % | **98.7 %** / 99.2 % |
-| Without the SoC part (CFG-4N) | **98.8 %** / 99.6 % |
-| With REC-16, CFG-4 | 99.3 % / 99.7 %; without the SoC part 99.0 % / 99.7 % |
+| SPFM of this version, all goals together | **97.5 %** / 99.3 % |
+| Version 0.3, before the campaign | 99.2 % / 99.7 % |
+| Functional logic alone | **95.2 %** / **98.7 %** |
+| Every coverage capped at 99 % | **97.5 %** / 99.0 % |
+| Lockstep coverage 97 % in place of 99 % | **97.3 %** / 99.0 % |
+| Lockstep coverage 95 % in place of 99 % | **97.0 %** / **98.8 %** |
+| Without the SoC part (CFG-4N) | **97.2 %** / 99.2 % |
+| With REC-17 at 99 % coverage, estimate | **98.4 %** / 99.4 % |
+| With REC-17, REC-18 at 99 % coverage, estimate | **98.6 %** / 99.5 % |
+| With REC-17, REC-18, REC-19 at 99 % coverage, estimate | 99.3 % / 99.5 % |
+| With REC-17, REC-18, REC-19, REC-20 at 99 % coverage, estimate | 99.3 % / 99.5 % |
+| The same four, without the SoC part | **98.9 %** / 99.5 % |
 
-Bold values miss the limit. The method counts the hardware of the mechanisms as safety related, and that hardware has no single-point faults, so it raises the SPFM. The second row leaves it out (OI-07). Values are rounded down. The strict count is not met for ASIL D by any set in this model.
+Bold values miss the limit. Values are rounded down. The table adds up all goals; the verdict above uses the weakest goal and can be lower by some tenths. The added hardware of the recommendations is not counted.
 
-Version 0.1 gave 99.4 % / 99.7 %. The change comes from the measured sizes and from the held APB address, which has no mechanism (REC-16).
+### Use of the fault injection results
+
+The campaign of 2026-12-29 (`FAULT_INJECTION_REPORT_2026-12-29.md`) measured the share of faults that reach the pins without an alarm, block by block. Step 1 was scored first. Steps 2 to 4 were fixed after that score and before the final one:
+
+1. A coverage that the RTL cannot give was removed: SM-11 for a wrong register read or write path, SM-04 for a TX word that is wrong before its code is made.
+2. A block with a measured residual worse than the model gets the upper 95 % bound of the measurement. The difference is in the rows "Failure at the pins without an alarm".
+3. A block that step 1 made too pessimistic for transient faults gets the upper 95 % bound as well. The campaign flipped flops only.
+4. All other blocks keep the assumed values, also where the measurement is better.
+
+Measured over the blocks with rows, without the SoC part, permanent / transient: 97.95 % +- 0.40 / 99.83 % +- 0.11. The campaign counts every pin difference as a failure, so its residuals are high rather than low.
 
 Limits for ASIL D: SPFM >= 99 %, LFM >= 90 %, PMHF < 1 FIT (10 % share of the item target).
 
@@ -623,37 +663,137 @@ Selected configuration, failure modes ranked by residual failure rate:
 
 | Row | Block | Type | Failure mode | Lambda (FIT) | DC RF | Residual (FIT) |
 |---|---|---|---|---|---|---|
+| FM-004 | TOPGLUE | transient | TX word or FIFO strobe wrong, checked RX word altered | 0.01864 | 0.00 % | 0.007129 |
+| FM-020 | CSR | transient | Address, write or read data wrong | 0.05362 | 0.00 % | 0.006150 |
+| FM-193 | XIPMBX | transient | Failure at the pins without an alarm | 0.00367 | 0.00 % | 0.003671 |
+| FM-189 | FAULT | transient | Failure at the pins without an alarm | 0.00366 | 0.00 % | 0.003660 |
+| FM-188 | EVT | transient | Failure at the pins without an alarm | 0.00301 | 0.00 % | 0.003013 |
+| FM-192 | INDMBX | transient | Failure at the pins without an alarm | 0.00270 | 0.00 % | 0.002699 |
+| FM-190 | CFGMBX | transient | Failure at the pins without an alarm | 0.00224 | 0.00 % | 0.002245 |
+| FM-019 | CSR | permanent | Address, write or read data wrong | 0.00220 | 0.00 % | 0.002202 |
 | FM-128 | SDR | transient | Opcode, address, data or lane wrong | 0.18648 | 99.00 % | 0.001865 |
+| FM-187 | TOPGLUE | permanent | Failure at the pins without an alarm | 0.00175 | 0.00 % | 0.001754 |
 | FM-132 | DDR | transient | Opcode, address or data wrong | 0.16687 | 99.00 % | 0.001669 |
 | FM-136 | DQS | transient | Captured byte wrong | 0.13950 | 99.00 % | 0.001395 |
-| FM-018 | CSR | transient | Register bit wrong | 0.11873 | 99.00 % | 0.001187 |
-| FM-012 | TOPGLUE | transient | Address bit wrong after the code check | 0.00834 | 0.00 % | 0.000834 |
 | FM-030 | AXI | transient | Wrong address, length or command | 0.07800 | 99.00 % | 0.000780 |
 | FM-044 | ARB | transient | Command bit wrong | 0.07560 | 99.00 % | 0.000756 |
-| FM-060 | EVT | transient | Error event lost | 0.00675 | 0.00 % | 0.000675 |
 | FM-130 | SDR | transient | Wrong phase, count or stuck state | 0.06552 | 99.00 % | 0.000655 |
-| FM-134 | DDR | transient | Wrong phase, count or stuck state | 0.05863 | 99.00 % | 0.000586 |
-| FM-020 | CSR | transient | Address, write or read data wrong | 0.05362 | 99.00 % | 0.000536 |
-| FM-036 | PACK | transient | Beat data or byte lane wrong | 0.05080 | 99.00 % | 0.000508 |
-| FM-006 | TOPGLUE | transient | Busy, role or CS state wrong | 0.00932 | 90.00 % | 0.000466 |
-| FM-011 | TOPGLUE | permanent | Address bit wrong after the code check | 0.00038 | 0.00 % | 0.000379 |
-| FM-092 | XF_MEM | transient | Stored bit wrong | 0.37054 | 99.90 % | 0.000371 |
 
 The complete tables are in the workbook.
+
+### Result of each safety goal (CFG-4)
+
+| Goal | Text | ASIL | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Limits (SPFM, LFM, PMHF) | Unused allowance | Own modes controlled | Verdict | Failed gates |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| SG-01 | The IP shall not deliver wrong read data without an indication. | D | 97.79 % | 99.42 % | 94.06 % | 0.0396 | >= 99 %, >= 90 %, < 1 FIT | -120.73 % | 97.75 % | FAIL | SPFM permanent |
+| SG-02 | The IP shall not send an unrequested or altered program or erase command to the flash without an indication. | D | 97.40 % | 99.41 % | 93.34 % | 0.0355 | >= 99 %, >= 90 %, < 1 FIT | -159.57 % | 97.28 % | FAIL | SPFM permanent |
+| SG-03 | The IP shall not block a bus or a command without an indication. | D | 99.82 % | 99.85 % | 93.45 % | 0.0073 | >= 99 %, >= 90 %, < 1 FIT | 34.51 % | 99.75 % | PASS | - |
+
+Each safety goal is judged on its own and the weakest one decides. A goal counts all failure modes of the blocks that can violate it; modes without effect on it are safe faults. `Own modes controlled` leaves these safe faults out: a low value next to a PASS means that the logic of this goal is weak and only small compared with its blocks. `Unused allowance` is the part of the permitted uncovered failure rate that is still free.
+
+### Result of each block (CFG-4)
+
+A block without protection stays visible here, also when the total passes.
+
+| Block | Name | SPFM perm. | SPFM trans. | Residual (FIT) | Part of all residual | Note |
+|---|---|---|---|---|---|---|
+| TOPGLUE | glue modules of m_ospi | 65.69 % | 95.43 % | 0.010020 | 20.08 % | below the target |
+| CSR | u_csr_ospi | 71.28 % | 96.70 % | 0.008567 | 17.17 % | below the target |
+| XIPMBX | u_xip_req_mailbox | 99.00 % | 98.24 % | 0.004049 | 8.11 % | below the target |
+| FAULT | u_fault | 88.63 % | 90.61 % | 0.003768 | 7.55 % | mechanism, counted in the LFM |
+| EVT | u_ctrl_event_sync | 59.23 % | 73.79 % | 0.003676 | 7.36 % | weak |
+| INDMBX | u_indirect_cmd_mailbox | 99.00 % | 98.24 % | 0.002976 | 5.96 % | below the target |
+| SDR | u_controller_engine | 99.00 % | 99.00 % | 0.002652 | 5.31 % | - |
+| CFGMBX | u_cfg_mailbox_axi | 99.00 % | 98.24 % | 0.002476 | 4.96 % | below the target |
+| DDR | u_ddr_engine | 99.00 % | 99.00 % | 0.002344 | 4.69 % | - |
+| DQS | u_dqs_capture | 99.00 % | 99.00 % | 0.001604 | 3.21 % | - |
+| AXI | u_axi_xip | 99.00 % | 99.00 % | 0.001348 | 2.70 % | - |
+| ARB | u_arb | 99.00 % | 99.00 % | 0.000875 | 1.75 % | - |
+| PACK | u_xip_rsp_pack | 99.00 % | 99.00 % | 0.000661 | 1.32 % | - |
+| XF_MEM | u_mem | 99.00 % | 99.87 % | 0.000629 | 1.26 % | - |
+| TXF_MEM | u_mem | 99.00 % | 99.87 % | 0.000573 | 1.14 % | - |
+| RXF_MEM | u_mem | 99.00 % | 99.87 % | 0.000573 | 1.14 % | - |
+| RSTSYNC | u_rst_sync | 90.00 % | 90.00 % | 0.000411 | 0.82 % | below the target |
+| CTLMBX | u_ctrl_mailbox_serial | 99.00 % | 97.83 % | 0.000318 | 0.63 % | below the target |
+| RSPMBX | u_indirect_rsp_mailbox | 99.00 % | 97.74 % | 0.000308 | 0.61 % | below the target |
+| XIPSER | u_xip_serial | 99.00 % | 99.00 % | 0.000303 | 0.60 % | - |
+| CKTREE | clock and reset distribution | 98.10 % | - | 0.000201 | 0.40 % | below the target |
+| SAMP | u_sdr_sampler | 99.00 % | 99.00 % | 0.000173 | 0.34 % | - |
+| IND | u_indirect | 99.00 % | 99.81 % | 0.000165 | 0.33 % | - |
+| TXF_WR | u_afifo_wr | 99.00 % | 99.00 % | 0.000146 | 0.29 % | - |
+| RXF_WR | u_afifo_wr | 99.00 % | 99.00 % | 0.000146 | 0.29 % | - |
+| XF_WR | u_afifo_wr | 99.00 % | 99.00 % | 0.000146 | 0.29 % | - |
+| TXF_RD | u_afifo_rd | 99.00 % | 99.00 % | 0.000135 | 0.27 % | - |
+| RXF_RD | u_afifo_rd | 99.00 % | 99.00 % | 0.000135 | 0.27 % | - |
+| XF_RD | u_afifo_rd | 99.00 % | 99.00 % | 0.000135 | 0.27 % | - |
+| XF_LVL | own logic, level flags | 99.30 % | 99.30 % | 0.000130 | 0.26 % | - |
+| TXF_LVL | own logic, level flags | 99.30 % | 99.30 % | 0.000072 | 0.14 % | - |
+| RXF_LVL | own logic, level flags | 99.30 % | 99.30 % | 0.000072 | 0.14 % | - |
+| PINMUX | u_pin_mux | 54.05 % | - | 0.000040 | 0.08 % | weak |
+| COREMUX | own logic of u_ctrl_core | 90.00 % | - | 0.000028 | 0.05 % | below the target |
+| INDRSP | u_indirect_rsp | 99.00 % | 99.00 % | 0.000016 | 0.03 % | - |
+| APBDEC | u_apb_decode | 99.00 % | 99.00 % | 0.000008 | 0.01 % | - |
+| EDC_APB | u_edc_tx_gen, u_edc_rx_chk | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| EDC_SER | u_edc_tx_chk, u_edc_rx_gen, u_edc_xip_gen | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| EDC_AXI | u_edc_xip_chk | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| CRC_APB | u_crc_cfg_gen, u_crc_ctrl_gen, u_crc_ind_gen, u_crc_rsp_chk | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| CRC_AXI | u_crc_cfg_chk, u_crc_xip_gen, u_crc_req_gen | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| CRC_SER | u_crc_ctrl_chk, u_crc_cmd_chk, u_crc_req_chk, u_crc_rsp_gen | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| LSS_COPY | u_dcls_serial copy | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| LSS_CMP | u_dcls_serial.u_dcls_cmp | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| WDT_AXI | u_wdt_axi | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| WDT_APB | u_wdt_apb | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| CSRSHD | u_csr_guard, copy | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| LSA_COPY | u_dcls_axi copy | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| LSA_CMP | u_dcls_axi.u_dcls_cmp | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| LSP_COPY | u_dcls_apb copy | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| LSP_CMP | u_dcls_apb.u_dcls_cmp | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| BUSEDC | u_crc_ar, u_crc_apb_*, u_crc_r | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| CAP2 | u_capture_dup, u_cap_event_sync | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| PADMON | u_pad_mon | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+| ERRINJ | u_err_inj | 100.00 % | 100.00 % | 0.000000 | 0.00 % | mechanism, counted in the LFM |
+
+### Sensitivity of the verdict (CFG-4)
+
+Verdict of CFG-4 with other inputs:
+
+| Changed input | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Weakest goal | Verdict |
+|---|---|---|---|---|---|---|
+| As modelled | 97.40 % | 99.41 % | 93.34 % | 0.0396 | SG-02 | FAIL |
+| Equal shares for all failure modes of a block | 97.07 % | 96.05 % | 93.23 % | 0.2378 | SG-01 | FAIL |
+| No safe faults | 97.33 % | 98.05 % | 93.33 % | 0.1060 | SG-02 | FAIL |
+| All base failure rates doubled | 97.40 % | 99.41 % | 93.34 % | 0.0792 | SG-02 | FAIL |
+
+### Base failure rates
+
+| Item | Value and source |
+|---|---|
+| Method | NOT STATED |
+| Technology | NOT STATED |
+| Mission profile | NOT STATED |
+| Junction temperature (C) | NOT STATED |
+| Confidence level | NOT STATED |
+| Soft error conditions | NOT STATED |
+| Package | NOT STATED |
+| Scaling to the target conditions | NOT STATED |
+| logic_permanent_per_mgate = 2 FIT | placeholder; replace with foundry data (assumed) |
+| memory_permanent_per_mbit = 1 FIT | placeholder; replace with foundry data (assumed) |
+| flop_transient_per_mflop = 500 FIT | placeholder; replace with foundry data (assumed) |
+| memory_transient_per_mbit = 700 FIT | placeholder; replace with foundry data (assumed) |
 
 ## 9. Safety score of each configuration
 
 CFG-3 is `PARA_ASIL_TARGET` 1 and CFG-4 is `PARA_ASIL_TARGET` 2. Both count the external mechanisms SM-15, SM-16 and SM-17. **The verdict column of this table uses the limits of ASIL D for every row.** CFG-4N is the RTL as built, without the SoC part.
 
-| Config | Name | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Area | Score | Verdict | Failed gates | Worst row | At integration | Element alone |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CFG-0 | No mechanism | 3.54 % | 4.89 % | 53.37 % | 3.1354 | 0.00 % | 24.2 | FAIL (estimate) | SPFM permanent, SPFM transient, LFM, PMHF | FM-092 | - | same |
-| CFG-1 | No added mechanism | 5.89 % | 7.63 % | 40.21 % | 3.0456 | 0.00 % | 33.5 | FAIL (estimate) | SPFM permanent, SPFM transient, LFM, PMHF | FM-092 | - | same |
-| CFG-2 | ASIL B without lockstep | 72.19 % | 71.66 % | 95.32 % | 0.9981 | 24.07 % | 71.1 | FAIL (estimate) | SPFM permanent, SPFM transient | FM-128 | SM-15, SM-16, SM-17 | FAIL (estimate), 71.1 |
-| CFG-3 | ASIL B set | 93.63 % | 95.22 % | 94.76 % | 0.2380 | 53.58 % | 71.2 | FAIL (estimate) | SPFM permanent, SPFM transient | FM-030 | SM-15, SM-16, SM-17 | FAIL (estimate), 70.9 |
-| CFG-4 | ASIL D set | 99.25 % | 99.71 % | 94.33 % | 0.0198 | 81.40 % | 94.3 | PASS (estimate) | - | FM-128 | SM-15, SM-16, SM-17 | FAIL (estimate), 91.1 |
-| CFG-3N | ASIL B set, SoC part missing | 93.19 % | 95.20 % | 94.05 % | 0.2400 | 53.58 % | 70.9 | FAIL (estimate) | SPFM permanent, SPFM transient | FM-030 | - | same |
-| CFG-4N | ASIL D set, RTL as built, SoC part missing | 98.88 % | 99.69 % | 94.34 % | 0.0218 | 81.40 % | 91.1 | FAIL (estimate) | SPFM permanent | FM-128 | - | same |
+| Config | Name | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Area | Score | Verdict | Failed gates | Weakest goal | Worst row | At integration | Element alone |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CFG-0 | No mechanism | 6.45 % | 15.85 % | 78.01 % | 2.4439 | 0.00 % | 31.7 | FAIL (estimate) | SPFM permanent, SPFM transient, LFM, PMHF | SG-01 | FM-092 | - | same |
+| CFG-1 | No added mechanism | 9.08 % | 18.95 % | 61.29 % | 2.3550 | 0.00 % | 38.2 | FAIL (estimate) | SPFM permanent, SPFM transient, LFM, PMHF | SG-01 | FM-092 | - | same |
+| CFG-2 | ASIL B without lockstep | 68.60 % | 69.20 % | 94.49 % | 0.9626 | 24.07 % | 71.0 | FAIL (estimate) | SPFM permanent, SPFM transient | SG-01 | FM-128 | SM-15, SM-16, SM-17 | FAIL (estimate), 70.9 |
+| CFG-3 | ASIL B set | 92.40 % | 95.66 % | 93.93 % | 0.2024 | 53.58 % | 70.5 | FAIL (estimate) | SPFM permanent, SPFM transient | SG-01 | FM-030 | SM-15, SM-16, SM-17 | FAIL (estimate), 70.3 |
+| CFG-4 | ASIL D set | 97.40 % | 99.41 % | 93.34 % | 0.0396 | 81.40 % | 75.9 | FAIL (estimate) | SPFM permanent | SG-02 | FM-004 | SM-15, SM-16, SM-17 | FAIL (estimate), 74.2 |
+| CFG-3N | ASIL B set, SoC part missing | 91.93 % | 95.66 % | 93.18 % | 0.2034 | 53.58 % | 70.3 | FAIL (estimate) | SPFM permanent, SPFM transient | SG-01 | FM-030 | - | same |
+| CFG-4N | ASIL D set, RTL as built, SoC part missing | 96.97 % | 99.41 % | 93.24 % | 0.0406 | 81.40 % | 74.2 | FAIL (estimate) | SPFM permanent | SG-02 | FM-004 | - | same |
 
 > **Note:** Mechanisms under `At integration` are implemented outside this element, by the integrator, and are credited in the metrics, score and verdict. The credit is valid only when the integrator fulfils the named Assumption of Use; `Element alone` shows the result without it. Their hardware, failure rate and area are not in this FMEDA.
 
@@ -675,34 +815,72 @@ A configuration passes only when every gate passes. The score ranks configuratio
 | CFG-3N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-12, SM-13 | PARA_ASIL_TARGET = 1 when the integrator leaves out SM-15, SM-16 and SM-17 |
 | CFG-4N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14 | PARA_ASIL_TARGET = 2 when the integrator leaves out SM-15, SM-16 and SM-17 |
 
+### Least hardware for ASIL D
+
+Designs that reach every gate:
+
+| Design | Aim | Mechanisms | Area | Latency (cycles) | Unused allowance | Weakest goal | Verdict | Proof |
+|---|---|---|---|---|---|---|---|---|
+| Selected: CFG-4 | choice of the user | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14, SM-15, SM-16, SM-17 | 81.40 % | 0 | -159.57 % | SG-02 | FAIL | - |
+| Smallest area | least added area that passes | no set found | - | - | - | - | FAIL | proven: none exists |
+| Balanced | least added area that keeps 25 % of every allowance unused | no set found | - | - | - | - | FAIL | proven: none exists |
+| Largest margin | largest margin that was found | no set found | - | - | - | - | FAIL | none found |
+
+The search obeys every gate of every goal, the fault tolerant time, the alarm path, `requires` and `excludes`, the measures against dependent failures, and the limits in `optimize`. It cannot know a reason that is missing in the model: a mechanism that serves availability, debug or a customer requirement belongs in `optimize.must`.
+
+What each mechanism of CFG-4 buys:
+
+| Mechanism | Name | Added kgate | Latency (cycles) | Power | Verification effort | Residual FIT it removes | FIT per kgate | What fails without it |
+|---|---|---|---|---|---|---|---|---|
+| SM-06 | Serial domain lockstep (DCLS) | 20.33 | - | - | - | 0.593977 | 0.029212 | SPFM transient |
+| SM-05 | Command and configuration CRC | 13.13 | - | - | - | 0.481353 | 0.036666 | SPFM transient |
+| SM-10A | AXI domain lockstep (DCLS) | 9.69 | - | - | - | 0.125012 | 0.012908 | SPFM transient |
+| SM-10B | APB domain lockstep (DCLS) | 9.35 | - | - | - | 0.000940 | 0.000101 | NOT NEEDED by a gate |
+| SM-13 | Duplicate capture | 3.66 | - | - | - | 0.166168 | 0.045438 | SPFM transient |
+| SM-09 | CSR shadow copy | 3.03 | - | - | - | 0.022626 | 0.007470 | NOT NEEDED by a gate |
+| SM-04 | Word EDC with sequence | 2.50 | - | - | - | 1.207620 | 0.484016 | SPFM transient |
+| SM-11 | Bus EDC | 1.86 | - | - | - | 0.000603 | 0.000324 | NOT NEEDED by a gate |
+| SM-07 | Transaction watchdogs | 1.24 | - | - | - | 0.033184 | 0.026826 | NOT NEEDED by a gate |
+| SM-12 | Alarm collector with self-test | 1.06 | - | - | - | -0.003768 | -0.003552 | alarm path |
+| SM-14 | Pad output monitor | 0.32 | - | - | - | 0.000296 | 0.000913 | NOT NEEDED by a gate |
+| SM-01 | DQS timeout | 0.00 | - | - | - | 0.000000 | no gates | NOT NEEDED by a gate |
+| SM-02 | XIP short read check | 0.00 | - | - | - | 0.000000 | no gates | NOT NEEDED by a gate |
+| SM-03 | Command legality check | 0.00 | - | - | - | 0.000000 | no gates | NOT NEEDED by a gate |
+| SM-15 | External clock monitor | 0.00 | - | - | - | 0.000668 | no gates | NOT NEEDED by a gate |
+| SM-16 | External reset monitor | 0.00 | - | - | - | 0.001437 | no gates | NOT NEEDED by a gate |
+| SM-17 | External start-up LBIST | 0.00 | - | - | - | 0.000000 | no gates | NOT NEEDED by a gate |
+
 ## 10. Verification and fault injection plan
 
-Directed fault injection ran in RTL simulation (TEST-021 to TEST-031, see `verification/docs/`). It flips chosen flops in each protected block, checks the alarm and the reaction, and checks the injection registers. A statistical campaign, a gate-level campaign and the SoC tests of SM-15 to SM-17 have not been run, so no coverage here is measured.
+Directed fault injection ran in RTL simulation (TEST-021 to TEST-031, see `verification/docs/`). It flips chosen flops in each protected block, checks the alarm and the reaction, and checks the injection registers. A statistical campaign on the mapped netlist ran on 2026-12-29; `FAULT_INJECTION_REPORT_2026-12-29.md` has its method, results and limits. The SoC tests of SM-15 to SM-17 have not been run.
 
-| ID | Target | Fault model | Mechanism | Pass criterion |
-|---|---|---|---|---|
-| FI-01 | FIFO storage, pointers, read select | bit flip and stuck-at | SM-04 | Run in simulation as TEST-023: directed flips, not a coverage measurement. Measured coverage not below the FMEDA value, alarm within the FDTI |
-| FI-02 | mailbox bundles and handshakes | bit flip and stuck-at | SM-05 | Run in simulation as TEST-024: directed flips, not a coverage measurement. No chip select edge with a wrong command |
-| FI-03 | each flop of the serial main copy and of the second copy | bit flip and stuck-at | SM-06 | Run in simulation as TEST-025: directed flips, not a coverage measurement. Measured coverage at least 99 % |
-| FI-04 | AXI and APB lockstep copies | bit flip and stuck-at | SM-10A | Run in simulation as TEST-025: directed flips, not a coverage measurement. Measured coverage at least 99 % |
-| FI-05 | both captures, with one synchroniser one cycle late | bit flip; delay without a fault | SM-13 | Run in simulation as TEST-026: directed flips, not a coverage measurement. Bit flip found; no alarm for the delay |
-| FI-06 | registers | bit flip | SM-09 | Run in simulation as TEST-027: directed flips, not a coverage measurement. Alarm within 10 cycles |
-| FI-07 | handshakes on both sides | stuck-at | SM-07 | Run in simulation as TEST-028: directed flips, not a coverage measurement. Error answer before the FTTI |
-| FI-08 | SoC: each clock and reset of the IP | stop, wrong frequency, unexpected reset | SM-15 | SoC alarm within 1 ms while the IP does not run |
+| ID | Target | Fault model | Level | Mechanism | Faults / fault list | Faults needed | Confidence | Workload | Observation points | Diagnostic points | Window (ms) | Pass criterion | Measured coverage |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| FI-01 | FIFO storage, pointers, read select | bit flip and stuck-at | - | SM-04 | - / - | - | - | - | - | - | - | Run in simulation as TEST-023: directed flips, not a coverage measurement. Measured coverage not below the FMEDA value, alarm within the FDTI | not run |
+| FI-02 | mailbox bundles and handshakes | bit flip and stuck-at | - | SM-05 | - / - | - | - | - | - | - | - | Run in simulation as TEST-024: directed flips, not a coverage measurement. No chip select edge with a wrong command | not run |
+| FI-03 | each flop of the serial main copy and of the second copy | bit flip and stuck-at | - | SM-06 | - / - | - | - | - | - | - | - | Run in simulation as TEST-025: directed flips, not a coverage measurement. Measured coverage at least 99 % | not run |
+| FI-04 | AXI and APB lockstep copies | bit flip and stuck-at | - | SM-10A | - / - | - | - | - | - | - | - | Run in simulation as TEST-025: directed flips, not a coverage measurement. Measured coverage at least 99 % | not run |
+| FI-05 | both captures, with one synchroniser one cycle late | bit flip; delay without a fault | - | SM-13 | - / - | - | - | - | - | - | - | Run in simulation as TEST-026: directed flips, not a coverage measurement. Bit flip found; no alarm for the delay | not run |
+| FI-06 | registers | bit flip | - | SM-09 | - / - | - | - | - | - | - | - | Run in simulation as TEST-027: directed flips, not a coverage measurement. Alarm within 10 cycles | not run |
+| FI-07 | handshakes on both sides | stuck-at | - | SM-07 | - / - | - | - | - | - | - | - | Run in simulation as TEST-028: directed flips, not a coverage measurement. Error answer before the FTTI | not run |
+| FI-08 | SoC: each clock and reset of the IP | stop, wrong frequency, unexpected reset | - | SM-15 | - / - | - | - | - | - | - | - | SoC alarm within 1 ms while the IP does not run | not run |
+| FI-09 | All flops and gates of the mapped netlist, sampled block by block | single stuck-at in cells and flops; single flip in flops | - | SM-04 | - / - | - | - | - | - | - | - | Run on 2026-12-29, 162 of 189 batches valid, see FAULT_INJECTION_REPORT_2026-12-29.md. Measured residual of each block not above the FMEDA value | not run |
+
+The coverage counts detected faults against all dangerous faults; safe faults are left out. The model may claim at most the lower bound.
 
 ## 11. Open issues
 
 | ID | Issue | Owner | Impact |
 |---|---|---|---|
 | OI-01 | All failure rates are placeholders, and the coverages come from literature or argument. | foundry contact, safety manager | the verdict is an estimate and not sign-off evidence |
-| OI-02 | The specification 1.5 contains PARA_ASIL_TARGET, the ports, the registers and the duties of the integrator. Its safety requirements REQ-SAFE-001 to REQ-SAFE-012 wait for the review of the safety owner. | safety manager | the requirements are assumptions of a Safety Element out of Context |
+| OI-02 | The specification 1.6 contains PARA_ASIL_TARGET, the ports, the registers and the duties of the integrator. Its safety requirements REQ-SAFE-001 to REQ-SAFE-012 wait for the review of the safety owner. | safety manager | the requirements are assumptions of a Safety Element out of Context |
 | OI-03 | The mechanisms of this build are in the RTL. Their sizes come from a pre-layout mapping, block by block, to a 45 nm library. The mapping of the whole IP is smaller, because the tool optimises across blocks. | designer | area, SPFM and LFM change with the real library and layout |
 | OI-04 | The clock and reset buffers are not in the RTL; their size is an estimate. | physical design | share of the failure rate that the external monitors cover |
 | OI-05 | Bytes that already left the pads cannot be recalled. An engine fault in the middle of a program command is indicated, not prevented. | system engineer | SG-02 needs the verify step of AOU-08 |
 | OI-06 | The command check holds a command for a few cycles of i_clk_serial before it starts. With target 2 each APB transfer takes one more wait state, and a received word is visible one i_clk_apb cycle later. | designer | first word latency of XIP and APB access time |
-| OI-07 | The SPFM counts the hardware of the mechanisms as safety related, as the method allows. That hardware has no single-point faults and raises the result. Counted over the functional logic alone, the permanent SPFM is below the limit for both targets (see section 8). | safety manager | the margin is small; the assessor may ask for the stricter count |
+| OI-07 | The SPFM counts the hardware of the mechanisms as safety related, as the method allows. That hardware has few single-point faults and raises the result. Counted over the functional logic alone, the permanent SPFM is below the limit for both targets (see section 8). | safety manager | the margin is small; the assessor may ask for the stricter count |
 | OI-08 | The registers of the alarms, the key and the injection are in the CSR workbook of 2026-12-26 at 0x44 to 0x5C. | - | closed |
-| OI-09 | The fault injection of this version is a directed RTL campaign: single flips in chosen flops of each protected block. It is no statistical campaign over all flops and no gate-level campaign, so it gives no measured coverage. | verification engineer | the coverages stay arguments |
+| OI-09 | A statistical gate-level campaign was run on 2026-12-29 (FAULT_INJECTION_REPORT_2026-12-29.md). It has limits: recorded stimulus, windows of the runs, single stuck-at faults and single flips in flops, no transient faults in combinational cells, a generic library and no layout. The campaign was not repeated for a second set of workloads. | verification engineer | the measured values replace arguments, but they are not sign-off evidence |
 
 ## 12. Improvement recommendations
 
@@ -715,16 +893,20 @@ The effect is that of the recommendation alone, added to CFG-4N.
 | REC-03 | must | Version 0.1: the engines, the arbiter and the XIP serial block have no redundancy; they are the largest logic of the IP. | Add SM-06 in i_clk_serial. Split the serial status part out of m_ospi_indirect (m_ospi_indirect.sv). Move the SDR sampler and the DDR pair register out of the engines, so that no pad or strobe-domain signal enters the lockstep. Compare SCLK, CS and IO at the engine flops, before the clock mux. Done in this version of the RTL. | SM-06 | u_controller_engine, u_ddr_engine, u_arb, u_xip_serial | not visible in the metrics | State coding and counters with parity: smaller, but low coverage. | Fault injection on both copies; CDC check of the boundary; regression without a false alarm. | done |
 | REC-04 | must | Version 0.1: the read capture samples pads and crosses from the strobe clock (m_ospi_dqs_capture.sv of version 0.1), so it cannot be part of a lockstep. | Add SM-13: a second capture path, words compared in i_clk_serial when both are valid. Done in this version of the RTL. | SM-13, SM-01 | u_dqs_capture, u_controller_engine, u_ddr_engine | not visible in the metrics | Rely on the image CRC only (AOU-03): no hardware, but the detection time depends on software. | Flip each capture and pointer bit; shift one capture by a cycle and see no false alarm. | done |
 | REC-05 | must | Version 0.1: a lost word or handshake blocks AXI or an indirect command for ever; the IP has no watchdog. | Add SM-07 in the AXI and APB domains with a programmable limit and an error answer. Done in this version of the RTL. | SM-07, SM-02 | u_axi_xip, u_xip_rsp_pack, u_indirect | not visible in the metrics | Bus watchdog of the SoC: possible for AXI, not for the indirect command. | Hold each handshake; the transfer ends with an error in time. | done |
-| REC-06 | must | Version 0.1: no register is checked, so an upset changes the opcode, address or timing of later commands. | Add SM-08 for target 1 or SM-09 for target 2. Done in this version of the RTL. | SM-08, SM-09 | u_csr_ospi | 0.0218 -> 0.0218 FIT, score 91.1 -> 91.4, area 83.42 % | Periodic readback by software: no hardware, slower. | Flip each register bit; alarm in the next cycles. | done |
+| REC-06 | must | Version 0.1: no register is checked, so an upset changes the opcode, address or timing of later commands. | Add SM-08 for target 1 or SM-09 for target 2. Done in this version of the RTL. | SM-08, SM-09 | u_csr_ospi | 0.0406 -> 0.0406 FIT, score 74.2 -> 74.2, area 83.42 % | Periodic readback by software: no hardware, slower. | Flip each register bit; alarm in the next cycles. | done |
 | REC-07 | must | Version 0.1: there is no alarm output and no way to test a checker. | Add SM-12: alarm collector with dual-rail output, status and error injection registers. The interrupt injection of today is not a fault injection. Done in this version of the RTL. | SM-12 | m_ospi | not visible in the metrics | Use the interrupt: single rail and maskable by software. | Inject into each checker; see the alarm on both rails. | done |
-| REC-08 | must | The IP cannot see a failed clock or reset, and this function stays outside the IP by decision. | SoC integrator: build SM-15 and SM-16 as in AOU-04 and AOU-05. IP: bring out the three synchronised resets for observation. The IP part is done: o_rst_n_apb_mon, o_rst_n_axi_mon and o_rst_n_serial_mon. | SM-15, SM-16 | clock and reset distribution, u_rst_sync | 0.0218 -> 0.0198 FIT, score 91.1 -> 94.3, area 81.40 % | Monitors inside the IP: rejected, they need an independent clock that the IP does not have. | SoC test: stop and slow each clock, force each reset, see the alarm within 1 ms. | accepted |
+| REC-08 | must | The IP cannot see a failed clock or reset, and this function stays outside the IP by decision. | SoC integrator: build SM-15 and SM-16 as in AOU-04 and AOU-05. IP: bring out the three synchronised resets for observation. The IP part is done: o_rst_n_apb_mon, o_rst_n_axi_mon and o_rst_n_serial_mon. | SM-15, SM-16 | clock and reset distribution, u_rst_sync | 0.0406 -> 0.0396 FIT, score 74.2 -> 75.9, area 81.40 % | Monitors inside the IP: rejected, they need an independent clock that the IP does not have. | SoC test: stop and slow each clock, force each reset, see the alarm within 1 ms. | accepted |
 | REC-10 | must | Version 0.1: for ASIL D the AXI and APB logic is a single point: address, beat packing and register access. SM-10A is needed for the target; SM-10B alone moves the SPFM by about 0.1 points only. | Add SM-10A in i_clk_axi and SM-10B in i_clk_apb for target 2. Done in this version of the RTL. | SM-10A, SM-10B | u_axi_xip, u_xip_rsp_pack, u_apb_decode, u_indirect | not visible in the metrics | Codes through the packer instead of a second copy: smaller, but the address path stays open. | Fault injection on both copies; CDC check of the boundary. | done |
 | REC-11 | must | Version 0.1: for ASIL D the bus ports and the CSR access registers carry bare data. | Add SM-11 for target 2 with codes on the AXI and APB ports. Done in this version of the RTL. | SM-11 | u_csr_ospi, u_apb_decode, u_axi_xip | not visible in the metrics | Readback by software (AOU-08) for registers only. | Flip each port and access register bit. | done |
-| REC-09 | should | A stuck fault in a checker stays latent without a start-up test. | SoC integrator: run LBIST on the IP at power-up (AOU-06). | SM-17 | m_ospi | 0.0218 -> 0.0218 FIT, score 91.1 -> 91.1, area 81.40 % | Error injection SM-12 alone: tests the alarm path, not the whole checker. | Measured stuck-at coverage of the LBIST. | accepted |
+| REC-17 | must | The code of the APB read data is made from the output of the register read mux. A stuck fault in the mux or in the address path of the register block gives wrong data with a correct code. Fault injection found 30.6 % of the permanent faults of the register block at the pins without an alarm. | Build the expected read value a second time from the register outputs and compare it with the read data. | SM-11 | u_csr_ospi | not visible in the metrics | Software reads each register back and compares it (AOU-08). This does not find a fault that also hits the readback. | Repeat the campaign on u_csr_ospi and see the residual fall. | proposed |
+| REC-18 | must | The check code of a TX word is made after u_fifo_strobe. A fault in that module changes the word or its strobe before the code exists, so SM-04 cannot see it. | Make the code from the APB write data before the strobe module, and count the pushes on both sides. | SM-04 | glue modules of m_ospi | not visible in the metrics | Verify the flash content after each program command (AOU-08). | Repeat the campaign on u_fifo_strobe. | proposed |
+| REC-19 | must | Faults in the status, interrupt, configuration send and event logic (u_apb_sts, u_irq, u_cfg_send, u_ctrl_event_sync) reach the pins without an alarm. | Add a second copy of this logic in each clock domain with a comparison, or an end-to-end check of each event. | SM-10B | glue modules of m_ospi, u_ctrl_event_sync | not visible in the metrics | Software also polls the busy state with a time limit. This finds a lost event but not a false one. | Repeat the campaign on these instances. | proposed |
+| REC-09 | should | A stuck fault in a checker stays latent without a start-up test. | SoC integrator: run LBIST on the IP at power-up (AOU-06). | SM-17 | m_ospi | 0.0406 -> 0.0406 FIT, score 74.2 -> 74.2, area 81.40 % | Error injection SM-12 alone: tests the alarm path, not the whole checker. | Measured stuck-at coverage of the LBIST. | accepted |
 | REC-12 | should | Version 0.1: the SCLK mux and the pad mux sit behind the lockstep outputs, and the pad select comes from the APB clock (m_ospi.sv of version 0.1). | Add SM-14 for target 2. Done in this version of the RTL. | SM-14 | u_pin_mux, own logic of u_ctrl_core, glue modules of m_ospi | not visible in the metrics | Accept the gap for target 1, as done here: the logic is very small. | Force each mux output during a command. | done |
 | REC-14 | should | Target 1 leaves the AXI logic and the CSR access registers without a mechanism, and they hold the largest residual rates of the ASIL B set. | Consider SM-10A for target 1 as well, to gain margin. | SM-10A | u_axi_xip, u_xip_rsp_pack | not visible in the metrics | SM-11 for target 1: smaller, but the address path inside the IP stays open. | Score of the extended set; fault injection as for REC-10. | proposed |
 | REC-15 | should | The three existing checks cannot be tested in a controlled way: no hardware makes a strobe disappear or a read end early. An illegal command field written by software reaches the legality check, but only for the engine and the field that is used. | Add injection for SM-01 (block the strobe pairs of one read), SM-02 (drop the last bytes of one read) and SM-03 (mark one command as illegal at the check). | SM-01, SM-02, SM-03 | u_ddr_engine, u_xip_serial, u_arb | not visible in the metrics | Test them in production only: a later defect stays latent, but SM-05, SM-06 and SM-13 cover the same faults. | Inject once for each check; see SLVERR or the error flag, then a good transfer. | proposed |
-| REC-16 | should | The APB address is held in a register behind the code check (reg_apb_paddr in m_ospi_bus_code_apb.sv). Both copies of the APB lockstep and the register copy use this one value, so an upset between the check and the access selects another register without an alarm. It is the only functional register of the IP that no mechanism sees in this build. | Compare the held address with the bus address at the end of the access and raise the bus code alarm on a difference. | SM-11 | glue modules of m_ospi | not visible in the metrics | Readback by software (AOU-08), which finds a wrong register write but not a wrong read. | Flip each bit of the held address in the access phase; see bus_edc. | proposed |
+| REC-16 | should | Was open in version 0.3: the held APB address had no mechanism. The comparison is now in m_ospi_bus_code_apb.sv and is tested by TEST-029. | Compare the held address with the bus address at the end of the access and raise the bus code alarm on a difference. | SM-11 | glue modules of m_ospi | not visible in the metrics | Readback by software (AOU-08), which finds a wrong register write but not a wrong read. | Flip each bit of the held address in the access phase; see bus_edc. | done |
+| REC-20 | should | Part of the faults in the pin mux are not seen by the pad monitor. | Compare the pad values with a value that is made before the mux and includes the select signals. | SM-14 | u_pin_mux | not visible in the metrics | None at the pads. End-to-end protection of the flash data covers reads only. | Repeat the campaign on u_pin_mux. | proposed |
 | REC-13 | could | The delay flops of the lockstep inputs are larger than expected because the command bundles are wide. | Study whether the held mailbox payload can enter the copy without delay flops, with only its valid signal delayed. | - | u_dcls_serial.u_dcls_cmp, u_dcls_apb.u_dcls_cmp | not visible in the metrics | Keep all inputs delayed, as counted here. | Proof that the payload is stable for the whole offset. | proposed |
 
 ### Effect of further mechanisms
@@ -733,39 +915,68 @@ Start: CFG-4N ASIL D set, RTL as built, SoC part missing
 
 | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Area | Score | Failed gates |
 |---|---|---|---|---|---|---|
-| 98.88 % | 99.69 % | 94.34 % | 0.0218 | 81.40 % | 91.1 | SPFM permanent |
+| 96.97 % | 99.41 % | 93.24 % | 0.0406 | 81.40 % | 74.2 | SPFM permanent |
 
 Each further mechanism alone:
 
 | Add | Name | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Area | Score | Failed gates |
 |---|---|---|---|---|---|---|---|---|
-| SM-16 | External reset monitor (at integration, AOU-05) | 99.00 % | 99.71 % | 94.34 % | 0.0204 | 81.40 % | 94.3 | none |
-| SM-15 | External clock monitor (at integration, AOU-04) | 99.13 % | 99.69 % | 94.33 % | 0.0212 | 81.40 % | 94.3 | none |
-| SM-17 | External start-up LBIST (at integration, AOU-06) | 98.88 % | 99.69 % | 94.34 % | 0.0218 | 81.40 % | 91.1 | SPFM permanent |
-| SM-08 | CSR parity | 98.89 % | 99.70 % | 94.29 % | 0.0218 | 83.42 % | 91.4 | SPFM permanent |
+| SM-15 | External clock monitor (at integration, AOU-04) | 97.27 % | 99.41 % | 93.23 % | 0.0399 | 81.40 % | 75.3 | SPFM permanent |
+| SM-16 | External reset monitor (at integration, AOU-05) | 97.10 % | 99.41 % | 93.23 % | 0.0403 | 81.40 % | 74.6 | SPFM permanent |
+| SM-17 | External start-up LBIST (at integration, AOU-06) | 96.97 % | 99.41 % | 93.36 % | 0.0406 | 81.40 % | 74.2 | SPFM permanent |
+| SM-08 | CSR parity | 97.01 % | 99.41 % | 93.19 % | 0.0406 | 83.42 % | 74.2 | SPFM permanent |
 
 Step by step, largest gain first:
 
 | Step | Add | Name | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Area | Score | Failed gates |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | SM-16 | External reset monitor (at integration, AOU-05) | 99.00 % | 99.71 % | 94.34 % | 0.0204 | 81.40 % | 94.3 | none |
+| 1 | SM-16 | External reset monitor (at integration, AOU-05) | 97.10 % | 99.41 % | 93.23 % | 0.0403 | 81.40 % | 74.6 | SPFM permanent |
+| 2 | SM-15 | External clock monitor (at integration, AOU-04) | 97.40 % | 99.41 % | 93.22 % | 0.0396 | 81.40 % | 75.9 | SPFM permanent |
+| 3 | SM-17 | External start-up LBIST (at integration, AOU-06) | 97.40 % | 99.41 % | 93.34 % | 0.0396 | 81.40 % | 75.9 | SPFM permanent |
 
-CFG-4N+SM-16 reaches every gate (estimate).
+No combination on this path reaches every gate; the model needs further mechanisms or a design change.
 
 Largest residual failure modes that remain at the end of the path:
 
 | Row | Block | Type | Failure mode | DC RF | Residual (FIT) |
 |---|---|---|---|---|---|
-| FM-128 | u_controller_engine | transient | Opcode, address, data or lane wrong | 99.00 % | 0.001865 |
-| FM-132 | u_ddr_engine | transient | Opcode, address or data wrong | 99.00 % | 0.001669 |
-| FM-136 | u_dqs_capture | transient | Captured byte wrong | 99.00 % | 0.001395 |
-| FM-018 | u_csr_ospi | transient | Register bit wrong | 99.00 % | 0.001187 |
-| FM-012 | glue modules of m_ospi | transient | Address bit wrong after the code check | 0.00 % | 0.000834 |
-| FM-030 | u_axi_xip | transient | Wrong address, length or command | 99.00 % | 0.000780 |
-| FM-044 | u_arb | transient | Command bit wrong | 99.00 % | 0.000756 |
-| FM-051 | clock and reset distribution | permanent | Clock stops or has a wrong rate | 0.00 % | 0.000742 |
+| FM-004 | glue modules of m_ospi | transient | TX word or FIFO strobe wrong, checked RX word altered | 0.00 % | 0.007129 |
+| FM-020 | u_csr_ospi | transient | Address, write or read data wrong | 0.00 % | 0.006150 |
+| FM-193 | u_xip_req_mailbox | transient | Failure at the pins without an alarm | 0.00 % | 0.003671 |
+| FM-189 | u_fault | transient | Failure at the pins without an alarm | 0.00 % | 0.003660 |
+| FM-188 | u_ctrl_event_sync | transient | Failure at the pins without an alarm | 0.00 % | 0.003013 |
+| FM-192 | u_indirect_cmd_mailbox | transient | Failure at the pins without an alarm | 0.00 % | 0.002699 |
+| FM-190 | u_cfg_mailbox_axi | transient | Failure at the pins without an alarm | 0.00 % | 0.002245 |
+| FM-019 | u_csr_ospi | permanent | Address, write or read data wrong | 0.00 % | 0.002202 |
 
-## 13. Abbreviations
+## 13. Systematic faults and freedom from interference
+
+Random hardware metrics say nothing about design errors. These activities control them:
+
+| Activity | Status | Evidence or reason | Owner |
+|---|---|---|---|
+| Requirements are traced to design and tests | NOT STATED | - | - |
+| Robust design principles are kept: synchronous, modular, defined after reset | NOT STATED | - | - |
+| RTL coding rules are checked | NOT STATED | - | - |
+| Lint is clean or every finding is explained | NOT STATED | - | - |
+| Clock domain crossings are reviewed | NOT STATED | - | - |
+| Reset domain crossings are reviewed | NOT STATED | - | - |
+| Third-party macros are validated and used within their constraints | NOT STATED | - | - |
+| Functional verification covers every requirement | NOT STATED | - | - |
+| Code and functional coverage are closed | NOT STATED | - | - |
+| Timing constraints and timing are reviewed | NOT STATED | - | - |
+| Netlist is equivalent to the RTL, safety logic is not optimised away | NOT STATED | - | - |
+| Production test and its isolation in operation are reviewed | NOT STATED | - | - |
+| Equivalence, timing and clock crossings are checked again after test insertion and after layout | NOT STATED | - | - |
+| Physical independence is checked in the layout | NOT STATED | - | - |
+| Voltage drop, electromigration and crosstalk are signed off | NOT STATED | - | - |
+| Design rules and layout against schematic are clean | NOT STATED | - | - |
+| Manufacturing test coverage and screening of early failures are defined | NOT STATED | - | - |
+| Characterisation, error injection and qualification are done on silicon | NOT STATED | - | - |
+| Versions of specification, RTL, model and evidence are recorded | NOT STATED | - | - |
+| Confidence in the tools is assessed | NOT STATED | - | - |
+
+## 14. Abbreviations
 
 | Term | Meaning |
 |---|---|
