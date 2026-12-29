@@ -5,7 +5,26 @@
     B_WAXI = 11, B_WAPB = 12, B_CSR = 13, B_BAXI = 14, B_BAPB = 15, B_CAP = 16, B_PAD = 17;
   localparam [17:0] PRESENT = (ASIL == 2) ? 18'h3FFFF : 18'h139FF;   // ASIL B: no AXI or APB lockstep, bus codes and pad monitor
 
-  // ---------------------------------------------------------------- TEST-021: parameter and registers
+  // ---------------------------------------------------------------- TEST-021 Safety parameter and registers
+  // Priority   : medium: build configuration, simple logic
+  // Purpose    : PARA_ASIL_TARGET builds the registers and pins of its set
+  // Requirement: REQ-SAFE-001; section 11.3, 18
+  // Config     : all; each target; start: after reset
+  // Flow       : read SAFE_CAP and the registers 44h to 5Ch; write and read back; reset
+  // Stimulus   : all addresses 44h to 7Ch; 20 random values
+  // Checks     : C1 identification register
+  //              C2 SAFE_CAP of the target and read-only
+  //              C3 reset values
+  //              C4 read back of the two limits and the key
+  //              C5 ALM_STS cannot be set by software
+  //              C6 target 0: addresses read 0, rails 01, codes 0
+  //              C7 reset monitor outputs follow the reset
+  // Outcome    : register view equals section 11.3 for the target
+  // Defect     : wrong capability bit; mechanism missing in a build
+  // Oracle     : constants from the specification
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 21; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_021;
     integer a; reg [31:0] v, w; begin
       rd_chk(A_ID, 32'h4F53_0101, "identification register");
@@ -65,13 +84,34 @@
     `CHK(n_cs - c0, 0, {what, ": chip selects in fail-stop"}); alarm_clear(1, what, again); fresh; xip_all(0, {what, ": XIP read after reset"}); ind_read(R_DONE, {what, ": command after reset"});
   end endtask
 
-  // ---------------------------------------------------------------- TEST-023: FIFO contents
+  // ---------------------------------------------------------------- helpers of TEST-023
   `define TXM dut.u_ctrl_tx_fifo.u_mem
   `define RXM dut.u_ctrl_rx_fifo.u_mem
   `define XPM dut.u_cdc.u_xip_rsp_fifo.u_mem
   reg [63:0] m0, m1; integer fk; string fn;
   // Kinds: 0 one data bit, 1 two bits, 2 a code bit, 3 two words swapped, 4 a word repeated, 5 a word lost.
   task fkind(input integer kind); begin case (kind) 0: fn = "one bit"; 1: fn = "two bits"; 2: fn = "code bit"; 3: fn = "swapped words"; 4: fn = "repeated word"; default: fn = "lost word"; endcase end endtask
+  // ---------------------------------------------------------------- TEST-023 FIFO word faults
+  // Priority   : high: FIFO storage is the largest single block
+  // Purpose    : a damaged, lost, repeated or swapped FIFO word is never used as good data
+  // Requirement: REQ-SAFE-002; section 18
+  // Config     : all; target 1 and 2; start: after reset for each case
+  // Flow       : push or read data; damage a stored word or the read select; finish the command or burst; read
+  //              ALM_STS; clear
+  // Stimulus   : 6 kinds of fault, 3 rounds, random bits, in the TX, RX and XIP FIFO; fault injection with force on
+  //              DUT flops, allowed for this test only
+  // Checks     : C1 TX: tx_err and the wrong word is not sent
+  //              C2 RX: PSLVERR for the wrong word, words before it are right
+  //              C3 XIP: SLVERR from the wrong beat on, beats before it are right
+  //              C4 only the alarm bit of the FIFO is set, no fail-stop
+  //              C5 both alarm rails change
+  //              C6 the alarm clears and the next bursts are right
+  // Outcome    : each fault is reported by SM-04
+  // Defect     : code or sequence check missing for one FIFO
+  // Oracle     : code rule of section 18 and independent flash model (MDL-01) and reference image (MDL-03)
+  // Replay     : run_req_tests.sh -m 2 -a 1 -c def -t 23; the log prints the seed
+  // Waveform   : verification/waves/TEST-023.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_023;
     integer it, e, b, bad, q; reg [31:0] v; begin
       for (it = 0; it < 18; it = it + 1) begin
@@ -108,7 +148,27 @@
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-024: clock-crossing bundles
+  // ---------------------------------------------------------------- TEST-024 Damaged request bundles
+  // Priority   : high: a legal but wrong command can destroy flash content
+  // Purpose    : a changed bit in a crossing bundle or configuration copy stops the command before the pads
+  // Requirement: REQ-SAFE-003; section 18
+  // Config     : all; target 1 and 2; start: after reset for each case
+  // Flow       : start a command or burst; flip a bundle bit in the crossing; read the error; read again; wait for the
+  //              refresh
+  // Stimulus   : random bits of the command, XIP request, completion, XIP configuration and control bundles; fault
+  //              injection with force on DUT flops, allowed for this test only
+  // Checks     : C1 no chip select for a damaged command
+  //              C2 fl_err or SLVERR for the damaged request
+  //              C3 only the alarm of the bundle
+  //              C4 the next command is right
+  //              C5 a damaged completion never shows done
+  //              C6 the refresh repairs the copy within 34000 cycles and the alarm clears
+  // Outcome    : each fault is reported by SM-05
+  // Defect     : a field outside the CRC
+  // Oracle     : chip select counter and independent flash model (MDL-01) and reference image (MDL-03)
+  // Replay     : run_req_tests.sh -m 2 -a 1 -c def -t 24; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_024;
     integer it, b, c0, q; reg [31:0] v; begin
       for (it = 0; it < 24; it = it + 1) if (part < 0 || it % 4 == part) begin
@@ -137,7 +197,7 @@
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-025: lockstep
+  // ---------------------------------------------------------------- helpers of TEST-025
   `define DSER dut.gen_safe.gen_dcls_serial
   `define DAL dut.gen_safe.gen_asil_d
   integer n_bit; reg seen;
@@ -147,6 +207,26 @@
   `define FLOP(tag, sig, msk, bitn, what) begin fresh; fork : tag begin cmd(8'h0B, 0, 1, 3, 32'h100, 8, 64); #(200.0 * Tser); disable tag; end begin @(negedge cs_any); #(40.3 * Tser); `SEU(sig, msk) t_seu = $realtime; wait (dut.w_fail_serial === 1'b1); t_lat = $realtime - t_seu; #(50.0 * Tser); end join \
     `CHK(t_lat < 12.0 * Tser + 6.0 * (Tapb + Taxi), 1, {"reaction time, ", what}); psel = 0; penable = 0; #(4.0 * Tapb); alarm_is(1 << (bitn), 18'h20000, 1, what); stopped(what, 1 << (bitn)); end   // main logic and copy may stay different until the reset
   real t_seu, t_lat;
+  // ---------------------------------------------------------------- TEST-025 Lockstep regions
+  // Priority   : high: main mechanism against faults of the engines
+  // Purpose    : each compared output and state faults in both copies raise the alarm and stop the IP
+  // Requirement: REQ-SAFE-004; section 18.2
+  // Config     : all; target 1 (serial) and 2 (serial, AXI, APB); start: after reset for each case
+  // Flow       : flip each compared bit; flip state flops during a read; check the stopped state; reset; run again
+  // Stimulus   : every output bit of each region; arbiter, chip select and indirect state flops; fault injection with
+  //              force on DUT flops, allowed for this test only
+  // Checks     : C1 alarm within 6 cycles for each output bit
+  //              C2 only the alarm bit of the region
+  //              C3 fail-stop is set
+  //              C4 CS high and all drivers off within the time of section 18.2
+  //              C5 reads give SLVERR and commands fl_err until reset
+  //              C6 after reset reads and commands are right
+  // Outcome    : each fault is reported by SM-06, SM-10A or SM-10B
+  // Defect     : an output outside the compare; copy shares a flop with the main logic
+  // Oracle     : constants from section 18 and independent flash model (MDL-01) and reference image (MDL-03)
+  // Replay     : run_req_tests.sh -m 2 -a 1 -c def -t 25; the log prints the seed
+  // Waveform   : verification/waves/TEST-025.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_025; begin
     fresh; #(40.0 * Tser);
     `SWEEP(`DSER.u_dcls_serial.u_dcls_cmp.i_main_out, 92 + 2 * (NCS + 17), clk_ser, `DSER.u_dcls_serial.o_alarm, "serial region")
@@ -163,7 +243,26 @@
 `endif
   end endtask
 
-  // ---------------------------------------------------------------- TEST-026: read capture
+  // ---------------------------------------------------------------- TEST-026 Read capture faults
+  // Priority   : high: captured data have no other check before the FIFO
+  // Purpose    : a fault in one of the two captures is reported and strobe delays give no false alarm
+  // Requirement: REQ-SAFE-005; section 18
+  // Config     : all; target 1 and 2; start: after reset for each case
+  // Flow       : start a read; flip a capture flop; read the error; sweep the strobe delay
+  // Stimulus   : 12 rounds in alternating copies, SDR and 8D, commands and XIP; fault injection with force on DUT
+  //              flops, allowed for this test only
+  // Checks     : C1 rx_err for a command
+  //              C2 SLVERR for XIP, never wrong data with OKAY
+  //              C3 only the capture alarm
+  //              C4 the alarm clears and the next read is right
+  //              C5 no alarm for each strobe delay
+  //              C6 bytes are right for each strobe delay
+  // Outcome    : each fault is reported by SM-13
+  // Defect     : compare with the same capture; false alarm from the crossing
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03)
+  // Replay     : run_req_tests.sh -m 2 -a 1 -c def -t 26; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_026;
     integer it, q, bad; reg [31:0] v; begin
       for (it = 0; it < 12; it = it + 1) begin
@@ -186,7 +285,26 @@
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-027: watchdogs
+  // ---------------------------------------------------------------- TEST-027 Watchdogs
+  // Priority   : high: a lost handshake would block the bus for ever
+  // Purpose    : a lost request ends with an error at the programmed limit and not before
+  // Requirement: REQ-SAFE-006; section 18
+  // Config     : all; target 1 and 2; start: limits programmed
+  // Flow       : write WDT_AXI and WDT_APB; legal traffic; hold a request; measure the time; check the stopped state
+  // Stimulus   : three limits; slow master beyond the limit; fault injection with force on DUT flops, allowed for this
+  //              test only
+  // Checks     : C1 traffic inside the limit is right and raises no alarm
+  //              C2 a slow master is no timeout
+  //              C3 SLVERR or an error event at the limit
+  //              C4 the time is between the limit and the limit plus the allowance
+  //              C5 only the alarm of the watchdog
+  //              C6 fail-stop until reset
+  // Outcome    : each lost request is reported by SM-07
+  // Defect     : counter counts master stalls; limit off by a factor
+  // Oracle     : time measured by the bench
+  // Replay     : run_req_tests.sh -m 2 -a 1 -c def -t 27; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_027;
     integer it, lim, need; realtime t0; reg [31:0] v; begin
       // Longest legal read here: 40 SCLK cycles of command and 32 per word, 4 i_clk_serial cycles each; 25 % and 100 cycles more for the bus and the crossings.
@@ -203,11 +321,31 @@
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-028: register contents
+  // ---------------------------------------------------------------- helpers of TEST-028
   `define R(f) dut.u_csr_ospi.reg_ospi_``f
   integer n_rb;
   `define FLIP(f) for (n_rb = 0; n_rb < $bits(`R(f)); n_rb = n_rb + 1) begin @(posedge clk_apb); #0.1; `SEU(`R(f), bitm(n_rb)) seen = 0; repeat (3) begin @(posedge clk_apb); #0.1; if (dut.gen_safe.u_csr_guard.o_alarm) seen = 1; end \
     `CHK(seen, 1, "flip of a register bit"); `SEU(`R(f), bitm(n_rb)) repeat (3) @(posedge clk_apb); `CHK(dut.gen_safe.u_csr_guard.o_alarm, 0, "guard after the repair"); end
+  // ---------------------------------------------------------------- TEST-028 Register faults
+  // Priority   : medium: one mechanism, exhaustive sweep
+  // Purpose    : a flip of any writable register bit is found
+  // Requirement: REQ-SAFE-007; section 18
+  // Config     : all; target 1 and 2; start: random legal register contents
+  // Flow       : write all registers; flip each bit; repair it; check the alarm
+  // Stimulus   : every bit of every writable field, two contents; fault injection with force on DUT flops, allowed for
+  //              this test only
+  // Checks     : C1 no alarm after legal writes
+  //              C2 alarm within 3 cycles for each bit
+  //              C3 no alarm after the repair
+  //              C4 only the CSR alarm, with fail-stop
+  //              C5 stopped state until reset
+  //              C6 reads and commands are right after reset
+  // Outcome    : each fault is reported by SM-08 or SM-09
+  // Defect     : a field missing in the parity or the copy
+  // Oracle     : constant expected alarm
+  // Replay     : run_req_tests.sh -m 2 -a 1 -c def -t 28; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_028;
     integer it; begin
       for (it = 0; it < 2; it = it + 1) begin
@@ -223,7 +361,29 @@
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-029: bus codes
+  // ---------------------------------------------------------------- TEST-029 Bus codes and held APB address
+  // Priority   : high: last hop to the SoC; a fault here selects a wrong register
+  // Purpose    : wrong codes and an upset of the held address are reported, and read codes are right
+  // Requirement: REQ-SAFE-008; section 18, REC-16
+  // Config     : all; target 2, target 1 shows that the codes are unused; start: after reset
+  // Flow       : send AXI and APB accesses with wrong codes; the same across the reset release; upset the held address
+  //              during accesses
+  // Stimulus   : each single code bit and random codes; 16 releases; each address bit in two cycles for read and
+  //              write, and held wrong for a whole access; fault injection with force on DUT flops, allowed for this
+  //              test only
+  // Checks     : C1 SLVERR and no chip select for a wrong AR code
+  //              C2 PSLVERR for a wrong address or data code
+  //              C3 the register and the FIFO are unchanged after a refused write
+  //              C4 only the alarm of the bus code
+  //              C5 read codes equal the independent CRC in each transfer
+  //              C6 a wrong held address raises the alarm and the access ends
+  //              C7 only a write may also raise the CSR alarm, with fail-stop
+  // Outcome    : each fault is reported by SM-11
+  // Defect     : code checked too late or not across reset; held address not compared
+  // Oracle     : independent CRC (MDL-05)
+  // Replay     : run_req_tests.sh -m 2 -a 1 -c def -t 29; the log prints the seed
+  // Waveform   : verification/waves/TEST-029.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_029;
     integer it, c0; reg [31:0] v, rd_rst; begin
       do_reset; rd(A_LEN, rd_rst);
@@ -244,12 +404,50 @@
         apb(1, A_LEN, 32'h55AA, 4'hF); `CHK(last_err, ASIL == 2, "wrong code across the reset release"); bad_a = 0; bad_w = 0;
         #(8.0 * (Tapb + Taxi + Tser)); rd_chk(A_LEN, (ASIL == 2) ? rd_rst : 32'h55AA, "register after a wrong code across the reset release");
       end
+`ifdef SAFE_D
+      // An upset of the held address: every bit, in the first and in the second cycle of the access, for a read and a write. The upset is
+      // reported and the access ends; its data are not trusted (REC-16).
+      for (it = 0; it < 64; it = it + 1) begin
+        fresh; rd_chk(A_ALM, 0, "status before an upset of the held address");
+        fork apb(it[4], A_ADDR, 32'h000F_FFFF, 4'hF);
+          begin wait (penable); repeat (it / 32) @(posedge clk_apb); #0.05; `SEU(`DAL.u_bus_code_apb.reg_apb_paddr, bitm(it % 16)) end join
+        // A write can have changed the register at the wrong address. The register copies then differ as well: SM-09, fail-stop until reset.
+        #(16.0 * (Tapb + Taxi + Tser)); rd(A_ALM, v); `CHK(v[B_BAPB], 1, "upset of the held APB address: alarm"); `CHK({alarm_p, alarm_n}, 2'b10, "upset of the held APB address: rails");
+        `CHK(v[17:0] & ~((1 << B_BAPB) | (it[4] ? 1 << B_CSR : 0)), 0, "upset of the held APB address: other alarm bits"); `CHK(v[31], v[B_CSR], "upset of the held APB address: fail_stop");
+        if (!v[B_CSR]) alarm_clear(0, "upset of the held APB address");
+      end
+      // The held address stays wrong in one bit: alarm, and the access still ends.
+      for (it = 0; it < 16; it = it + 1) begin
+        fresh; force `DAL.u_bus_code_apb.reg_apb_paddr = A_ADDR ^ bitm(it); apb(0, A_ADDR, 0, 0); release `DAL.u_bus_code_apb.reg_apb_paddr;
+        alarm_is(1 << B_BAPB, 0, 0, "stuck bit of the held APB address"); alarm_clear(0, "stuck bit of the held APB address");
+      end
+`endif
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-030: pads
+  // ---------------------------------------------------------------- helpers of TEST-030
 `ifdef SAFE_D
   `define PADF(sig, val, what) begin fresh; cmd(8'h0B, 0, 1, 3, 32'h100, 8, 64); @(negedge cs_any); #(30.3 * Tser); force sig = val; #(24.0 * Tser); `CHK(dut.w_fail_serial, 1, {"fail-stop, ", what}); release sig; alarm_is(1 << B_PAD, 0, 1, what); stopped(what); end
+  // ---------------------------------------------------------------- TEST-030 Pad monitor
+  // Priority   : high: logic behind the lockstep has no other check
+  // Purpose    : stuck pads behind the pin multiplexer are found
+  // Requirement: REQ-SAFE-009; section 18
+  // Config     : all; target 2 only; start: read command running
+  // Flow       : start a read; hold one pad signal; check alarm and stopped state
+  // Stimulus   : SCLK 0 and 1, CS 1, second CS 0, data 0, output enables; fault injection with force on DUT flops,
+  //              allowed for this test only
+  // Checks     : C1 fail-stop within 24 serial cycles
+  //              C2 only the pad alarm
+  //              C3 both rails change
+  //              C4 pads released
+  //              C5 reads and commands refused until reset
+  //              C6 traffic is right after reset
+  // Outcome    : each fault is reported by SM-14
+  // Defect     : a pad signal missing in the compare
+  // Oracle     : constant expected alarm and independent flash model (MDL-01) and reference image (MDL-03)
+  // Replay     : run_req_tests.sh -m 2 -a 2 -c def -t 30; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_030; integer k; begin
     `PADF(`DAL.u_pad_mon.i_clk_spi_ctrl, 1'b1, "SCLK stuck at 1") `PADF(`DAL.u_pad_mon.i_clk_spi_ctrl, 1'b0, "SCLK stuck at 0") `PADF(`DAL.u_pad_mon.i_spi_cs_ctrl_n, {NCS{1'b1}}, "CS stuck at 1") `PADF(`DAL.u_pad_mon.i_spi_io_o[0], ~dut.w_sdr_pads[8], "IO0 inverted")
     `PADF(`DAL.u_pad_mon.i_spi_io_oe[0], 1'b0, "OE0 stuck at 0") `PADF(`DAL.u_pad_mon.i_spi_io_oe[1], 1'b1, "OE1 stuck at 1")
@@ -259,8 +457,28 @@
   task test_030; errors = errors; endtask
 `endif
 
-  // ---------------------------------------------------------------- TEST-031: software injection
+  // ---------------------------------------------------------------- helpers of TEST-031
   task inject(input integer d); begin wr(A_KEY, 32'hA55C); wr(A_SEL, 1 << d); #(6.0 * (Tapb + Taxi + Tser)); end endtask   // the request takes some cycles of the clock of the checker to arrive
+  // ---------------------------------------------------------------- TEST-031 Software injection
+  // Priority   : medium: test of the checkers at run time
+  // Purpose    : each checker can be tested once by software and nothing else changes
+  // Requirement: REQ-SAFE-010, REQ-SAFE-011; section 18
+  // Config     : all; target 1 and 2; start: idle
+  // Flow       : write the key and the select; run the access that uses the checker; read ALM_STS; clear; run traffic
+  // Stimulus   : all 18 selects; no key, wrong key, two selects, busy, missing checker, second request
+  // Checks     : C1 each illegal request is refused and shows its status
+  //              C2 key and select read 0 after a request
+  //              C3 one alarm of the selected checker, no fail-stop
+  //              C4 both rails change
+  //              C5 one shot: no second alarm
+  //              C6 data and later traffic are right
+  //              C7 a second request cancels a pending one
+  // Outcome    : each checker of the build answers
+  // Defect     : injection without the key; injected fault stays active
+  // Oracle     : constants from the specification and independent flash model (MDL-01) and reference image (MDL-03)
+  // Replay     : run_req_tests.sh -m 2 -a 1 -c def -t 31; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_031;
     integer d, k; reg [31:0] v; begin
       for (d = 0; d < 18; d = d + 1) begin

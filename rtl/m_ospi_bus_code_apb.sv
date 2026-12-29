@@ -5,8 +5,8 @@
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
  * Date         : 2026-12-27
  * Description  : Codes of the APB port (SM-11): checks address and write data, registers the
- *                address for the decode, and makes the code of the read data. All logic is in the
- *                APB clock domain.
+ *                address for the decode and monitors this register, and makes the code of the
+ *                read data. All logic is in the APB clock domain.
  */
 `timescale 1ns/1ps
 
@@ -47,7 +47,7 @@ module m_ospi_bus_code_apb #(
   input  wire  [31:0]             i_rx_data,
   input  wire                     i_tgt_head_full,
 
-  // Self-test, and one alarm for each APB transfer with a wrong code
+  // Self-test, and the alarm for a wrong code or a wrong held address
   input  wire                     i_inject,
   output logic                    o_alarm
 );
@@ -63,8 +63,10 @@ module m_ospi_bus_code_apb #(
   logic w_sel_head;
   logic w_apb_code_bad;
   logic w_apb_code_hit;
+  logic w_apb_addr_bad;
   logic reg_apb_code_bad;
   logic reg_apb_seen;
+  logic reg_apb_retry;
   logic [15:0] reg_apb_paddr;
   logic reg_apb_alarm;
 
@@ -144,13 +146,21 @@ module m_ospi_bus_code_apb #(
   assign o_paddr = reg_apb_paddr;
 
   // Code check of the APB transfer; a change of the bus during the transfer is seen as well.
+  // After a wrong held address the decode loses the select for one cycle and then sees a new
+  // SETUP phase. Without this the CSR can miss its SETUP phase and PREADY stays low for ever.
+  // It is done once for each transfer, so a permanent fault does not hold the bus either. It
+  // does not correct the access: the wrong register can already be read or written, and the
+  // alarm reports it.
   always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_apb_code
     if (!i_rst_n_apb) begin
       reg_apb_seen <= 1'b0;
+      reg_apb_retry <= 1'b0;
       reg_apb_code_bad <= 1'b0;
       reg_apb_paddr <= 16'd0;
     end else begin
-      reg_apb_seen <= i_apb_psel;
+      reg_apb_seen <= i_apb_psel & ~(w_apb_addr_bad & ~reg_apb_retry);
+      reg_apb_retry <= i_apb_psel & ~(i_apb_penable & i_apb_pready) &
+                       (reg_apb_retry | w_apb_addr_bad);
       if (i_apb_psel) begin
         reg_apb_code_bad <= w_apb_code_hit;
         reg_apb_paddr <= {i_apb_paddr[15:12] | {LPARA_UNMAP_W{w_apb_code_hit}}, i_apb_paddr[11:0]};
@@ -158,12 +168,19 @@ module m_ospi_bus_code_apb #(
     end
   end
 
-  // One alarm for each APB transfer.
+  // The decode, the lockstep copy and the register copy all use the held address, so an upset of it
+  // is only visible against the bus. It is compared in each cycle in which the decode sees it. A
+  // refused access holds the unmapped address (REC-16).
+  assign w_apb_addr_bad = o_psel &
+    (reg_apb_paddr != {i_apb_paddr[15:12] | {LPARA_UNMAP_W{reg_apb_code_bad}}, i_apb_paddr[11:0]});
+
+  // One alarm for each APB transfer with a wrong code, and one for each cycle with a wrong address.
   always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_apb_alarm
     if (!i_rst_n_apb)
       reg_apb_alarm <= 1'b0;
     else
-      reg_apb_alarm <= i_apb_psel & i_apb_penable & i_apb_pready & reg_apb_code_bad;
+      reg_apb_alarm <= (i_apb_psel & i_apb_penable & i_apb_pready & reg_apb_code_bad) |
+                       w_apb_addr_bad;
   end
 
   // Registered alarm.

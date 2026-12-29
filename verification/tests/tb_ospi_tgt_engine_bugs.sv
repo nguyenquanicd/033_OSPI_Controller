@@ -135,6 +135,19 @@ module tb_ospi_tgt_engine_bugs;
     if (!$value$plusargs("TC=%s", tc)) tc = "TC_TGT_TX_ORDER";
     #5; rst_n = 1'b0; #45; rst_n = 1'b1; #50;
     case (tc)
+      // ---- TC_TGT_TX_ORDER, BUG-005, BUG-006, BUG-018
+      // Priority: high: words lost between two frames
+      // Purpose : queued words are sent in order over two frames
+      // Require : REQ-MODE-011; 7.6
+      // Flow    : head and six tail words; frame of five words; frame of three words; modes 0 to 3
+      // Checks  : C1 head word first in frame A
+      //           C2 four tail words of frame A
+      //           C3 frame B starts with the next queued word
+      //           C4 the last queued word
+      //           C5 ones when the queue is empty
+      //           C6 the underflow is reported
+      // Oracle  : external controller of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TGT_TX_ORDER; no waveform (not one of the ten highest risks)
       "TC_TGT_TX_ORDER": begin
         for (m = 0; m < 4; m++) begin
           reset_mode(m);
@@ -159,6 +172,18 @@ module tb_ospi_tgt_engine_bugs;
           end
         end
       end
+      // ---- TC_TGT_FALSE_TXERR, BUG-018
+      // Priority: medium: false error event
+      // Purpose : a frame that ends with the last word is no underflow
+      // Require : REQ-MODE-011; 11.4
+      // Flow    : one-word frame; two-word frame; frame with an empty queue; modes 0 to 3
+      // Checks  : C1 byte of the one-word frame
+      //           C2 no tx_err for it
+      //           C3 both bytes of the two-word frame
+      //           C4 no tx_err for it
+      //           C5 tx_err of the frame with an empty queue
+      // Oracle  : external controller of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TGT_FALSE_TXERR; no waveform (not one of the ten highest risks)
       "TC_TGT_FALSE_TXERR": begin
         for (m = 0; m < 4; m++) begin
           reset_mode(m);
@@ -183,6 +208,18 @@ module tb_ospi_tgt_engine_bugs;
           expect_eq(tx_err_tgl != tgl0, 1, $sformatf("mode%0d underflow of an empty frame", m));
         end
       end
+      // ---- TC_TGT_PARTIAL, BUG-019
+      // Priority: medium: false error event
+      // Purpose : rx_partial is reported only for a cut word
+      // Require : REQ-MODE-002, REQ-MODE-011; 11.4
+      // Flow    : frames of 12, 16, 16 and 8 bits, one with an extra SCLK edge after CS; modes 0 to 3
+      // Checks  : C1 one partial event after 12 bits
+      //           C2 none after 16 bits
+      //           C3 none after the extra edge
+      //           C4 none after the last frame
+      //           C5 four frame-done events
+      // Oracle  : external controller of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TGT_PARTIAL; no waveform (not one of the ten highest risks)
       "TC_TGT_PARTIAL": begin
         for (m = 0; m < 4; m++) begin
           reset_mode(m);
@@ -199,6 +236,18 @@ module tb_ospi_tgt_engine_bugs;
           $display("  [mode%0d] partial=%0d done=%0d", m, n_partial, n_done);
         end
       end
+      // ---- TC_TGT_EVENTS, BUG-027, BUG-030
+      // Priority: medium: events in the wrong role
+      // Purpose : frame events belong to an enabled target with a legal word length
+      // Require : REQ-MODE-002, REQ-ARCH-002; 5.5
+      // Flow    : frame while not target; frame with word length 2; legal frame
+      // Checks  : C1 no frame-done while not target
+      //           C2 no partial event while not target
+      //           C3 no frame-done with an illegal length
+      //           C4 one configuration error with an illegal length
+      //           C5 one frame-done of the legal frame
+      // Oracle  : external controller of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TGT_EVENTS; no waveform (not one of the ten highest risks)
       "TC_TGT_EVENTS": begin
         reset_mode(0);
         n_done = 0; n_partial = 0; n_cfg_err = 0;

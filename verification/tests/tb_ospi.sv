@@ -37,7 +37,7 @@ module tb_ospi #(
   endtask
   function integer imax(input integer x, input integer y); imax = (x > y) ? x : y; endfunction
 
-  // ---------------------------------------------------------------- TEST-001 XIP reads
+  // ---------------------------------------------------------------- helpers of TEST-001
   task run_xip_profile(input [7:0] opc, input integer fmt, input integer ab, input integer dum, input integer mc, input integer cnt);
     reg [7:0] mv; begin
       mv = rnd32(0); set_xip(1, opc, fmt, ab, dum, mc, mv); c0 = n_cs;
@@ -49,6 +49,32 @@ module tb_ospi #(
       `CHK(n_cs - c0, cnt, "one flash command per burst");
     end
   endtask
+  // ---------------------------------------------------------------- TEST-001 XIP reads in every SDR format
+  // Priority   : high: main read path of the IP; wrong data here reaches the CPU
+  // Purpose    : XIP bursts return the flash bytes in every format, SPI mode and bit order, also when the master
+  //              stalls
+  // Requirement: REQ-IF-002, REQ-FUNC-001; section 6.4, 6.5
+  // Config     : def, wide, max, min; every SPI mode of the build; start: reset released, controller role, XIP window
+  //              present
+  // Flow       : write CTRL, CLKDIV and CS_CFG; write XIP_MODE, then XIP_CFG with en = 1; AXI read bursts; read
+  //              IRQ_RAW
+  // Stimulus   : profiles 03h 0Bh 13h 3Bh BBh 6Bh EBh ECh and QPI EBh; random address, length and size; RREADY 5 to
+  //              100 %, long stalls of 60 and 3000 cycles; then random opcodes, dummy cycles and mode bits against the
+  //              generic device
+  // Checks     : C1 RRESP is OKAY on every beat
+  //              C2 every byte equals the reference image or the word of the device
+  //              C3 RLAST and the beat count equal ARLEN + 1, RID equals ARID
+  //              C4 exactly one chip select per burst
+  //              C5 opcode, address and mode bits on the pins are the programmed ones
+  //              C6 R payload stays stable while RREADY is low (SVA-001)
+  //              C7 no flash protocol violation and IRQ_RAW stays 0
+  // Outcome    : all bursts end with the flash bytes; no event and no alarm
+  // Defect     : byte order, beat packing, dummy count or format decode wrong; a word lost at a stall
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03), independent serial device (MDL-02),
+  //              SVA-001, SVA-002, SVA-003
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 1; the log prints the seed
+  // Waveform   : verification/waves/TEST-001.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_001;
     begin
       for (m = 0; m < 4; m = m + 3) if (on(m)) begin
@@ -87,8 +113,30 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-002 rejected XIP reads
+  // ---------------------------------------------------------------- helpers of TEST-002
   task xip_ok; begin set_xip(1, 8'h0B, 0, 0, 8, 0, 0); xip_flash_read(80, 0); end endtask
+  // ---------------------------------------------------------------- TEST-002 Rejected XIP reads
+  // Priority   : high: an illegal access must never reach the flash
+  // Purpose    : each illegal burst gets SLVERR on every beat and starts no flash command
+  // Requirement: REQ-IF-002, REQ-FUNC-001; section 6.4, 11.4
+  // Config     : def, wide, max, min; noxip checks the removed window; start: controller role, XIP profile 0Bh
+  // Flow       : enable XIP; send illegal bursts one by one; between them a legal burst; disable the controller,
+  //              change the role, activate the target CS
+  // Stimulus   : FIXED, WRAP, reserved and exclusive bursts, wrong sizes, misaligned addresses, 4 KiB crossing, window
+  //              edges, ARLEN over the limit, XIP off, illegal format, address and mode codes, wrong role, target CS
+  //              active; 40 random legal and illegal bursts
+  // Checks     : C1 RRESP is SLVERR on every beat of a rejected burst
+  //              C2 the beat count is still ARLEN + 1
+  //              C3 no chip select edge for a rejected burst
+  //              C4 the last word of the window and a burst that ends at 4 KiB are accepted
+  //              C5 the next legal burst returns the reference bytes
+  //              C6 IRQ_RAW stays 0
+  // Outcome    : every illegal burst ends with SLVERR and the pads stay idle
+  // Defect     : a missing term in the address or burst check
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03), chip select counter, SVA-001
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 2; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_002;
     begin
       set_mode(0, 0); set_div(1);
@@ -129,7 +177,28 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-003 flash program
+  // ---------------------------------------------------------------- TEST-003 Flash program through APB
+  // Priority   : high: the only path that changes the flash; a wrong byte destroys stored data
+  // Purpose    : program commands store exactly the pushed bytes at the programmed address
+  // Requirement: REQ-IF-003, REQ-FUNC-002; section 6.6
+  // Config     : all; multi-lane programs only with PARA_SPI_MODE 1 and 2; start: flash erased or with known content
+  // Flow       : enable interrupts; WREN; push payload to the TX FIFO; write ADDR, LEN and CMD; wait for done; poll
+  //              the flash status; read back through APB and XIP
+  // Stimulus   : 1 to 256 bytes with 02h 12h A2h D2h 32h 38h and QPI 02h; modes 0 and 3; random addresses; one program
+  //              without WREN
+  // Checks     : C1 IRQ_RAW shows done only, IRQ_STS and the interrupt pin follow the enable
+  //              C2 every programmed byte equals old AND new
+  //              C3 4 bytes before and after the range are unchanged
+  //              C4 without WREN the flash is unchanged and the command still ends
+  //              C5 indirect read back equals the image
+  //              C6 XIP read back equals the image
+  //              C7 no flash protocol violation
+  // Outcome    : the flash holds the image predicted by MDL-03
+  // Defect     : payload byte order, length or address error; FIFO word lost during a long program
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03)
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 3; the log prints the seed
+  // Waveform   : verification/waves/TEST-003.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_003;
     begin
       wr(A_IEN, 32'hF); set_mode(0, 0); set_div(2); set_cs(rnd(0, NCS - 1), 2, 2, 4);
@@ -150,7 +219,7 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-004 flash erase
+  // ---------------------------------------------------------------- helpers of TEST-004
   task erase_check(input [7:0] opc, input integer fmt, input integer ab, input [31:0] ad, input integer sz);
     reg [31:0] b; begin
       flash_wren; cmd(opc, fmt, 0, ab, ad, 0, 0); finish_op(R_DONE, "erase command");
@@ -159,6 +228,25 @@ module tb_ospi #(
       for (j = -8; j < sz + 8; j = j + 1) if (b + j < FLASH_SZ && $signed(b + j) >= 0) `CHK(flash.mem[b + j], mdl.refm[b + j], "flash byte after erase");
     end
   endtask
+  // ---------------------------------------------------------------- TEST-004 Flash erase
+  // Priority   : medium: destructive command, few data phases
+  // Purpose    : erase commands clear exactly the addressed block and busy polling works
+  // Requirement: REQ-IF-003, REQ-FUNC-002; section 6.6
+  // Config     : all; start: known flash content
+  // Flow       : WREN; write ADDR, LEN = 0 and CMD; wait for done; poll status 05h until WIP is 0; program and compare
+  // Stimulus   : 20h, 21h, D8h and QPI 20h with addresses inside the block; one erase without WREN
+  // Checks     : C1 done with LEN = 0
+  //              C2 the flash is busy when the IP reports done
+  //              C3 the poll sees WIP = 1 at least once
+  //              C4 every byte of the block is FFh
+  //              C5 8 bytes before and after the block are unchanged
+  //              C6 the number of erases is the number of accepted commands
+  // Outcome    : only the addressed blocks are erased
+  // Defect     : zero-length command never ends; address bytes in a wrong order
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03)
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 4; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_004;
     begin
       wr(A_IEN, R_DONE); set_mode(0, 0); set_div(1); set_cs(rnd(0, NCS - 1), 0, 0, 0);
@@ -171,7 +259,7 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-005 / TEST-007 generic device
+  // ---------------------------------------------------------------- shared by TEST-005, TEST-007 and TEST-017
   // One indirect command: random payload, all pins checked by the device, the pad checker and timing.
   task dev_op(input integer mode, input integer lsb, input integer fmt, input integer wl, input rdn, input integer cnt, input integer ab, input integer dum);
     integer q, nw, bits; reg [31:0] ex; begin
@@ -203,6 +291,27 @@ module tb_ospi #(
     end
   endtask
   task rand_pins; begin set_div(rnd(0, 4)); set_cs(rnd(0, NCS - 1), rnd(0, 6), rnd(0, 6), rnd(0, 12)); end endtask
+  // ---------------------------------------------------------------- TEST-005 Standard SPI controller
+  // Priority   : high: base format of every device; largest configuration cross
+  // Purpose    : word lengths 4 to 32, four SPI modes and both bit orders give the specified pins and data
+  // Requirement: REQ-MODE-001, REQ-MODE-006, REQ-MODE-007; section 7.4
+  // Config     : all; start: controller role, generic device on the pads
+  // Flow       : write CTRL, FRAME, CLKDIV and CS_CFG; push words; write CMD; wait for done; pop words
+  // Stimulus   : each legal cross of mode, bit order, word length and direction (a random quarter with LIGHT), then
+  //              random counts, dividers, CS delays, address and dummy cycles
+  // Checks     : C1 opcode and address on the pins
+  //              C2 number of SCLK cycles of the command
+  //              C3 every transmitted word
+  //              C4 every received word
+  //              C5 FIFO empty flags after the command
+  //              C6 no setup, hold or CS timing violation
+  //              C7 illegal word length or chip select sets fl_err without a chip select
+  // Outcome    : device and register view agree for each cross
+  // Defect     : word framing or edge selection wrong for one mode or length
+  // Oracle     : independent serial device (MDL-02), pin timing checker
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 5; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_005;
     begin
       tm_on = 1; rand_pins;
@@ -222,6 +331,28 @@ module tb_ospi #(
       `CHK(n_cs - c0, 0, "chip selects of rejected commands");
     end
   endtask
+  // ---------------------------------------------------------------- TEST-007 Dual, quad and QPI commands
+  // Priority   : high: lane turn-around errors damage data and can cause contention
+  // Purpose    : formats 1-1-2, 1-2-2, 1-1-4, 1-4-4 and 4-4-4 use the right lanes in each phase
+  // Requirement: REQ-MODE-003, REQ-MODE-004, REQ-MODE-005; section 6.6, 7.5
+  // Config     : all; not built with PARA_SPI_MODE 0; start: controller role
+  // Flow       : as TEST-005 for each format; flash reads; enter and leave QPI
+  // Stimulus   : each cross of format, mode, bit order and direction with random counts, address bytes and dummy
+  //              cycles; flash reads 03h 3Bh BBh 6Bh EBh
+  // Checks     : C1 opcode and address on the lanes of their phase
+  //              C2 SCLK cycle count
+  //              C3 data in both directions
+  //              C4 output enables of each phase (SVA-003)
+  //              C5 no pin timing violation
+  //              C6 flash bytes of each read
+  //              C7 reserved formats and word mode on many lanes are refused without a chip select
+  // Outcome    : device and flash see the specified lanes
+  // Defect     : lane count or turn-around wrong in one phase
+  // Oracle     : independent serial device (MDL-02), independent flash model (MDL-01) and reference image (MDL-03),
+  //              SVA-003
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 7; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_007;
     begin
       tm_on = 1; rand_pins;
@@ -245,7 +376,7 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-006 target role
+  // ---------------------------------------------------------------- helpers of TEST-006
   task tgt_op(input integer mode, input integer lsb, input integer wl, input integer cnt);
     integer q; reg [31:0] t [0:15]; begin
       tgt_setup(mode, lsb, wl); h_oe_bad = 0; h_half = 2.0 + rnd(0, 20) * 0.5;
@@ -258,6 +389,28 @@ module tb_ospi #(
       if (errors > 0 && errors < 25) $display("    in: target mode %0d lsb %0d wl %0d words %0d half %.1f", mode, lsb, wl, cnt, h_half);
     end
   endtask
+  // ---------------------------------------------------------------- TEST-006 Standard SPI target
+  // Priority   : high: second role with its own clock from the pins
+  // Purpose    : the target receives and sends every word length in all modes and bit orders
+  // Requirement: REQ-MODE-002, REQ-MODE-006, REQ-MODE-007; section 7.6
+  // Config     : all; start: target role
+  // Flow       : write CTRL and FRAME; write TX_HEAD and the TX FIFO; external frame; pop the RX FIFO; read STS and
+  //              IRQ_RAW
+  // Stimulus   : each cross of mode, bit order and length, 1 to 8 words, random half periods; a frame with a partial
+  //              last word and an empty TX queue
+  // Checks     : C1 every word on MISO
+  //              C2 every word in the RX FIFO
+  //              C3 TX head flag before and after the frame
+  //              C4 only the MISO lane is driven, only while CS is low
+  //              C5 done after CS rises
+  //              C6 a partial word is not stored and sets rx_err
+  //              C7 an empty queue sends ones and sets tx_err
+  // Outcome    : both directions match for each frame
+  // Defect     : wrong edge, lost first or last bit, partial word stored
+  // Oracle     : external controller model (MDL-04)
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 6; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_006;
     begin
       for (m = 0; m < 4; m = m + 1) for (l = 0; l < 2; l = l + 1) for (w = 4; w <= 32; w = w + 1) if (on(m) && pick_it(0)) begin
@@ -270,7 +423,30 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-008 roles
+  // ---------------------------------------------------------------- TEST-008 Role change and shared pads
+  // Priority   : high: two drivers on one pad damage the board
+  // Purpose    : the role changes only while idle and the two engines never drive together
+  // Requirement: REQ-ARCH-001, REQ-ARCH-002, REQ-MODE-005; section 5.5
+  // Config     : all; start: controller role with a slow divider
+  // Flow       : start a command and write CTRL.role; the same during XIP and during a target frame; change role while
+  //              idle; run traffic after each change
+  // Stimulus   : role writes while busy; start in the wrong role; external frame in controller role; 12 role changes
+  //              with traffic
+  // Checks     : C1 CTRL.role keeps its value while busy and fl_err is set
+  //              C2 other CTRL fields of the same write apply
+  //              C3 the running command or burst returns right data
+  //              C4 no chip select in target role and a refused start
+  //              C5 pads released in controller role when only the target CS is low
+  //              C6 TX_HEAD write is refused in a frame and in controller role
+  //              C7 data are right after each role change
+  //              C8 no contention (SVA-002)
+  // Outcome    : only the owner of the pads drives them
+  // Defect     : role lock missing for one busy source; pin multiplexer ignores the role
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03), external controller model (MDL-04),
+  //              role prediction of MDL-03, SVA-002
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 8; the log prints the seed
+  // Waveform   : verification/waves/TEST-008.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_008;
     begin
       set_div(20); set_mode(0, 0); set_xip(XSIZE != 0, 8'h0B, 0, 0, 8, 0, 0);
@@ -299,8 +475,30 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-009 APB
+  // ---------------------------------------------------------------- helpers of TEST-009
   reg [31:0] rm [0:16], mk [0:16];
+  // ---------------------------------------------------------------- TEST-009 APB registers
+  // Priority   : medium: simple logic, broad effect
+  // Purpose    : every register resets, reads and writes as the workbook says and bad accesses change nothing
+  // Requirement: REQ-IF-001; section 8, 11.1
+  // Config     : all; start: after reset
+  // Flow       : read all registers; 600 random accesses; inject and clear each interrupt; access the FIFO windows
+  // Stimulus   : legal, partial-strobe, misaligned, unmapped and out-of-window accesses; wrong direction and empty
+  //              FIFO
+  // Checks     : C1 reset value of each register
+  //              C2 read back of each writable field, reserved bits read 0
+  //              C3 PSLVERR for partial and misaligned accesses, and the register is unchanged
+  //              C4 unmapped registers read 0
+  //              C5 PSLVERR outside the windows and for a refused FIFO access
+  //              C6 interrupt raw, status, enable and W1C
+  //              C7 a partial CTRL write while busy changes nothing
+  //              C8 APB protocol rules
+  // Outcome    : register view equals the model after each access
+  // Defect     : strobe or decode error; W1C clears another cause
+  // Oracle     : register map of MDL-03, APB checker of MDL-06
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 9; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_009;
     begin
       for (i = 0; i < 17; i = i + 1) begin rm[i] = mdl.reg_reset(i); mk[i] = mdl.reg_mask(i); end
@@ -331,7 +529,28 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-010 FIFO boundaries
+  // ---------------------------------------------------------------- TEST-010 FIFO limits and reset in a command
+  // Priority   : high: FIFO limits and reset are the classic places of lost words
+  // Purpose    : no word is lost, repeated or accepted beyond the depth; reset leaves the pins safe
+  // Requirement: REQ-IF-003; section 7.7, 11.4
+  // Config     : all depths; start: generic device
+  // Flow       : fill the TX FIFO; push once more; send; fill the RX FIFO; overflow; pop; long streams; reset inside a
+  //              command
+  // Stimulus   : exactly full, full plus one, empty pop, underflow, streams longer than the FIFO, target tail and head
+  //              full, reset at six random points
+  // Checks     : C1 tx_full and tx_empty at the exact counts
+  //              C2 PSLVERR for a push when full and a pop when empty
+  //              C3 every byte of full and long transfers
+  //              C4 overflow sets rx_err and keeps the stored words
+  //              C5 underflow sets tx_err after the words present and no extra bit
+  //              C6 CS high, enables 0 and SCLK low in reset
+  //              C7 status and registers after reset, next command clean
+  // Outcome    : counts and data exact at each limit
+  // Defect     : off-by-one in a flag; word lost at simultaneous push and pop; state kept over reset
+  // Oracle     : independent serial device (MDL-02), external controller model (MDL-04)
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 10; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_010;
     begin
       peer = 1; set_mode(0, 0); set_div(1); dev.cfg_cpol = 0; dev.cfg_cpha = 0; dev.cfg_lsb = 0; dev.cfg_wl = 8; dev.cfg_lop = 1; dev.cfg_lda = 1; dev.cfg_abits = 0; dev.cfg_mbits = 0; dev.cfg_dummy = 0;
@@ -372,7 +591,7 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-011 arbitration
+  // ---------------------------------------------------------------- helpers of TEST-011
   reg ov_run = 0; integer g_x = 0, g_i = 0, g_streak = 0, g_max = 0; reg go;
   wire a_x = dut.u_arb.i_xip_valid & dut.u_arb.o_xip_ready, a_i = dut.u_arb.i_indirect_valid & dut.u_arb.o_indirect_ready;
   // Both requests in the same cycle: the source that was not served last wins (reset: XIP first).
@@ -397,6 +616,29 @@ module tb_ospi #(
     if (sva23.op == 8'h0B && p_fall > p_t + 4.0 * Tapb + 12.0 * Tser) p_n = p_n + 1;
     if (sva23.op == 8'h03) begin p_wait = 0; p_cnt = p_cnt + 1; `CHK(p_n <= 1, 1, "pins: at most one XIP read before a waiting command"); end
   end
+  // ---------------------------------------------------------------- TEST-011 Arbitration of XIP and commands
+  // Priority   : high: starvation or mixed requests appear only with parallel traffic
+  // Purpose    : XIP bursts and commands are served in turn and stay separate
+  // Requirement: REQ-ARCH-003; section 5.5
+  // Config     : all with XIP; start: controller role, XIP on
+  // Flow       : run XIP bursts and indirect reads in parallel; start pairs at the same time; clear CTRL.en while a
+  //              request waits; change to target role
+  // Stimulus   : 60 commands during random bursts, 12 commands inside a continuous load, 48 pairs aimed at the same
+  //              clock edge, 4 flushes
+  // Checks     : C1 data of each burst and each command
+  //              C2 one chip select per request
+  //              C3 at most one XIP grant while a command waits
+  //              C4 with both waiting, the source not served last wins
+  //              C5 from the pins alone: at most one XIP read before a waiting command
+  //              C6 clearing en ends the running request normally and flushes the waiting one with SLVERR or fl_err
+  //              C7 no controller traffic in target role
+  // Outcome    : both sources progress with right data
+  // Defect     : fixed priority; request of one source with the address of the other
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03), grant rule from the specification,
+  //              pin-only grant count
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 11; the log prints the seed
+  // Waveform   : verification/waves/TEST-011.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_011;
     integer x_n; begin
       set_mode(0, 0); set_div(0); set_cs(0, 0, 0, 0); set_xip(1, 8'h0B, 0, 0, 8, 0, 0); c0 = n_cs; x_n = 0; go = 1; p_on = 1;
@@ -449,7 +691,26 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-012 AXI writes
+  // ---------------------------------------------------------------- TEST-012 AXI writes to the XIP window
+  // Priority   : medium: must be refused without side effect
+  // Purpose    : each AXI write ends with SLVERR and never reaches the flash
+  // Requirement: REQ-IF-004; section 6.4
+  // Config     : all, noxip included; start: XIP on when present
+  // Flow       : AXI writes; reads; writes and reads in parallel
+  // Stimulus   : 40 random writes with address first, data first and stalled BREADY; 20 writes during 10 reads
+  // Checks     : C1 BRESP is SLVERR
+  //              C2 BID equals AWID
+  //              C3 no flash command, program or erase
+  //              C4 reads after the writes return the image with one chip select
+  //              C5 reads in parallel with writes are complete
+  //              C6 IRQ_RAW stays 0
+  //              C7 AXI write channel rules (SVA-001)
+  // Outcome    : writes are answered and ignored
+  // Defect     : write accepted before its last beat; write blocks a read
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03), SVA-001
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 12; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_012;
     begin
       set_mode(0, 0); set_div(1); if (XSIZE != 0) set_xip(1, 8'h0B, 0, 0, 8, 0, 0); v0 = flash.n_cmd;
@@ -467,7 +728,26 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-013 snapshot (WF-015)
+  // ---------------------------------------------------------------- TEST-013 Command settings are held
+  // Priority   : high: software may prepare the next command early
+  // Purpose    : settings written during a command apply to the next one only
+  // Requirement: REQ-MODE-008; WF-015
+  // Config     : all; start: controller role, mode 0, 8-bit words
+  // Flow       : start a command; rewrite CTRL, FRAME, CLKDIV, CS_CFG, ADDR, LEN and CMD while it runs; start again
+  //              after done; the same in a target frame
+  // Stimulus   : four dividers, rewrite at a random time
+  // Checks     : C1 opcode, address, length and payload of the first command
+  //              C2 SCLK count and pin timing of the first command
+  //              C3 the second start is cleared and sets fl_err at once
+  //              C4 the refused command does not run later
+  //              C5 the next command uses mode 3 and 16-bit words
+  //              C6 target words are unchanged by a write in the frame
+  // Outcome    : the running command is not disturbed
+  // Defect     : a setting used directly from the register
+  // Oracle     : independent serial device (MDL-02), external controller model (MDL-04), pin timing checker
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 13; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_013;
     begin
       peer = 1; tm_on = 1; set_cs(NCS - 1, 1, 1, 2); set_div(12);
@@ -493,7 +773,25 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-014 target RX full (WF-016)
+  // ---------------------------------------------------------------- TEST-014 Target receive overflow
+  // Priority   : medium: defined loss, must be visible
+  // Purpose    : a word that finds the RX FIFO full is dropped, reported, and sampling goes on
+  // Requirement: REQ-MODE-009; WF-016
+  // Config     : all; start: target role
+  // Flow       : fill the RX FIFO from the pins; send one more word; pop one; send more; end the frame
+  // Stimulus   : all four SPI modes; DEPTH + 3 words
+  // Checks     : C1 rx_full after DEPTH words and no rx_err yet
+  //              C2 rx_err after the dropped word
+  //              C3 the stored words are unchanged and in order
+  //              C4 a word sent after a pop is stored
+  //              C5 no further word in the FIFO
+  //              C6 the next frame is clean
+  // Outcome    : only the words that found no room are missing
+  // Defect     : overwrite of a stored word; sampling stops until CS rises
+  // Oracle     : external controller model (MDL-04)
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 14; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_014;
     begin
       for (n = 0; n < 4; n = n + 1) begin
@@ -509,7 +807,25 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-015 misaligned XIP (WF-017)
+  // ---------------------------------------------------------------- TEST-015 Misaligned XIP reads
+  // Priority   : medium: special case of TEST-002 from the specification
+  // Purpose    : a misaligned halfword or word read gives SLVERR without a flash command
+  // Requirement: REQ-IF-002, REQ-IF-005; WF-017
+  // Config     : all with XIP; start: XIP on
+  // Flow       : read 2 bytes at 6000_0101h; random misaligned reads; the same address with an aligned size
+  // Stimulus   : one directed and 30 random misaligned bursts
+  // Checks     : C1 SLVERR on each beat
+  //              C2 RLAST at the last beat
+  //              C3 CS stays high and SCLK low
+  //              C4 a byte read at the same address returns the image
+  //              C5 an aligned halfword returns the image
+  //              C6 IRQ_RAW stays 0
+  // Outcome    : refused without a pin edge
+  // Defect     : alignment check misses one size
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03), SVA-001
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 15; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_015;
     begin
       set_mode(0, 0); set_div(1); set_xip(1, 8'h0B, 0, 0, 8, 0, 0); c0 = n_cs;
@@ -520,10 +836,29 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-016 target edges (WF-018)
+  // ---------------------------------------------------------------- helpers of TEST-016
   integer e_s = 0, e_h = 0; reg e_on = 0;
   always @(posedge dut.u_tgt_fifo_clk.o_clk_tgt_sample) if (e_on) begin e_s = e_s + 1; #0.001; `CHK(h_sclk, (h_cpol == h_cpha), "SCLK level at the sample clock edge"); end
   always @(posedge dut.u_tgt_fifo_clk.o_clk_tgt_shift)  if (e_on) begin e_h = e_h + 1; #0.001; `CHK(h_sclk, (h_cpol != h_cpha), "SCLK level at the shift clock edge"); end
+  // ---------------------------------------------------------------- TEST-016 Target clock edges
+  // Priority   : high: no spare clock edge exists in target role
+  // Purpose    : the target needs exactly the edges of the frame, also when CS rises at once
+  // Requirement: REQ-MODE-011, REQ-MODE-010; WF-018
+  // Config     : all; start: target role
+  // Flow       : write TX_HEAD; frame of 7 bits; frame of 8 bits; refill the head; frame of 8 bits
+  // Stimulus   : four modes, both bit orders, half periods 2 ns to 30 ns, CS rises 1 ns after the last edge
+  // Checks     : C1 first MISO bit is valid and driven before the first edge
+  //              C2 7 bits store no word and keep the head
+  //              C3 8 sample and 8 shift edges with the polarity of the mode
+  //              C4 the received word holds the last bit
+  //              C5 the head is acknowledged once, after the full word
+  //              C6 a repeated head value is sent again
+  // Outcome    : each complete word is stored without a further clock
+  // Defect     : ninth edge needed; head acknowledged too early
+  // Oracle     : external controller model (MDL-04), edge counters on the two target clocks
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 16; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_016;
     begin
       for (n = 0; n < 6; n = n + 1) for (m = 0; m < 4; m = m + 1) begin
@@ -541,8 +876,30 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-017 octal SDR
+  // ---------------------------------------------------------------- helpers of TEST-017
   task ohit(input integer e); cv_oev[e] = cv_oev[e] + 1; endtask
+  // ---------------------------------------------------------------- TEST-017 Octal single rate
+  // Priority   : high: largest number of lanes, highest word rate
+  // Purpose    : 1-1-8, 1-8-8 and 8-8-8 work for commands, programs, erase and XIP
+  // Requirement: REQ-MODE-012, REQ-MODE-013; section 6.6
+  // Config     : all; PARA_SPI_MODE 2 only; start: controller role
+  // Flow       : as TEST-007 for octal formats; write OPEXT; flash octal mode; XIP profiles 8Bh CCh ECh
+  // Stimulus   : each cross of format, mode, bit order and direction; full FIFO at divisor 0; flash reads, programs,
+  //              erase
+  // Checks     : C1 opcode, extension and address on the pins
+  //              C2 SCLK count
+  //              C3 data in both directions
+  //              C4 output enables of each phase (SVA-003)
+  //              C5 no pin timing violation
+  //              C6 flash content after program and erase
+  //              C7 XIP bytes and one chip select per burst
+  // Outcome    : device and flash agree with the reference
+  // Defect     : a word lost at one word per four SCLK cycles; extension on wrong lanes
+  // Oracle     : independent serial device (MDL-02), independent flash model (MDL-01) and reference image (MDL-03),
+  //              SVA-003
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 17; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_017;
     begin
       tm_on = 1; rand_pins;
@@ -569,7 +926,7 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-018 8D-8D-8D indirect
+  // ---------------------------------------------------------------- helpers of TEST-018
   // Transmit eye: every output byte is stable for half a slot (rounded) on each side of the SCLK edge.
   reg eye_on = 0; realtime ey_d = 0, ey_c = 0; real ey_su = 0, ey_ho = 0; integer n_eye = 0, n_eyechk = 0;
   always @(io_o) begin if (eye_on && !cs_n[cs_idx] && ey_c > 0 && $realtime - ey_c < ey_ho - 0.05 && io_oe == 8'hFF) n_eye = n_eye + 1; ey_d = $realtime; end
@@ -585,6 +942,28 @@ module tb_ospi #(
       k = 48 + (imin(cur_div, 3) - 1) * 4 + ad[0] * 2 + ((ad + cnt) & 1); cv_oct[k] = cv_oct[k] + 1;
     end
   endtask
+  // ---------------------------------------------------------------- TEST-018 8D-8D-8D commands
+  // Priority   : high: double rate with a strobe is the most timing critical path
+  // Purpose    : 8D reads and programs are right for each divider, start and end parity
+  // Requirement: REQ-MODE-013, REQ-MODE-014, REQ-MODE-015; section 6.7
+  // Config     : all; PARA_SPI_MODE 2 only; start: flash in 8D mode
+  // Flow       : write OPEXT, CLKDIV, ADDR, LEN and CMD with ddr and octal; pop or push data; alternate with SDR
+  //              commands
+  // Stimulus   : 60 random reads with dividers 1 to 8 and odd and even limits; programs, erase; streams longer than
+  //              the FIFO
+  // Checks     : C1 every byte read equals the image
+  //              C2 flash content after programs
+  //              C3 each output byte is stable half a slot around each SCLK edge
+  //              C4 one chip select per command
+  //              C5 SDR commands between 8D commands are right
+  //              C6 the eye check saw more than 100 edges
+  //              C7 no flash protocol violation and IRQ_RAW 0
+  // Outcome    : no eye violation and no wrong byte
+  // Defect     : byte swap for odd addresses; strobe edge lost at the end; engine hand-over drives both
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03), transmit eye checker
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 18; the log prints the seed
+  // Waveform   : verification/waves/TEST-018.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_018;
     begin
       set_mode(0, 0); ddr_div(2); set_cs(rnd(0, NCS - 1), 2, 2, 4); set_opi(2); eye_on = 1; c0 = n_cs;
@@ -609,8 +988,29 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-019 8D-8D-8D XIP
+  // ---------------------------------------------------------------- helpers of TEST-019
   reg araddr_odd = 0; always @(posedge clk_axi) if (arvalid && arready) araddr_odd = araddr[0];
+  // ---------------------------------------------------------------- TEST-019 8D-8D-8D XIP
+  // Priority   : high: XIP with a strobe and back pressure combines the two hardest paths
+  // Purpose    : 8D XIP bursts survive stalls and parallel commands
+  // Requirement: REQ-MODE-015; section 6.7
+  // Config     : all with XIP; PARA_SPI_MODE 2 only; start: flash in 8D mode, XIP profile ECh
+  // Flow       : AXI bursts with stalls; indirect 8D reads in parallel
+  // Stimulus   : 60 random bursts, RREADY 5 to 100 %, stalls of 400 and 1500 cycles, longest burst, 20 parallel
+  //              commands
+  // Checks     : C1 every byte equals the image
+  //              C2 RRESP is OKAY
+  //              C3 one flash command per burst
+  //              C4 SCLK pauses only at the low level
+  //              C5 words of the parallel commands
+  //              C6 no eye or flash protocol violation
+  //              C7 IRQ_RAW stays 0 after the bursts
+  // Outcome    : no byte is lost by a pause
+  // Defect     : strobe count lost at a pause; response FIFO overflow
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03), transmit eye checker, SVA-001
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 19; the log prints the seed
+  // Waveform   : verification/waves/TEST-019.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_019;
     begin
       set_mode(0, 0); ddr_div(1); set_cs(rnd(0, NCS - 1), 1, 1, 2); set_opi(2); eye_on = 1;
@@ -636,12 +1036,35 @@ module tb_ospi #(
     end
   endtask
 
-  // ---------------------------------------------------------------- TEST-020 build limits, illegal octal commands, 8D errors
+  // ---------------------------------------------------------------- helpers of TEST-020
   task bad_cmd(input [31:0] w, input integer cnt, input string what);
     begin wr(A_LEN, cnt); wr(A_CMD, 32'h8000_0000 | w); finish_op(R_FL, what); end
   endtask
   // CMD word: opcode EC, 8 lanes, double rate, 4 address bytes, 8 dummy cycles, read.
   localparam [31:0] W8D = (1 << 23) | (1 << 22) | (1 << 21) | (8 << 13) | (2 << 11) | (5 << 8) | 8'hEC;
+  // ---------------------------------------------------------------- TEST-020 Build limits, illegal octal commands and 8D errors
+  // Priority   : high: covers all error paths of the new formats
+  // Purpose    : a build refuses the formats it lacks, and 8D errors are reported and recovered
+  // Requirement: REQ-CFG-001, REQ-MODE-013, REQ-MODE-015, REQ-MODE-016; section 6.7, 11.4
+  // Config     : all; each PARA_SPI_MODE; start: controller role
+  // Flow       : read CAP; send each illegal command; read STS; remove the strobe; underflow; overflow; reset inside
+  //              8D commands
+  // Stimulus   : every illegal combination of octal, ddr, format, address code, length, mode, bit order, word length
+  //              and divider
+  // Checks     : C1 CAP of the build
+  //              C2 fl_err and no chip select for each refused command
+  //              C3 SLVERR for each refused XIP profile
+  //              C4 missing strobe: rx_err or SLVERR, CS rises
+  //              C5 underflow: tx_err after the bytes present
+  //              C6 overflow: rx_err, stored words kept
+  //              C7 reset: CS high, enables 0, SCLK low
+  //              C8 the next command after each error is right
+  // Outcome    : each error is reported once and the IP goes on
+  // Defect     : missing term in the legality check; hang without a strobe
+  // Oracle     : independent flash model (MDL-01) and reference image (MDL-03), chip select counter
+  // Replay     : run_req_tests.sh -m 2 -a 0 -c def -t 20; the log prints the seed
+  // Waveform   : verification/waves/TEST-020.vcd.gz, window in verification/waves/README.md
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
   task test_020;
     begin
       rd_chk(A_CAP, (SPIM == 0) ? 32'h10 : (SPIM == 1) ? 32'h41 : 32'h86, "CAP of this build");

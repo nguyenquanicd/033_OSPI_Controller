@@ -291,6 +291,18 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
     apb_wr(A_CLKDIV, 32'd1);
     apb_wr(A_FRAME, 32'd7);
     case (tc)
+      // ---- TC_TOP_FLUSH, BUG-007
+      // Priority: high: busy stays set for ever
+      // Purpose : a command that waits when CTRL.en is cleared is flushed
+      // Require : REQ-ARCH-003; 5.5
+      // Flow    : stop the serial clock; start; clear en; run the clock; start again
+      // Checks  : C1 STS.busy clears
+      //           C2 fl_err is set
+      //           C3 done is not set
+      //           C4 no chip select
+      //           C5 the next command ends with done
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_FLUSH; no waveform (not one of the ten highest risks)
       "TC_TOP_FLUSH": begin
         apb_wr(A_CTRL, 32'h1);                       // controller, enabled
         repeat (10) @(posedge clk_apb);
@@ -313,6 +325,17 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         wait_idle(400, used); apb_rd(A_IRQ_RAW, v);
         expect_eq(v[IRQ_DONE], 1, "IRQ_RAW.done of the next command");
       end
+      // ---- TC_TOP_ERR_CLASS, BUG-014
+      // Priority: medium: wrong error class
+      // Purpose : an RX overflow raises rx_err only
+      // Require : REQ-IF-003; 11.4
+      // Flow    : 64-byte read into a FIFO of four words without pops
+      // Checks  : C1 rx_err is set
+      //           C2 fl_err is not set
+      //           C3 done is not set
+      //           only 3: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_ERR_CLASS; no waveform (not one of the ten highest risks)
       "TC_TOP_ERR_CLASS": begin
         apb_wr(A_CTRL, 32'h1);
         apb_wr(A_LEN, 32'd64);                       // 16 words into a 4-word RX FIFO, no pops
@@ -323,6 +346,18 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         expect_eq(v[IRQ_FL], 0, "IRQ_RAW.fl_err on RX overflow");
         expect_eq(v[IRQ_DONE], 0, "IRQ_RAW.done on RX overflow");
       end
+      // ---- TC_TOP_ROLE_VETO, BUG-008
+      // Priority: high: two drivers on the pads
+      // Purpose : the role cannot change while busy
+      // Require : REQ-ARCH-002; 5.5
+      // Flow    : slow read; write CTRL.role; wait; write it again while idle
+      // Checks  : C1 CTRL.role stays 0
+      //           C2 CTRL.en stays 1
+      //           C3 fl_err is set
+      //           C4 the running command ends with done
+      //           C5 the role changes while idle
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_ROLE_VETO; no waveform (not one of the ten highest risks)
       "TC_TOP_ROLE_VETO": begin
         apb_wr(A_CTRL, 32'h1);
         apb_wr(A_CLKDIV, 32'd20);
@@ -339,6 +374,17 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         apb_wr(A_CTRL, 32'h3); apb_rd(A_CTRL, v);
         expect_eq(v[1], 1, "CTRL.role written while idle");
       end
+      // ---- TC_TOP_XIP_EVENTS, BUG-013, BUG-026
+      // Priority: medium: false interrupts
+      // Purpose : XIP reads raise no event and done is not seen while busy
+      // Require : REQ-IF-002, REQ-IF-003; 11.4
+      // Flow    : XIP burst; indirect read with fast polling of IRQ_RAW and STS
+      // Checks  : C1 IRQ_RAW is 0 after the burst
+      //           C2 done is never read together with busy
+      //           C3 done after the command
+      //           only 3: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_XIP_EVENTS; no waveform (not one of the ten highest risks)
       "TC_TOP_XIP_EVENTS": begin
         apb_wr(A_CTRL, 32'h1); xip_setup(8'h0B);
         irq_clear();
@@ -360,6 +406,17 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         expect_eq(seen_bad, 0, "IRQ_RAW.done seen while STS.busy");
         expect_eq(v[IRQ_DONE], 1, "IRQ_RAW.done after the indirect read");
       end
+      // ---- TC_TOP_XIP_STALL, BUG-020
+      // Priority: high: XIP data lost at back pressure
+      // Purpose : a burst larger than the response FIFO survives a long RREADY stall
+      // Require : REQ-IF-002; 7.7
+      // Flow    : 16-beat burst, RREADY low for 20 us
+      // Checks  : C1 16 beats
+      //           C2 OKAY on each beat
+      //           C3 each byte follows the pattern of the flash
+      //           only 3: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : counting pattern driven on the pins
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_XIP_STALL; no waveform (not one of the ten highest risks)
       "TC_TOP_XIP_STALL": begin   // 16-beat burst into a 4-entry response FIFO
         apb_wr(A_CTRL, 32'h1); xip_setup(8'h0B);
         axi_rd(XIP_BASE + 32'h100, 8'd15, 20000, 80000); // 16 words, RREADY low for 20 us
@@ -377,6 +434,19 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         expect_eq(rbeats.size(), 16, "beats of the stalled burst");
         expect_eq(seen_bad, 0, "stalled burst data and response");
       end
+      // ---- TC_TOP_XIP_CDC, BUG-015
+      // Priority: high: mixed command after a clock crossing
+      // Purpose : a profile crosses as one bundle
+      // Require : REQ-IF-002; 7.1
+      // Flow    : 150 reads while XIP_CFG switches between two profiles; synchronisers with random delay
+      //           (cdc_jitter_cells.sv)
+      // Checks  : C1 one command for each read
+      //           C2 no command mixes opcode, dummy cycles and address size of two profiles
+      //           C3 profile A was seen
+      //           C4 profile B was seen
+      //           only 4: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : the two programmed profiles
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_XIP_CDC; no waveform (not one of the ten highest risks)
       "TC_TOP_XIP_CDC": begin
         // Two profiles that differ in every opcode and dummy bit and in the address size. Run with
         // cdc_jitter_cells.sv so each synchronised bit lands after two or three AXI edges.
@@ -417,6 +487,17 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         expect_eq(n_bad, 0, "no XIP command mixes two profiles");
         if (n_a == 0 || n_b == 0) begin errors++; $display("  CHECK FAIL: both profiles not exercised"); end
       end
+      // ---- TC_TOP_CTRL_CDC, BUG-034
+      // Priority: high: role and enable mixed after a crossing
+      // Purpose : the serial copy of CTRL is always a programmed value
+      // Require : REQ-ARCH-002; 7.1
+      // Flow    : 200 pairs of CTRL writes; synchronisers with random delay (cdc_jitter_cells.sv)
+      // Checks  : C1 no sample with an unprogrammed value
+      //           C2 value A was seen
+      //           C3 value B was seen
+      //           only 3: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : the two programmed values; the serial copy is read inside the design
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_CTRL_CDC; no waveform (not one of the ten highest risks)
       "TC_TOP_CTRL_CDC": begin
         // Two CTRL values that differ in cpol, en and role; the serial copy must never mix them.
         integer n_chg;
@@ -434,6 +515,17 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
           errors++; $display("  CHECK FAIL: both CTRL values not seen in the serial domain");
         end
       end
+      // ---- TC_TOP_XIP_CFG, BUG-015
+      // Priority: medium: old profile used
+      // Purpose : a new XIP profile is used from the next read on
+      // Require : REQ-IF-002; 6.5
+      // Flow    : three reads, each after a change of the opcode
+      // Checks  : C1 opcode of read 1
+      //           C2 opcode of read 2
+      //           C3 opcode of read 3
+      //           only 3: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : opcode taken from the pins
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_XIP_CFG; no waveform (not one of the ten highest risks)
       "TC_TOP_XIP_CFG": begin
         apb_wr(A_CTRL, 32'h1);
         xip_setup(8'h0B); axi_rd(XIP_BASE, 8'd0, 0, 20000);
@@ -446,6 +538,17 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         axi_rd(XIP_BASE + 8, 8'd0, 0, 20000);
         expect_eq(flash_opcode, 8'h6B, "opcode of read 3");
       end
+      // ---- TC_TOP_XIP_TGTCS, BUG-025
+      // Priority: high: two controllers on one bus
+      // Purpose : XIP is refused while an external controller holds the target CS
+      // Require : REQ-ARCH-001; 5.5
+      // Flow    : XIP read with the target CS low; the same after it rises
+      // Checks  : C1 SLVERR while the CS is low
+      //           C2 no flash access
+      //           C3 OKAY after the CS rises
+      //           only 3: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_XIP_TGTCS; no waveform (not one of the ten highest risks)
       "TC_TOP_XIP_TGTCS": begin
         apb_wr(A_CTRL, 32'h1); xip_setup(8'h0B);
         cs_tgt_n = 1'b0; #200;
@@ -458,6 +561,18 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         axi_rd(XIP_BASE, 8'd1, 0, 20000);
         expect_eq(rresps.size() ? rresps[0] : 3, 2'b00, "RRESP after target CS released");
       end
+      // ---- TC_TOP_STATUS, BUG-022
+      // Priority: medium: stale status
+      // Purpose : the status follows a push and the target CS at once
+      // Require : REQ-IF-003; 8
+      // Flow    : stop the serial clock; push; read STS; target frame
+      // Checks  : C1 tx_empty before the push
+      //           C2 tx_empty clears right after the push
+      //           C3 busy with the target CS low
+      //           C4 busy clears after it rises
+      //           only 4: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_STATUS; no waveform (not one of the ten highest risks)
       "TC_TOP_STATUS": begin
         apb_wr(A_CTRL, 32'h1);
         repeat (10) @(posedge clk_apb);
@@ -476,6 +591,15 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         cs_tgt_n = 1'b1; repeat (6) @(posedge clk_apb);
         apb_rd(A_STS, v); expect_eq(v[0], 0, "STS.busy with target CS released");
       end
+      // ---- TC_TOP_TGT_ERR, BUG-017
+      // Priority: medium: lost error event
+      // Purpose : a drop on the last word is reported without further SCLK edges
+      // Require : REQ-MODE-009; 11.4
+      // Flow    : five words into a FIFO of four; no clock after the frame
+      // Checks  : C1 rx_err is set
+      //           only 1: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_TGT_ERR; no waveform (not one of the ten highest risks)
       "TC_TOP_TGT_ERR": begin
         apb_wr(A_CTRL, 32'h3);                       // target, enabled, mode 0
         apb_wr(A_HEAD, 32'hFF); #200;
@@ -487,6 +611,18 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         $display("  [tgt err] IRQ_RAW=0x%0h", v);
         expect_eq(v[IRQ_RX], 1, "IRQ_RAW.rx_err after an RX drop on the last word");
       end
+      // ---- TC_TOP_TGT_EVENTS, BUG-027, BUG-030
+      // Priority: medium: events in the wrong role
+      // Purpose : foreign frames raise no event in controller role and an illegal length raises fl_err only
+      // Require : REQ-ARCH-002, REQ-MODE-002; 5.5
+      // Flow    : 12-bit frame in controller role; 8-bit frame with word length 2 in target role
+      // Checks  : C1 IRQ_RAW is 0 in controller role
+      //           C2 fl_err with the illegal length
+      //           C3 no done with it
+      //           C4 no tx_err with it
+      //           only 4: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_TGT_EVENTS; no waveform (not one of the ten highest risks)
       "TC_TOP_TGT_EVENTS": begin
         apb_wr(A_CTRL, 32'h1);                       // controller role
         irq_clear();
@@ -505,6 +641,15 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         expect_eq(v[IRQ_DONE], 0, "IRQ_RAW.done with illegal word length");
         expect_eq(v[IRQ_TX], 0, "IRQ_RAW.tx_err with illegal word length");
       end
+      // ---- TC_TOP_TGT_CLKSEL, BUG-024
+      // Priority: medium: clock edge moved inside a frame
+      // Purpose : a CPHA write does not change a live target
+      // Require : REQ-MODE-008; 7.6
+      // Flow    : enable the target in mode 0; write CPHA; mode 0 frame
+      // Checks  : C1 the MISO byte is right
+      //           only 1: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_TGT_CLKSEL; no waveform (not one of the ten highest risks)
       "TC_TOP_TGT_CLKSEL": begin
         apb_wr(A_CTRL, 32'h3);                       // target, enabled, mode 0
         apb_wr(A_HEAD, 32'h0000_00A5); #200;
@@ -513,6 +658,17 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         $display("  [clksel] MISO=0x%0h", miso[7:0]);
         expect_eq(miso[7:0], 8'hA5, "mode-0 frame after a CPOL write while enabled");
       end
+      // ---- TC_TOP_HEAD_RACE, BUG-028
+      // Priority: medium: word sent twice or lost
+      // Purpose : a head word written just after CS falls belongs to the next frame
+      // Require : REQ-MODE-011; 7.6
+      // Flow    : write TX_HEAD 3 ns after CS falls; frame; frame
+      // Checks  : C1 the head slot is full after the write
+      //           C2 the first frame sends ones
+      //           C3 the second frame sends the word
+      //           only 3: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : external controller of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_HEAD_RACE; no waveform (not one of the ten highest risks)
       "TC_TOP_HEAD_RACE": begin
         apb_wr(A_CTRL, 32'h3);
         // CS falls 3 ns before the APB access completes: the head write lands inside the CS
@@ -536,6 +692,19 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         $display("  [head race] frame 2 MISO=0x%0h", miso[7:0]);
         expect_eq(miso[7:0], 8'h3C, "frame 2 sends the head");
       end
+      // ---- TC_TOP_SCAN, BUG-043
+      // Priority: high: untestable clocks and resets
+      // Purpose : scan mode gives every target clock and reset to the scan pins
+      // Require : DFT rules; 16
+      // Flow    : scan clock in functional mode; scan mode with pad activity; scan reset; back to functional mode
+      // Checks  : C1 the scan clock does nothing in functional mode
+      //           C2 resets in functional mode
+      //           C3 8 edges on each clock in scan mode
+      //           C4 pads and selector give no clock edge in scan mode
+      //           C5 resets follow the scan reset only
+      //           C6 a target frame works afterwards
+      // Oracle  : clock and reset nets are counted inside the design
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_SCAN; no waveform (not one of the ten highest risks)
       "TC_TOP_SCAN": begin
 `ifdef NO_SCAN
         errors++; $display("  CHECK FAIL: m_ospi has no scan ports");
@@ -569,6 +738,17 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         tgt_frame(8, miso);
         expect_eq(miso[7:0], 8'hA5, "target frame after leaving scan mode");
       end
+      // ---- TC_TOP_ID, BUG-044
+      // Priority: low: software cannot identify the IP
+      // Purpose : the identification register is read-only
+      // Require : REQ-IF-001; 8
+      // Flow    : read; write all ones; read; read another register
+      // Checks  : C1 code and version
+      //           C2 unchanged after the write
+      //           C3 ospi_cs_cfg keeps its value
+      //           only 3: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_ID; no waveform (not one of the ten highest risks)
       "TC_TOP_ID": begin
         apb_rd(A_ID, v);
         $display("  [id] 0x%0h", v);
@@ -578,6 +758,18 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         apb_rd(A_ID, v); expect_eq(v, ID_EXP, "ospi_id after a write");
         apb_rd(A_CS_CFG, v); expect_eq(v, 32'h0012_3450, "ospi_cs_cfg after a write to ospi_id");
       end
+      // ---- TC_TOP_BUSY, BUG-044
+      // Priority: medium: software waits on this bit
+      // Purpose : busy has the right source in each role
+      // Require : REQ-IF-003, REQ-ARCH-002; 8
+      // Flow    : command; burst held by RREADY; target CS in both roles
+      // Checks  : C1 0 when idle
+      //           C2 1 during a command and 0 after it with CS high
+      //           C3 1 while a burst waits for RREADY and 0 after it
+      //           C4 target CS is ignored in controller role
+      //           C5 target CS sets and clears busy in target role
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_BUSY; no waveform (not one of the ten highest risks)
       "TC_TOP_BUSY": begin
         apb_rd(A_STS, v); expect_eq(v[0], 0, "busy when idle");
         // Indirect command: busy from the start write until the command ends.
@@ -610,6 +802,19 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         cs_tgt_n = 1'b1; repeat (6) @(posedge clk_apb);
         apb_rd(A_STS, v); expect_eq(v[0], 0, "busy after target CS is released");
       end
+      // ---- TC_TOP_XIP_ABYTES, BUG-045
+      // Priority: high: wrong address sent
+      // Purpose : XIP uses three or four address bytes and refuses the reserved codes
+      // Require : REQ-IF-002; 6.5
+      // Flow    : one burst for each of the four codes
+      // Checks  : C1 two beats are returned
+      //           C2 no event
+      //           C3 OKAY and the SCLK count of the legal codes
+      //           C4 opcode and address on IO0
+      //           C5 SLVERR for the reserved codes
+      //           C6 no flash access for them
+      // Oracle  : bits taken from IO0
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_XIP_ABYTES; no waveform (not one of the ten highest risks)
       "TC_TOP_XIP_ABYTES": begin
         apb_wr(A_CTRL, 32'h1); apb_wr(A_XIP_MODE, 32'h0);
         for (i = 0; i < 4; i++) begin
@@ -633,6 +838,19 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
           end
         end
       end
+      // ---- TC_TOP_IRQ_INJ, BUG-046
+      // Priority: medium: interrupt that cannot be cleared
+      // Purpose : a 0 to 1 change of an injection bit sets its cause once
+      // Require : REQ-IF-001; 8
+      // Flow    : inject, clear and repeat each cause; inject all causes while masked
+      // Checks  : C1 raw, status and pin after the injection
+      //           C2 all three clear by W1C while the bit is 1
+      //           C3 writing 1 over 1 does nothing
+      //           C4 returning to 0 does nothing
+      //           C5 masked causes reach the raw bits only
+      //           C6 the enable shows them
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_IRQ_INJ; no waveform (not one of the ten highest risks)
       "TC_TOP_IRQ_INJ": begin
         apb_wr(A_IRQ_EN, 32'hF);
         for (i = 0; i < 4; i++) begin
@@ -661,6 +879,18 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         apb_rd(A_IRQ_STS, v2);
         expect_eq(v2, 32'h4, "IRQ_STS after enabling one cause"); expect_eq(irq, 1, "o_int_ospi after enabling");
       end
+      // ---- TC_TOP_TGT_LATE_RST, BUG-051
+      // Priority: high: target joins a running frame
+      // Purpose : a frame that runs at the reset release is ignored and the next one is received
+      // Require : REQ-MODE-011; 7.3
+      // Flow    : 48 release points inside a 24-bit frame
+      // Checks  : C1 no output is driven in the cut frame
+      //           C2 no word is stored from it
+      //           C3 MISO of the next frame
+      //           C4 RX word of the next frame
+      //           C5 no further word
+      // Oracle  : external controller of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_TGT_LATE_RST; no waveform (not one of the ten highest risks)
       "TC_TOP_TGT_LATE_RST": begin
         // The release point moves through a 24-bit frame in steps of half an SCLK bit.
         for (k = 0; k < 48; k++) begin
@@ -688,6 +918,19 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
           apb_rd(A_STS, v); expect_eq(v[4], 1, "STS.rx_empty after one RX word");
         end
       end
+      // ---- TC_TOP_CMD_ORDER, BUG-052
+      // Priority: high: legal command refused
+      // Purpose : a command uses the newest CTRL value
+      // Require : REQ-MODE-008, REQ-ARCH-003; 7.1
+      // Flow    : CTRL writes and a start back to back; serial clock 2 to 16 times slower; start before the serial
+      //           reset release; four starts each
+      // Checks  : C1 busy right after the start
+      //           C2 busy clears
+      //           C3 done only
+      //           C4 one chip select
+      //           C5 the same in each of the five clock cases
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_CMD_ORDER; no waveform (not one of the ten highest risks)
       "TC_TOP_CMD_ORDER": begin
         // 0..3: serial period 2, 4, 8 and 16 times the APB period; 4: start before the serial release
         for (k = 0; k < 5; k++) begin
@@ -711,6 +954,18 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
           end
         end
       end
+      // ---- TC_TOP_AXI_RST, OBUG-001 (BUG-053)
+      // Priority: high: the bus hangs after reset
+      // Purpose : AXI requests right after the reset are answered
+      // Require : REQ-IF-002, REQ-IF-004; 7.3
+      // Flow    : read and write requests at 8 edges after the release
+      // Checks  : C1 ARREADY is 0 in reset
+      //           C2 AWREADY is 0 in reset
+      //           C3 each read is answered
+      //           C4 each write is answered
+      //           C5 the response is SLVERR
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_AXI_RST; no waveform (not one of the ten highest risks)
       "TC_TOP_AXI_RST": for (i = 0; i < 2; i++) for (k = 0; k < 8; k++) begin
         // i: 0 read, 1 write; the request is raised at the k-th AXI edge after the reset release
         rst_n = 1'b0; #400;
@@ -737,6 +992,19 @@ module tb_ospi_top_bugs #(parameter [31:0] SPIM = 2, parameter [31:0] ASIL = 0);
         expect_eq(seen_bad, 0, "missing AXI response after reset");
         if (!seen_bad) expect_eq(v, 2'b10, "response with XIP disabled, or of a write");
       end
+      // ---- TC_TOP_APB_RST, OBUG-002 (BUG-054)
+      // Priority: high: the bus hangs after reset
+      // Purpose : APB transfers right after the reset end and take effect
+      // Require : REQ-IF-001, REQ-IF-003; 7.3
+      // Flow    : CSR write and read, FIFO write and unmapped read at 8 edges after the release
+      // Checks  : C1 PREADY for each transfer
+      //           C2 the specified number of ACCESS cycles later on
+      //           C3 PSLVERR only for the unmapped read
+      //           C4 the identification register
+      //           C5 the written register
+      //           C6 tx_empty after the push
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TOP_APB_RST; no waveform (not one of the ten highest risks)
       "TC_TOP_APB_RST": for (i = 0; i < 4; i++) for (k = 0; k < 8; k++) begin
         // i: 0 CSR write, 1 CSR read, 2 TX FIFO write, 3 unmapped read; SETUP starts after edge k
         rst_n = 1'b0; #400; @(posedge clk_apb); #1; rst_n = 1'b1; repeat (k) @(posedge clk_apb); #1;

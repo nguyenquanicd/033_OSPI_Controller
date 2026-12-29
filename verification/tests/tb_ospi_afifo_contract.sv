@@ -86,6 +86,20 @@ module tb_ospi_afifo_contract #(parameter int DEPTH = 16);
     repeat (8) @(posedge clk_wr);
   endtask
 
+  // ---- TC_AFIFO_CONTRACT, BUG-037
+  // Priority: high: every data path uses this FIFO
+  // Purpose : the shared FIFO behaves as each user of it expects
+  // Require : REQ-IF-003; 7.7
+  // Flow    : pop while empty; two words; fill; push while full; 64 random words with random gaps, two
+  //           unrelated clocks
+  // Checks  : C1 flags after reset
+  //           C2 underflow pulse, FIFO stays empty
+  //           C3 the oldest word is visible before a pop
+  //           C4 full and rd_full at the depth
+  //           C5 overflow pulse and the refused word is not stored
+  //           C6 order of all words and their number
+  // Oracle  : queue in the bench
+  // Replay  : run_bug_tests.sh -m 2 -a 0 TC_AFIFO_CONTRACT; no waveform (not one of the ten highest risks)
   initial begin
     string tc;
     if (!$value$plusargs("TC=%s", tc)) tc = "TC_AFIFO_CONTRACT";

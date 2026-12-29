@@ -223,6 +223,19 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
     repeat (3) @(posedge clk); rst_n = 1'b1; repeat (3) @(posedge clk);
 
     case (tc)
+      // ---- TC_INVALID_CMD, BUG-001
+      // Priority: high: a rejected command must not reach the flash
+      // Purpose : a rejected command after a valid one has no effect on the pins
+      // Require : REQ-FUNC-001, REQ-CFG-001; 6.6
+      // Flow    : valid write; format 7; chip select 1 of 1; address code 3; valid write
+      // Checks  : C1 the first write ends with done
+      //           C2 no chip select for each rejected command
+      //           C3 exactly one fl_err for each
+      //           C4 no done for each
+      //           C5 no TX word is taken
+      //           C6 the next valid write ends with done and no fl_err
+      // Oracle  : expected values written from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_INVALID_CMD; no waveform (not one of the ten highest risks)
       "TC_INVALID_CMD": begin
         // A valid mode-1 write first, so the engine snapshot holds a real command.
         dflt(); cpha = 1'b1; opc = 8'h02; bcnt = 16'd1; push_word(32'h0000_00A5);
@@ -244,6 +257,19 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
         run("valid write after rejects");
         check(n_done == 1 && n_fl == 0, "engine accepts a valid command after rejects");
       end
+      // ---- TC_CMD_ONLY, BUG-002
+      // Priority: high: WREN and erase have no data phase
+      // Purpose : a command without data ends once and keeps the CS hold time
+      // Require : REQ-FUNC-002; 6.6, 7.4
+      // Flow    : reference write; WREN in modes 0 and 1; sector erase with three address bytes; write
+      // Checks  : C1 one done for WREN
+      //           C2 no error for WREN
+      //           C3 CS hold gap equals that of the reference write
+      //           C4 opcode on the pins
+      //           C5 erase: one done, same gap, opcode and address bytes
+      //           C6 the next write ends with done
+      // Oracle  : serial stream taken from the pins, expected bytes from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_CMD_ONLY; no waveform (not one of the ten highest risks)
       "TC_CMD_ONLY": begin
         // Reference gap per mode: a 1-byte write with cs_hold 5 in the same mode.
         for (m = 0; m < 2; m++) begin
@@ -268,6 +294,19 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
         run("write after command-only");
         check(n_done == 1, "engine still serves commands after command-only operations");
       end
+      // ---- TC_WRITE_MODES, BUG-003
+      // Priority: high: wrong data are programmed
+      // Purpose : the serial stream of a write equals the FIFO bytes
+      // Require : REQ-MODE-001, REQ-MODE-004; 6.6, 7.4
+      // Flow    : 2-byte writes in modes 0 to 3; 1-1-4 write with and without dummy cycles
+      // Checks  : C1 mode 0 bytes
+      //           C2 mode 1 bytes
+      //           C3 mode 2 bytes
+      //           C4 mode 3 bytes, each of the four with done
+      //           C5 1-1-4 bytes with address
+      //           C6 1-1-4 bytes after two dummy cycles
+      // Oracle  : serial stream taken from the pins, expected bytes from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_WRITE_MODES; no waveform (not one of the ten highest risks)
       "TC_WRITE_MODES": begin
         for (m = 0; m < 4; m++) begin
           dflt(); cpol = m[1]; cpha = m[0]; opc = 8'hC2; bcnt = 16'd2; push_word(32'h0000_3CA5);
@@ -292,6 +331,18 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
         check_bytes(exp, "1-1-4 write mode0 with dummy");
         end
       end
+      // ---- TC_TX_UNDERFLOW, BUG-004
+      // Priority: high: a short write must not look complete
+      // Purpose : a write longer than its data reports tx_err, an exact one does not
+      // Require : REQ-IF-003; 11.4
+      // Flow    : 8-byte write with two words; 5-byte write with one word; modes 0 and 1
+      // Checks  : C1 all nine bytes of the exact write
+      //           C2 done of the exact write
+      //           C3 no tx_err of the exact write
+      //           C4 exactly one tx_err of the short write
+      //           C5 no done of the short write
+      // Oracle  : serial stream taken from the pins, expected bytes from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_TX_UNDERFLOW; no waveform (not one of the ten highest risks)
       "TC_TX_UNDERFLOW": begin
         for (m = 0; m < 2; m++) begin
           dflt(); cpha = m[0]; opc = 8'h02; bcnt = 16'd8;
@@ -307,6 +358,20 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
           check(n_done == 0, $sformatf("underflow mode%0d: no done", m));
         end
       end
+      // ---- TC_PHASE_EDGE, BUG-009, BUG-021
+      // Priority: high: hold violations at every phase change
+      // Purpose : data and enables are stable at each sample edge
+      // Require : REQ-MODE-006, REQ-MODE-010; 7.4
+      // Flow    : write and read in each format and mode with address, mode bits and data; underflow abort in
+      //           modes 1 and 3
+      // Checks  : C1 done of each write
+      //           C2 done of each read
+      //           C3 no change of data at a sample edge
+      //           C4 no change of an output enable at a sample edge
+      //           C5 SCLK is idle when CS rises
+      //           C6 the same after an abort, with one tx_err
+      // Oracle  : pin monitor of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_PHASE_EDGE; no waveform (not one of the ten highest risks)
       "TC_PHASE_EDGE": begin
         // Every format and mode with address, mode bits, dummy and data; write and read.
         for (f = 0; f < ((SPIM == 0) ? 1 : 6); f++)
@@ -334,6 +399,20 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
           check(n_tx == 1 && n_rise_viol == 0, $sformatf("underflow abort mode%0d: SCLK idle at CS rise", m));
         end
       end
+      // ---- TC_WORD_LEN, BUG-010
+      // Priority: medium: long and short words
+      // Purpose : words of 4, 12 and 32 bits are framed and stored right-aligned
+      // Require : REQ-MODE-006, REQ-MODE-007; 6.6
+      // Flow    : three 12-bit words written and read in both bit orders; two 4-bit words; one 32-bit word
+      // Checks  : C1 done and no tx_err of the 12-bit write
+      //           C2 44 bits on the line
+      //           C3 the 12-bit words on the pins
+      //           C4 three FIFO entries of the read
+      //           C5 each entry read
+      //           C6 the 4-bit words
+      //           C7 the 32-bit word
+      // Oracle  : serial stream taken from the pins, expected bytes from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_WORD_LEN; no waveform (not one of the ten highest risks)
       "TC_WORD_LEN": begin
         for (m = 0; m < 2; m++) begin
           // 12-bit words, write.
@@ -361,6 +440,19 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
         run("32-bit write");
         check_words(wl, 32, 1'b0, "32-bit write");
       end
+      // ---- TC_RX_OVERFLOW, BUG-011
+      // Priority: medium: false or missing overflow
+      // Purpose : overflow is reported only when a word is lost and ends the transfer
+      // Require : REQ-IF-003; 11.4
+      // Flow    : 8-byte read with a full FIFO; 2-byte read with the FIFO full only during the first byte; modes 0
+      //           and 1
+      // Checks  : C1 exactly one rx_err for the lost word
+      //           C2 no done for it
+      //           C3 the transfer stops after the word
+      //           C4 no rx_err when no word is lost
+      //           C5 done and one word for that read
+      // Oracle  : event counters of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_RX_OVERFLOW; no waveform (not one of the ten highest risks)
       "TC_RX_OVERFLOW": begin
         for (m = 0; m < 2; m++) begin
           dflt(); cpha = m[0]; opc = 8'h03; rd = 1'b1; bcnt = 16'd8; rx_full = 1'b1;
@@ -379,6 +471,18 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
                 $sformatf("mode%0d: no rx_err without a lost word (rx=%0d done=%0d)", m, n_rx, n_done));
         end
       end
+      // ---- TC_UNDERFLOW_EDGE, BUG-012
+      // Priority: medium: extra bits on the pins
+      // Purpose : no partial byte is sent on an underflow
+      // Require : REQ-IF-003; 11.4
+      // Flow    : 5-byte write with one word; 4-byte write with an empty FIFO; modes 0 and 1
+      // Checks  : C1 one tx_err for the short write
+      //           C2 exactly 40 bits on the line
+      //           C3 one tx_err for the empty FIFO
+      //           C4 no done for it
+      //           C5 exactly the 8 opcode bits on the line
+      // Oracle  : serial stream taken from the pins, expected bytes from the specification
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_UNDERFLOW_EDGE; no waveform (not one of the ten highest risks)
       "TC_UNDERFLOW_EDGE": begin
         for (m = 0; m < 2; m++) begin
           dflt(); cpha = m[0]; opc = 8'h02; bcnt = 16'd5; push_word(32'h4433_2211);
@@ -391,6 +495,18 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
           check(bits.size() == 8, $sformatf("mode%0d: %0d bits on the line, expected 8", m, bits.size()));
         end
       end
+      // ---- TC_RX_STALL, BUG-020
+      // Priority: high: XIP data lost at back pressure
+      // Purpose : back pressure pauses SCLK and no word is lost
+      // Require : REQ-IF-002; 7.7
+      // Flow    : 12-byte read; stall for more than 200 cycles after the third byte; modes 0 and 1
+      // Checks  : C1 no rx_err
+      //           C2 done
+      //           C3 no SCLK edge during the stall
+      //           C4 three words are stored
+      //           C5 each word is right
+      // Oracle  : words driven by the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_RX_STALL; no waveform (not one of the ten highest risks)
       "TC_RX_STALL": begin
         for (m = 0; m < 2; m++) begin
           dflt(); cpha = m[0]; opc = 8'h0B; rd = 1'b1; bcnt = 16'd12; div = 16'd2;
@@ -416,6 +532,19 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
             check(pushed[k] === wl[k], $sformatf("mode%0d word %0d = %h", m, k, pushed[k]));
         end
       end
+      // ---- TC_CS_GLITCH, BUG-032
+      // Priority: high: a glitch on CS ends the command in the flash
+      // Purpose : CS changes exactly twice for each command
+      // Require : REQ-MODE-010; 7.4
+      // Flow    : command only and fast read in four modes; 1-4-4 read with all phases; write with zero CS delays
+      // Checks  : C1 two CS changes of a command without data
+      //           C2 two CS changes of a fast read
+      //           C3 the same in each of the four modes
+      //           C4 two CS changes with all phases
+      //           C5 two CS changes with zero delays
+      //           C6 done of the last write
+      // Oracle  : edge counter on CS
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_CS_GLITCH; no waveform (not one of the ten highest risks)
       "TC_CS_GLITCH": begin
         // Phase sequences that change several state bits at once, every mode, zero delays.
         for (int m = 0; m < 4; m++) begin
@@ -436,6 +565,18 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
         check(n_cs_chg == 2, $sformatf("zero delays: %0d CS changes", n_cs_chg));
         check(n_done == 1, "zero delays: done");
       end
+      // ---- TC_IDLE_CPOL, BUG-023
+      // Priority: medium: extra SCLK edge before CS
+      // Purpose : SCLK has the level of CPOL before CS falls
+      // Require : REQ-MODE-006; 7.4
+      // Flow    : mode 0, mode 3, mode 0 and mode 2 commands while the idle level changes
+      // Checks  : C1 the idle level follows the register
+      //           C2 SCLK is at CPOL at the CS edge in mode 3
+      //           C3 the same in mode 0 after mode 3
+      //           C4 the same in mode 2 while the idle level is 0
+      //           only 4: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : pin monitor of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_IDLE_CPOL; no waveform (not one of the ten highest risks)
       "TC_IDLE_CPOL": begin
         dflt(); cpol = 1'b0; opc = 8'h06; run("mode0 command");
         idle_cpol = 1'b1; repeat (4) @(posedge clk);
@@ -449,6 +590,18 @@ module tb_ospi_ctrl_engine_bugs #(parameter [31:0] SPIM = 2);
         dflt(); cpol = 1'b1; opc = 8'h06; run("mode2 command while idle level is 0");
         check(n_fall_viol == 0, "mode2: SCLK settles to CPOL before CS falls");
       end
+      // ---- TC_ILLEGAL_ENC, BUG-030
+      // Priority: medium: undefined encodings
+      // Purpose : illegal mode-bit counts and word lengths are refused
+      // Require : REQ-CFG-001; 6.6
+      // Flow    : 3 mode bits on two lanes; 2 mode bits on four lanes; word length 3; 12-bit words on 1-1-4
+      // Checks  : C1 one fl_err and no CS for 3 mode bits on two lanes
+      //           C2 the same for 2 mode bits on four lanes
+      //           C3 the same for word length 3
+      //           C4 the same for 12-bit words on four lanes
+      //           only 4: regression of one defect; the wider behaviour is in the TEST-0xx suite
+      // Oracle  : event counters of the bench
+      // Replay  : run_bug_tests.sh -m 2 -a 0 TC_ILLEGAL_ENC; no waveform (not one of the ten highest risks)
       "TC_ILLEGAL_ENC": begin
         dflt(); fmt = 3'd2; opc = 8'hBB; abytes = 2'd1; mcnt = 5'd3; rd = 1'b1; bcnt = 16'd1;
         run("1-2-2 with 3 mode bits");
