@@ -49,6 +49,23 @@ After the results above, one module of value 2 changed (`m_ospi_bus_code_apb`, c
 
 This update has no engineer review yet.
 
+## Update: specification 1.7
+
+Value 2 changed again for REC-17 to REC-20 (commit `532a142`, [description](../../safety/RTL_CHANGE_REC17_REC20_2026-12-29.md)). Values 0 and 1 are formally equivalent to version 1.6, so their results stay valid. The builds of value 2 were run again:
+
+| Mode | Value | Runs | Failed | Checks | Coverage bins hit | AXI read beats | APB transfers | SPI commands |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 2 | 189 | 0 | 1 008 705 | 949 of 949 | 22 209 | 423 118 | 10 423 |
+| 1 | 2 | 175 | 0 | 785 425 | 875 of 875 | 18 231 | 316 999 | 7 040 |
+| 0 | 2 | 170 | 0 | 721 352 | 755 of 755 | 15 263 | 288 573 | 5 935 |
+
+- Specification tests: PASS, 534 runs, 0 failed, no empty coverage bin, no checker violation, no false alarm. Logs: `regression_m<mode>_a2_2026-12-30.txt`. The computer restarted during the run of mode 2; the 89 finished runs were kept and the other 100 were run after it, with the same RTL, bench and seeds.
+- Tests of the inherited fixes: **47 of 48 pass in each mode.** `TC_AFIFO_PIN` fails in each mode: `rtl/filelist.f` names commit `68f6a48` of `001_AsyncGrayFIFO`, and the workspace has `2bac439` since 2026-12-30. The RTL files of the two commits are identical, so the other results are valid. The pin is not updated yet.
+- Timing: PASS in the nine builds of value 2, see [the synthesis report](../../syn/SYN_REPORT_2026-12-30.md).
+- Code coverage was not measured on this RTL.
+
+This update has no engineer review yet.
+
 ## Engineer review
 
 | Item | Decision | Engineer | Date |

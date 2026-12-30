@@ -1,6 +1,6 @@
 # RTL change for REC-17 to REC-20 and repeated fault injection, 2026-12-29
 
-Status: the RTL change is complete. Specification 1.7 and the safety analysis 0.5 describe this RTL. The full specification regression is still open. This note is not a safety verdict and not a sign-off.
+Status: the RTL change is complete. Specification 1.7 and the safety analysis 0.5 describe this RTL. The full specification regression passed on 2026-12-31; code coverage on this RTL is still open. This note is not a safety verdict and not a sign-off.
 
 The change exists only in builds with `PARA_ASIL_TARGET = 2`. `FAULT_INJECTION_REPORT_2026-12-29.md` and the verification and coverage reports describe the RTL before this change.
 
@@ -57,8 +57,10 @@ What the result means for ASIL D: the limit of the single-point fault metric is 
 | Equivalence with the RTL before the change, targets 0 and 1, modes 0, 1 and 2, with and without XIP | 12 of 12 builds proven |
 | Safety tests TEST-008, 025, 028 and 030, target 2, mode 2, two configurations | 8 of 8 runs pass. The three changed tests fail on the RTL before the change |
 | Lockstep structure, target 2, modes 0, 1 and 2 | pass: one clock for each region, no synchronizer and no latch inside |
-| Timing, target 2, mode 2, three configurations | pass: 1667 ps and 17 cells for each path |
+| Specification tests, target 2, modes 0, 1 and 2 | 534 of 534 runs pass, no empty coverage bin, no false alarm |
+| Tests of earlier defects, target 2, modes 0, 1 and 2 | 47 of 48 pass in each mode; `TC_AFIFO_PIN` fails, see `verification/docs/VERIFICATION_REPORT_2026-12-29.md` |
+| Timing, target 2, modes 0, 1 and 2, three configurations each | 9 of 9 builds pass: at most 1463 ps of 1667 ps and 17 cells for each path |
 
 The 7 new warnings are inputs of `m_ospi_csr_guard` that only the target 2 check uses: `i_pstrb`, `i_prdata`, `i_sts_regs`, `i_cmd_start`, `i_start_we`, `i_start_data`, `i_irq_set`. The port list is the same for both targets, so the inputs stay open inside a target 1 build. They have no effect on the logic.
 
-Not run on this RTL: the full specification regression, the tests of earlier defects, timing of the other builds, and code coverage.
+Not run on this RTL: code coverage.

@@ -1,6 +1,6 @@
 # OSPI synthesis report, 2026-12-29
 
-Pre-layout estimate of the nine builds with `PARA_ASIL_TARGET` 2, after the comparison of the held APB address was added (commit `06a7d34`). Method, library and limits are those of [the report of 2026-12-27](SYN_REPORT_2026-12-27.md). The builds with value 0 and 1 do not contain the changed module, so their results there stay valid. This is not a sign-off.
+Pre-layout estimate of the nine builds with `PARA_ASIL_TARGET` 2, after the comparison of the held APB address was added (commit `06a7d34`). Method, library and limits are those of [the report of 2026-12-27](SYN_REPORT_2026-12-27.md). The builds with value 0 and 1 do not contain the changed module, so their results there stay valid. This is not a sign-off. Specification 1.7 changed value 2 again: see [the report of 2026-12-30](SYN_REPORT_2026-12-30.md).
 
 **Verdict: PASS.** The worst path is 1318 ps of 1667 ps. The longest path has 17 cells; the limit is 17.
 

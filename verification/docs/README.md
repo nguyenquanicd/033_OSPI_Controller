@@ -7,7 +7,7 @@
 | [COVERAGE_REPORT_2026-12-29.md](COVERAGE_REPORT_2026-12-29.md) | Code coverage of mode 2 with value 2, with the uncovered points |
 | [../waves/README.md](../waves/README.md) | Ten waveforms of the tests with the highest risk |
 | [model_register.json](model_register.json) | Independent models, what each one judges, open differences |
-| [VERIFICATION_REPORT_2026-12-29.md](VERIFICATION_REPORT_2026-12-29.md) | Results on the RTL of specification version 1.5, with the update for version 1.6 |
+| [VERIFICATION_REPORT_2026-12-29.md](VERIFICATION_REPORT_2026-12-29.md) | Results on the RTL of specification version 1.5, with the updates for versions 1.6 and 1.7 |
 | [VERIFICATION_REPORT_2026-12-26.md](VERIFICATION_REPORT_2026-12-26.md) | Results on version 1.1, with `PARA_ASIL_TARGET` |
 | [VERIFICATION_REPORT_2026-12-24.md](VERIFICATION_REPORT_2026-12-24.md) | Results on version 1.0 |
 | `regression_m<mode>[_a<target>]_<date>[_rec16].txt` | One line per run with its seed |
