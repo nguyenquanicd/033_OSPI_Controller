@@ -1142,7 +1142,7 @@ module tb_ospi #(
       11: test_011; 12: test_012; 13: test_013; 14: test_014; 15: test_015; 16: test_016;
       17: test_017; 18: test_018; 19: test_019; 20: test_020; 21: test_021;
 `ifdef SAFE
-      23: test_023; 24: test_024; 25: test_025; 26: test_026; 27: test_027; 28: test_028; 29: test_029; 30: test_030; 31: test_031;
+      23: test_023; 24: test_024; 25: test_025; 26: test_026; 27: test_027; 28: test_028; 29: test_029; 30: test_030; 31: test_031; 32: test_032;
 `endif
       default: errors = errors + 1;
     endcase

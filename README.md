@@ -60,11 +60,13 @@ A second parameter selects the safety mechanisms:
 | [safety/ospi_asil_b_safety_manual.md](safety/ospi_asil_b_safety_manual.md), [safety/ospi_asil_d_safety_manual.md](safety/ospi_asil_d_safety_manual.md) | Safety manual for the SoC integrator |
 | [safety/FAULT_INJECTION_REPORT_2026-12-29.md](safety/FAULT_INJECTION_REPORT_2026-12-29.md) | Fault injection on the netlist of values 1 and 2, RTL of specification 1.6 |
 | [safety/RTL_CHANGE_REC17_REC20_2026-12-29.md](safety/RTL_CHANGE_REC17_REC20_2026-12-29.md) | RTL change of specification 1.7 and repeated fault injection of value 2 |
+| [safety/RTL_CHANGE_REC22_REC23_2026-12-31.md](safety/RTL_CHANGE_REC22_REC23_2026-12-31.md) | RTL change of specification 1.8, fault injection and FMEDA result of value 2 |
 | [sdc/m_ospi.sdc](sdc/m_ospi.sdc) | Constraints; set the period variables and `OSPI_SPI_MODE` first |
 | [syn/SYN_REPORT_2026-12-27.md](syn/SYN_REPORT_2026-12-27.md) | Timing and area estimate |
+| [syn/SYN_REPORT_2026-12-31.md](syn/SYN_REPORT_2026-12-31.md) | The same for value 2 of specification 1.8 |
 | [verification/docs/dv_spec.md](verification/docs/dv_spec.md) | Design verification specification |
 | [verification/docs/VERIFICATION_REPORT_2026-12-29.md](verification/docs/VERIFICATION_REPORT_2026-12-29.md) | Test results |
-| [verification/docs/COVERAGE_REPORT_2026-12-29.md](verification/docs/COVERAGE_REPORT_2026-12-29.md) | Code coverage |
+| [verification/docs/COVERAGE_REPORT_2026-12-31.md](verification/docs/COVERAGE_REPORT_2026-12-31.md) | Code coverage |
 | [spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md](spec/VLSIT_OSPI_CONTROLLER_BUG_REPORT.md) | Bug list |
 
 The RTL also needs the sibling folders `000_Common` and `001_AsyncGrayFIFO`. Compile from `rtl/` with `filelist.f`. Define `VLSIT_SYNTHESIS` for synthesis.
@@ -101,19 +103,19 @@ All duties are in specification section 18.3.
 
 | Item | Result |
 |---|---|
-| Specification tests, nine builds | PASS: 1446 runs, 0 failed, no empty coverage bin, no false alarm. |
-| Tests of the inherited fixes | PASS: 429 of 429 |
+| Specification tests, nine builds | PASS: 1458 runs, 0 failed, no empty coverage bin, no false alarm. |
+| Tests of the inherited fixes | PASS: 432 of 432 |
 | Value 0 against version 1.0 | Equal outputs in 34 830 932 compared cycles |
 | Lint (Verilator) | 0 errors |
 | VLSIT rule check | 0 errors; the top module holds only connections and instances |
 | Formal equivalence of the hierarchy change of 2026-12-27 | Proven in 27 of 27 builds ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
-| Synthesis estimate, FreePDK45 | 600 MHz and the limit of 17 cells per path are met in 27 of 27 builds; worst path 1463 ps |
-| Area, mode 2, default | 94 984 / 164 153 / 214 376 µm² for value 0 / 1 / 2 |
-| Safety analysis, estimate | Value 1 meets the ASIL B limits. Value 2 reaches 99.04 % for permanent and 99.58 % for transient faults, ASIL D limit 99 %, **only with the clock monitor, reset monitor and LBIST of the SoC and with a margin of 0.04 points**. Without them it reaches 98.68 % and does not pass. [Fault injection](safety/RTL_CHANGE_REC17_REC20_2026-12-29.md) was repeated on this RTL. |
-| Code coverage, mode 2 with value 2, RTL of specification 1.6 | Line 98.8 %, expression 92.2 %, toggle 83.2 % |
+| Synthesis estimate, FreePDK45 | 600 MHz and the limit of 17 cells per path are met in 27 of 27 builds; worst path 1418 ps |
+| Area, mode 2, default | 94 984 / 164 153 / 217 078 µm² for value 0 / 1 / 2 |
+| Safety analysis, FMEDA estimate | Value 1 meets the ASIL B limits. Value 2 reaches 99.43 % for permanent and 99.71 % for transient faults, ASIL D limit 99 %, **only with the clock monitor, reset monitor and LBIST of the SoC**. With a careful count over the last two fault campaigns the values are 99.28 % and 99.54 %; without the SoC part this count gives 98.92 % and does not pass. [Fault injection](safety/RTL_CHANGE_REC22_REC23_2026-12-31.md) was repeated on this RTL. |
+| Code coverage, mode 2 with value 2 | Line 98.8 %, expression 92.7 %, toggle 83.0 % |
 | Gate-level simulation with delays, formal property proofs, sign-off tools | Not run |
 
-The failure rates in the safety analysis are placeholders, so its result is not evidence for certification. Nguyen Quan approved the test results of specification 1.5 and confirmed BUG-051 to BUG-058 on 2026-12-29; all eight bugs are closed. The second run of value 2 for specification 1.6 passed and waits for approval. The run of value 2 for specification 1.7 passed all 534 specification tests and waits for approval. Code coverage was not measured on that RTL. Values 0 and 1 are proven equivalent to 1.6.
+The ASIL D result is an estimate by FMEDA and fault injection on a netlist, not a certification. The failure rates are assumptions with a source (IEC TR 62380 and published 45 nm measurements), not foundry data. Nguyen Quan approved the test results of specification 1.5 and confirmed BUG-051 to BUG-058 on 2026-12-29; all eight bugs are closed. Nguyen Quan approved the runs of value 2 for specifications 1.6 and 1.7 on 2026-12-31. Specification 1.8 changes value 2 only: its run passed all 546 specification tests; Nguyen Quan approved it on 2027-01-01. Values 0 and 1 are proven equivalent to 1.7.
 
 ---
 
@@ -173,16 +175,16 @@ Danh sách đầy đủ nằm ở mục 18.3 của đặc tả.
 
 | Mục | Kết quả |
 |---|---|
-| Test theo đặc tả, chín cấu hình | ĐẠT: 1446 lượt, 0 lỗi, đủ coverage, không có cảnh báo giả. |
-| Test cho các lỗi đã sửa | ĐẠT: 429/429 |
+| Test theo đặc tả, chín cấu hình | ĐẠT: 1458 lượt, 0 lỗi, đủ coverage, không có cảnh báo giả. |
+| Test cho các lỗi đã sửa | ĐẠT: 432/432 |
 | Giá trị 0 so với bản 1.0 | Ngõ ra giống nhau trong 34 830 932 chu kỳ đã so sánh |
 | Lint (Verilator) | 0 lỗi |
 | Kiểm tra quy tắc VLSIT | 0 lỗi; module top chỉ còn kết nối và instance |
 | Chứng minh tương đương cho lần đổi cấu trúc 2026-12-27 | Đạt ở 27/27 cấu hình ([lint/LINT_REPORT_2026-12-27.md](lint/LINT_REPORT_2026-12-27.md)) |
-| Ước lượng tổng hợp, FreePDK45 | Đạt 600 MHz và giới hạn 17 cổng trên một đường ở 27/27 cấu hình; đường chậm nhất 1463 ps |
-| Diện tích, mode 2, cấu hình mặc định | 94 984 / 164 153 / 214 376 µm² cho giá trị 0 / 1 / 2 |
-| Phân tích safety (ước tính) | Giá trị 1 đạt ngưỡng ASIL B. Giá trị 2 đạt 99,04 % cho lỗi vĩnh viễn và 99,58 % cho lỗi thoáng qua, ngưỡng ASIL D là 99 %, **chỉ khi SoC có bộ giám sát clock, giám sát reset và LBIST, và biên chỉ 0,04 điểm**. Nếu thiếu các phần đó, lỗi vĩnh viễn đạt 98,68 % và không qua ngưỡng. [Tiêm lỗi](safety/RTL_CHANGE_REC17_REC20_2026-12-29.md) đã chạy lại trên RTL này. |
-| Code coverage, mode 2 với giá trị 2, RTL của đặc tả 1.6 | Dòng lệnh 98,8 %, biểu thức 92,2 %, toggle 83,2 % |
+| Ước lượng tổng hợp, FreePDK45 | Đạt 600 MHz và giới hạn 17 cổng trên một đường ở 27/27 cấu hình; đường chậm nhất 1418 ps |
+| Diện tích, mode 2, cấu hình mặc định | 94 984 / 164 153 / 217 078 µm² cho giá trị 0 / 1 / 2 |
+| Phân tích safety, ước tính bằng FMEDA | Giá trị 1 đạt ngưỡng ASIL B. Giá trị 2 đạt 99,43 % cho lỗi vĩnh viễn và 99,71 % cho lỗi thoáng qua, ngưỡng ASIL D là 99 %, **chỉ khi SoC có bộ giám sát clock, giám sát reset và LBIST**. Tính thận trọng trên hai đợt tiêm lỗi gần nhất thì được 99,28 % và 99,54 %; nếu thiếu phần của SoC, cách tính này cho 98,92 % và không qua ngưỡng. [Tiêm lỗi](safety/RTL_CHANGE_REC22_REC23_2026-12-31.md) đã chạy lại trên RTL này. |
+| Code coverage, mode 2 với giá trị 2 | Dòng lệnh 98,8 %, biểu thức 92,7 %, toggle 83,0 % |
 | Mô phỏng mức cổng có trễ, chứng minh thuộc tính formal, công cụ sign-off | Chưa chạy |
 
-Tỉ lệ lỗi trong phân tích safety là số giữ chỗ, nên kết quả chưa phải bằng chứng để chứng nhận. Nguyen Quan đã duyệt kết quả test của đặc tả 1.5 và xác nhận BUG-051 đến BUG-058 ngày 2026-12-29; cả tám lỗi đã đóng. Lượt chạy lại giá trị 2 cho đặc tả 1.6 đã đạt và đang chờ duyệt. Lượt chạy giá trị 2 cho đặc tả 1.7 đạt cả 534 test đặc tả và đang chờ duyệt. Code coverage chưa đo trên RTL đó. Giá trị 0 và 1 đã được chứng minh tương đương bản 1.6.
+Kết quả ASIL D là ước tính bằng FMEDA và tiêm lỗi trên netlist, không phải chứng nhận. Tỉ lệ lỗi là giả định có nguồn (IEC TR 62380 và số đo 45 nm đã công bố), không phải dữ liệu của nhà máy. Nguyen Quan đã duyệt kết quả test của đặc tả 1.5 và xác nhận BUG-051 đến BUG-058 ngày 2026-12-29; cả tám lỗi đã đóng. Nguyen Quan đã duyệt hai lượt chạy giá trị 2 cho đặc tả 1.6 và 1.7 ngày 2026-12-31. Đặc tả 1.8 chỉ thay đổi giá trị 2: lượt chạy đạt cả 546 test đặc tả; Nguyen Quan đã duyệt ngày 2027-01-01. Giá trị 0 và 1 đã được chứng minh tương đương bản 1.7.

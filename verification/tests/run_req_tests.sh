@@ -9,13 +9,13 @@
 #   -s  added to the seed of every run, so another offset gives another random regression
 #   -r  take the m_ospi*.sv files from this folder (an RTL copy, for example a mutant)
 #   -k  1: keep the logs of a finished run and only build its summary again
-#   -c  subset of: def wide max min noxip          -t  subset of: 1 2 ... 21 23 ... 31
+#   -c  subset of: def wide max min noxip          -t  subset of: 1 2 ... 21 23 ... 32
 # TEST-017..019 need the OSPI build and TEST-007 the multi-lane formats, so the other modes skip them.
 # Output (default verification/sim/req_m<mode>): <out>/summary.log (date, tool, commit, seeds, one line per run, merged coverage) and one
 # log per run. Exit status 0 only when every run passed and no coverage bin is empty (the bin check
 # needs the full set, so it is skipped with -c or -t).
 HERE=$(cd "$(dirname "$0")" && pwd); RTL=$HERE/../../rtl; RTL_ARG=; OUT=; MODE=2; ASIL=0; OLD=; JOBS=8; OFS=0
-CFGS="def wide max min noxip"; TESTS="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 23 24 25 26 27 28 29 30 31"; FULL=1; KEEP=0
+CFGS="def wide max min noxip"; TESTS="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 23 24 25 26 27 28 29 30 31 32"; FULL=1; KEEP=0
 while [ $# -gt 0 ]; do case "$1" in
   -o) OUT=$2 ;; -j) JOBS=$2 ;; -s) OFS=$2 ;; -m) MODE=$2 ;; -r) RTL_ARG=$2 ;; -k) KEEP=$2 ;;
   -a) ASIL=$2 ;; -x) OLD=$2 ;; -c) CFGS=$2; FULL=0 ;; -t) TESTS=$2; FULL=0 ;; *) echo "unknown argument $1"; exit 2 ;; esac; shift 2; done
@@ -55,9 +55,9 @@ for t in $TESTS; do for c in $CFGS; do
   [ $c = noxip ] && case $t in 1|3|4|11|15|19|2[3-9]|3?) continue ;; esac
   [ $MODE != 2 ] && case $t in 17|18|19) continue ;; esac
   [ $MODE = 0 ] && [ $t = 7 ] && continue
-  # TEST-023..031 need safety mechanisms, and TEST-030 the pad monitor of the ASIL D set.
+  # TEST-023..032 need safety mechanisms, TEST-030 and TEST-032 those of the ASIL D set.
   [ "$ASIL" = 0 ] && [ $t -gt 21 ] && continue
-  [ "$ASIL" != 2 ] && [ $t = 30 ] && continue
+  [ "$ASIL" != 2 ] && case $t in 30|32) continue ;; esac
   config $c | { IFS='|' read -r p k s l; s=$((s + OFS))
     case $t in 1|5|6|24) for q in 0 1 2 3; do echo "$c $t $k $s $l $q"; done ;; *) echo "$c $t $k $s $l -1" ;; esac; }
 done; done > "$OUT/jobs"

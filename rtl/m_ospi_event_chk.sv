@@ -29,6 +29,9 @@ module m_ospi_event_chk #(
   input  wire  [PARA_EVENT_W-1:0] i_event_main,
   input  wire  [PARA_EVENT_W-1:0] i_event_dup,
 
+  // Self-test
+  input  wire                     i_inject,
+
   // An event of one crossing has no partner in the other one
   output logic                    o_alarm
 );
@@ -43,6 +46,8 @@ module m_ospi_event_chk #(
   logic [PARA_EVENT_W-1:0] reg_dup_d2;
   logic [PARA_EVENT_W-1:0] w_main_any;
   logic [PARA_EVENT_W-1:0] w_dup_any;
+  logic [PARA_EVENT_W-1:0] w_dup_lone;
+  logic w_lone;
   logic reg_alarm;
 
   // End of a time slot.
@@ -78,12 +83,18 @@ module m_ospi_event_chk #(
   assign w_main_any = reg_main_now | reg_main_d1 | reg_main_d2;
   assign w_dup_any = reg_dup_now | reg_dup_d1 | reg_dup_d2;
 
-  // An event of the middle slot needs a partner in that slot or in a slot beside it.
+  // An event of the middle slot needs a partner in that slot or in a slot beside it. The injected
+  // error adds an event of every kind to the second crossing at the compare, so nothing of it stays
+  // in the slots, and every event bit must report it.
+  assign w_dup_lone = (reg_dup_d1 | {PARA_EVENT_W{i_inject}}) & ~w_main_any;
+  assign w_lone = i_inject ? (&w_dup_lone) : ((|(reg_main_d1 & ~w_dup_any)) | (|w_dup_lone));
+
+  // Registered alarm at the end of a slot.
   always_ff @(posedge i_clk_dom, negedge i_rst_n_dom) begin : p_ff_alarm
     if (!i_rst_n_dom)
       reg_alarm <= 1'b0;
     else
-      reg_alarm <= w_slot_end & ((|(reg_main_d1 & ~w_dup_any)) | (|(reg_dup_d1 & ~w_main_any)));
+      reg_alarm <= w_slot_end & w_lone;
   end
 
   // Registered result.

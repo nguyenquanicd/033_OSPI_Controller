@@ -1,6 +1,6 @@
 # OSPI synthesis report, 2026-12-30
 
-Pre-layout estimate of the nine builds with `PARA_ASIL_TARGET` 2 on the RTL of specification 1.7 (commit `532a142`). Method, library and limits are those of [the report of 2026-12-27](SYN_REPORT_2026-12-27.md). The logic of values 0 and 1 is formally equivalent to version 1.6, so their results there stay valid. This is not a sign-off.
+Pre-layout estimate of the nine builds with `PARA_ASIL_TARGET` 2 on the RTL of specification 1.7 (commit `532a142`). Method, library and limits are those of [the report of 2026-12-27](SYN_REPORT_2026-12-27.md). The logic of values 0 and 1 is formally equivalent to version 1.6, so their results there stay valid. This is not a sign-off. Specification 1.8 changed value 2 again: see [the report of 2026-12-31](SYN_REPORT_2026-12-31.md).
 
 **Verdict: PASS.** The worst path is 1463 ps of 1667 ps. The longest path has 17 cells; the limit is 17, so there is no margin in depth.
 

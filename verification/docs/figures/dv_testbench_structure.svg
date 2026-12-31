@@ -15,11 +15,11 @@
 <text x="870" y="136.5" text-anchor="middle">wave_dump *</text>
 <text x="870" y="152.5" text-anchor="middle">(second top module)</text>
 <rect x="760" y="230" width="220" height="130" fill="#ffffff" stroke="#000" stroke-width="2"/>
-<text x="870" y="267.5" text-anchor="middle">unit tops:</text>
-<text x="870" y="283.5" text-anchor="middle">tb_ospi_ctrl_engine_bugs</text>
-<text x="870" y="299.5" text-anchor="middle">tb_ospi_tgt_engine_bugs</text>
-<text x="870" y="315.5" text-anchor="middle">tb_ospi_top_bugs</text>
-<text x="870" y="331.5" text-anchor="middle">tb_ospi_afifo_contract</text>
+<text x="870" y="259.5" text-anchor="middle">unit tops:</text>
+<text x="870" y="275.5" text-anchor="middle">tb_ospi_ctrl_engine_bugs</text>
+<text x="870" y="291.5" text-anchor="middle">tb_ospi_tgt_engine_bugs</text>
+<text x="870" y="307.5" text-anchor="middle">tb_ospi_top_bugs</text>
+<text x="870" y="323.5" text-anchor="middle">tb_ospi_afifo_contract</text><text x="870" y="339.5" text-anchor="middle">tb_ospi_fifo_ptr</text>
 <rect x="760" y="420" width="220" height="90" fill="#e6e6e6" stroke="#000" stroke-width="1" stroke-dasharray="6 4"/>
 <text x="870" y="461.5" text-anchor="middle">structure checks: dcls_check,</text>
 <text x="870" y="477.5" text-anchor="middle">scan_check, sdc_check *</text>

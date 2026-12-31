@@ -1104,10 +1104,20 @@ module m_ospi #(
     .o_ospi_wdt_apb_limit       (w_wdt_apb_limit)
   );
 
+  // Results and self-test of the FIFO pointer checks (SM-04); only the ASIL D set has them. The
+  // order is {TX, RX} in the APB domain and {TX, RX, XIP} in the serial domain.
+  logic [1:0] w_ptr_bad_apb;
+  logic [2:0] w_ptr_bad_serial;
+  logic w_ptr_bad_axi;
+  logic w_ptr_inj_apb;
+  logic w_ptr_inj_serial;
+  logic w_ptr_inj_axi;
+
   // Buffer controller TX/RX data between APB and the serial-engine clock.
   m_ospi_async_fifo #(
     .PARA_FIFO_DEPTH (PARA_FIFO_DEPTH),
-    .PARA_FIFO_DATA_W(LPARA_FIFO_BUS_W)
+    .PARA_FIFO_DATA_W(LPARA_FIFO_BUS_W),
+    .PARA_PTR_CHECK  (LPARA_GUARD_COPY)
   ) u_ctrl_tx_fifo (
     .i_clk_wr   (i_clk_apb),
     .i_rst_n_wr (w_rst_n_apb),
@@ -1116,18 +1126,23 @@ module m_ospi #(
     .o_full     (w_ctrl_tx_full),
     .o_overflow (),
     .o_wr_thr   (w_ctrl_tx_nonempty_apb),
+    .i_inject_wr  (w_ptr_inj_apb),
+    .o_ptr_bad_wr (w_ptr_bad_apb[1]),
     .i_clk_rd   (i_clk_serial),
     .i_rst_n_rd (w_rst_n_serial),
     .i_rd_en    (w_ctrl_tx_pop),
     .o_rd_data  (w_ctrl_tx_rd_bus),
     .o_empty    (w_ctrl_tx_empty),
     .o_underflow(),
-    .o_rd_full  ()
+    .o_rd_full  (),
+    .i_inject_rd  (w_ptr_inj_serial),
+    .o_ptr_bad_rd (w_ptr_bad_serial[2])
   );
 
   m_ospi_async_fifo #(
     .PARA_FIFO_DEPTH (PARA_FIFO_DEPTH),
-    .PARA_FIFO_DATA_W(LPARA_FIFO_BUS_W)
+    .PARA_FIFO_DATA_W(LPARA_FIFO_BUS_W),
+    .PARA_PTR_CHECK  (LPARA_GUARD_COPY)
   ) u_ctrl_rx_fifo (
     .i_clk_wr   (i_clk_serial),
     .i_rst_n_wr (w_rst_n_serial),
@@ -1136,13 +1151,17 @@ module m_ospi #(
     .o_full     (w_ctrl_rx_full),
     .o_overflow (),
     .o_wr_thr   (),
+    .i_inject_wr  (w_ptr_inj_serial),
+    .o_ptr_bad_wr (w_ptr_bad_serial[1]),
     .i_clk_rd   (i_clk_apb),
     .i_rst_n_rd (w_rst_n_apb),
     .i_rd_en    (w_ctrl_rx_pop),
     .o_rd_data  (w_ctrl_rx_rd_bus),
     .o_empty    (w_ctrl_rx_empty),
     .o_underflow(),
-    .o_rd_full  (w_ctrl_rx_full_apb)
+    .o_rd_full  (w_ctrl_rx_full_apb),
+    .i_inject_rd  (w_ptr_inj_apb),
+    .o_ptr_bad_rd (w_ptr_bad_apb[0])
   );
 
   // Buffer target TX/RX words on their independently selected serial phase clocks.
@@ -1157,13 +1176,17 @@ module m_ospi #(
     .o_full     (w_tgt_tx_full),
     .o_overflow (),
     .o_wr_thr   (w_tgt_tx_nonempty_apb),
+    .i_inject_wr  (1'b0),
+    .o_ptr_bad_wr (),
     .i_clk_rd   (w_clk_tgt_shift),
     .i_rst_n_rd (w_rst_n_target),
     .i_rd_en    (w_tgt_tx_pop),
     .o_rd_data  (w_tgt_tx_data),
     .o_empty    (w_tgt_tx_empty),
     .o_underflow(),
-    .o_rd_full  ()
+    .o_rd_full  (),
+    .i_inject_rd  (1'b0),
+    .o_ptr_bad_rd ()
   );
 
   m_ospi_async_fifo #(
@@ -1177,13 +1200,17 @@ module m_ospi #(
     .o_full     (w_tgt_rx_full),
     .o_overflow (),
     .o_wr_thr   (),
+    .i_inject_wr  (1'b0),
+    .o_ptr_bad_wr (),
     .i_clk_rd   (i_clk_apb),
     .i_rst_n_rd (w_rst_n_apb),
     .i_rd_en    (w_tgt_rx_pop),
     .o_rd_data  (w_tgt_rx_data),
     .o_empty    (w_tgt_rx_empty),
     .o_underflow(),
-    .o_rd_full  (w_tgt_rx_full_apb)
+    .o_rd_full  (w_tgt_rx_full_apb),
+    .i_inject_rd  (1'b0),
+    .o_ptr_bad_rd ()
   );
 
   // Keep the first target TX word stable until its completed RX word is acknowledged.
@@ -1456,7 +1483,8 @@ module m_ospi #(
     .PARA_CMD_CODE_W(LPARA_CRC16_W),
     .PARA_REQ_CODE_W(32'd2 * LPARA_CRC16_W),
     .PARA_STS_CODE_W(LPARA_CRC8_W),
-    .PARA_WORD_CODE_W(LPARA_CRC8_W)
+    .PARA_WORD_CODE_W(LPARA_CRC8_W),
+    .PARA_PTR_CHECK (LPARA_GUARD_COPY)
   ) u_cdc (
     .i_clk_apb             (i_clk_apb),
     .i_rst_n_apb           (w_rst_n_apb),
@@ -1488,7 +1516,11 @@ module m_ospi #(
     .o_xip_rsp_afull_serial(w_xip_rsp_afull_serial),
     .i_xip_rsp_pop_axi     (w_xip_rsp_take_axi),
     .o_xip_rsp_data_axi    (w_xip_rsp_rd_bus),
-    .o_xip_rsp_empty_axi   (w_xip_rsp_empty_axi)
+    .o_xip_rsp_empty_axi   (w_xip_rsp_empty_axi),
+    .i_ptr_inject_serial   (w_ptr_inj_serial),
+    .o_ptr_bad_serial      (w_ptr_bad_serial[0]),
+    .i_ptr_inject_axi      (w_ptr_inj_axi),
+    .o_ptr_bad_axi         (w_ptr_bad_axi)
   );
 
   // Convert accepted AXI burst metadata into one controller-domain XIP command.
@@ -1606,6 +1638,9 @@ module m_ospi #(
       logic [LPARA_CHK_SER_W-1:0] w_inj_serial;
       logic [LPARA_CHK_AXI_W-1:0] w_inj_axi;
       logic [LPARA_CHK_APB_W-1:0] w_inj_apb;
+      logic w_inj_pad_idle;
+      logic w_inj_csr_rd;
+      logic w_inj_event;
       logic [LPARA_CHK_SER_W-1:0] w_set_serial;
       logic [LPARA_CHK_AXI_W-1:0] w_set_axi;
       logic [LPARA_CHK_APB_W-1:0] w_set_apb;
@@ -1731,11 +1766,6 @@ module m_ospi #(
         .o_chk_valid (w_xip_chk_valid),
         .o_chk_bad   (w_xip_chk_bad)
       );
-
-      // Alarms of the three word checks.
-      assign w_alarm_serial[0] = w_tx_chk_bad;
-      assign w_alarm_apb[0] = w_rx_chk_bad;
-      assign w_alarm_axi[0] = w_xip_chk_bad;
 
       // After a wrong or unreliable word the rest of the burst is removed; the next request waits.
       logic w_wdt_axi_run;
@@ -1987,6 +2017,7 @@ module m_ospi #(
         .i_start_data(w_ind_cmd_start_hw_data),
         .i_irq_set   (w_irq_set),
         .i_inject    (w_inj_apb[4]),
+        .i_inject_rd (w_inj_csr_rd),
         .o_alarm     (w_alarm_apb[4]),
         .o_fatal     (w_fatal_csr)
       );
@@ -2031,6 +2062,40 @@ module m_ospi #(
 
       // -------------------------------------------------------------- mechanisms of the ASIL D set
       if (PARA_ASIL_TARGET == LPARA_ASIL_D) begin : gen_asil_d
+        // SM-04: alarms of the word checks and of the pointer checks of each clock domain.
+        m_ospi_fifo_alarm #(
+          .PARA_CHK_W (32'd3)
+        ) u_fifo_alarm_serial (
+          .i_clk_dom   (i_clk_serial),
+          .i_rst_n_dom (w_rst_n_serial),
+          .i_word_bad  (w_tx_chk_bad),
+          .i_ptr_bad   (w_ptr_bad_serial),
+          .i_inject    (w_ptr_inj_serial),
+          .o_alarm     (w_alarm_serial[0])
+        );
+
+        m_ospi_fifo_alarm #(
+          .PARA_CHK_W (32'd1)
+        ) u_fifo_alarm_axi (
+          .i_clk_dom   (i_clk_axi),
+          .i_rst_n_dom (w_rst_n_axi),
+          .i_word_bad  (w_xip_chk_bad),
+          .i_ptr_bad   (w_ptr_bad_axi),
+          .i_inject    (w_ptr_inj_axi),
+          .o_alarm     (w_alarm_axi[0])
+        );
+
+        m_ospi_fifo_alarm #(
+          .PARA_CHK_W (32'd2)
+        ) u_fifo_alarm_apb (
+          .i_clk_dom   (i_clk_apb),
+          .i_rst_n_dom (w_rst_n_apb),
+          .i_word_bad  (w_rx_chk_bad),
+          .i_ptr_bad   (w_ptr_bad_apb),
+          .i_inject    (w_ptr_inj_apb),
+          .o_alarm     (w_alarm_apb[0])
+        );
+
         logic [133:0] w_ind_cfg_bus;
 
         // SM-10A: AXI lockstep.
@@ -2137,6 +2202,7 @@ module m_ospi #(
           .i_event_main (w_ctrl_event_apb),
           .i_event_dup  (w_ctrl_event_dup),
           .i_inject     (w_inj_apb[2]),
+          .i_inject_event (w_inj_event),
           .o_alarm      (w_alarm_apb[2]),
           .o_fatal      (w_fatal_dcls_apb)
         );
@@ -2225,11 +2291,15 @@ module m_ospi #(
           .i_busy          (w_eng_busy),
           .i_fail          (w_fail_serial),
           .i_inject        (w_inj_serial[6]),
+          .i_inject_idle   (w_inj_pad_idle),
           .o_alarm         (w_alarm_serial[6]),
           .o_fatal         (w_fatal_pad)
         );
       end else begin : gen_asil_b
-        // The ASIL B set has none of these checkers.
+        // The ASIL B set has the word checks of SM-04 only, and none of the other checkers.
+        assign w_alarm_serial[0] = w_tx_chk_bad;
+        assign w_alarm_apb[0] = w_rx_chk_bad;
+        assign w_alarm_axi[0] = w_xip_chk_bad;
         assign w_alarm_axi[2] = 1'b0;
         assign w_alarm_axi[4] = 1'b0;
         assign w_alarm_apb[2] = 1'b0;
@@ -2285,7 +2355,8 @@ module m_ospi #(
         .PARA_SER_W   (LPARA_CHK_SER_W),
         .PARA_AXI_W   (LPARA_CHK_AXI_W),
         .PARA_APB_W   (LPARA_CHK_APB_W),
-        .PARA_PRESENT (LPARA_PRESENT)
+        .PARA_PRESENT (LPARA_PRESENT),
+        .PARA_SECOND  (LPARA_GUARD_COPY)
       ) u_err_inj (
         .i_clk_apb      (i_clk_apb),
         .i_rst_n_apb    (w_rst_n_apb),
@@ -2311,11 +2382,17 @@ module m_ospi #(
         .i_alarm_apb    (w_alarm_apb),
         .o_inj_serial   (w_inj_serial),
         .o_inj_axi      (w_inj_axi),
-        .o_inj_apb      (w_inj_apb)
+        .o_inj_apb      (w_inj_apb),
+        .o_inj2_serial  ({w_inj_pad_idle, w_ptr_inj_serial}),
+        .o_inj2_axi     (w_ptr_inj_axi),
+        .o_inj2_apb     ({w_inj_csr_rd, w_inj_event, w_ptr_inj_apb})
       );
 
     end else begin : gen_no_safe
       // Without safety mechanisms the functional blocks see constant check results.
+      assign w_ptr_inj_serial = 1'b0;
+      assign w_ptr_inj_axi = 1'b0;
+      assign w_ptr_inj_apb = 1'b0;
       assign w_fail_serial = 1'b0;
       assign w_fail_axi = 1'b0;
       assign w_fail_apb = 1'b0;

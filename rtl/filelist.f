@@ -33,6 +33,7 @@ m_ospi_arbiter.sv
 ../../001_AsyncGrayFIFO/rtl/m_vlsit_afifo_wr.sv
 ../../001_AsyncGrayFIFO/rtl/m_vlsit_afifo_top.sv
 m_ospi_fifo_mem.sv
+m_ospi_fifo_ptr_chk.sv
 m_ospi_async_fifo.sv
 m_ospi_axi_xip.sv
 m_ospi_mailbox.sv
@@ -61,6 +62,7 @@ m_ospi_tgt_cfg.sv
 m_ospi_csr_map.sv
 m_ospi_crc.sv
 m_ospi_edc_seq.sv
+m_ospi_fifo_alarm.sv
 m_ospi_xip_guard.sv
 m_ospi_code_axi.sv
 m_ospi_code_serial.sv

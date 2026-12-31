@@ -39,7 +39,7 @@ FILES=$(tr -d '\r' < "$RTL/filelist.f" | sed '/^ *#/d;/^ *\/\//d;/\.sv/!d' | sed
 # cells removes them together with the check (SM-13); a product flow needs the same constraint.
 KEEP=; case "$ASIL" in 1|2) KEEP="proc
 flatten
-setattr -set keep 1 c:*u_capture_dup* c:*u_ctrl_event_sync_dup* %u t:*dff* %i
+setattr -set keep 1 c:*u_capture_dup* c:*u_ctrl_event_sync_dup* c:*u_ptr_chk* %u %u t:*dff* %i
 "; esac
 cat > "$OUT/syn.ys" <<Y
 plugin -i slang

@@ -43,6 +43,7 @@ module m_ospi_dcls_apb #(
 
   // Self-test and result
   input  wire                      i_inject,
+  input  wire                      i_inject_event,
   output logic                     o_alarm,
   output logic                     o_fatal
 );
@@ -214,6 +215,7 @@ module m_ospi_dcls_apb #(
     .i_rst_n_dom  (i_rst_n_apb),
     .i_event_main (i_event_main),
     .i_event_dup  (i_event_dup),
+    .i_inject     (i_inject_event),
     .o_alarm      (w_event_alarm)
   );
 

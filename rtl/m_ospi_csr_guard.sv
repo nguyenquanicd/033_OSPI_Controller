@@ -66,6 +66,7 @@ module m_ospi_csr_guard #(
 
   // Self-test: invert one compared bit
   input  wire                       i_inject,
+  input  wire                       i_inject_rd,
 
   // Result: every mismatch, and a mismatch that was not injected
   output logic                      o_alarm,
@@ -82,6 +83,7 @@ module m_ospi_csr_guard #(
   logic w_rd_bad;
   logic reg_rd_bad;
   logic reg_bad_inj;
+  logic w_rd_inj;
 
   // Constants from the register workbook: offset, writable bits and reset value. The start bit of
   // cmd is left out because hardware clears it.
@@ -313,8 +315,9 @@ module m_ospi_csr_guard #(
       // Wrong time or wrong kind of the answer.
       assign w_ready_bad = (i_pready != (reg_ok_d2 | reg_refuse)) |
                            (i_pready & (i_pslverr != reg_refuse));
-      // Wrong read data.
-      assign w_data_bad = reg_rd & (i_prdata != reg_exp);
+      // Wrong read data. The injected error changes one expected bit of the next read.
+      assign w_rd_inj = reg_rd & i_inject_rd;
+      assign w_data_bad = reg_rd & (i_prdata != (reg_exp ^ {{(LPARA_REG_W-32'd1){1'b0}}, w_rd_inj}));
 
       // Any difference of the access or of the copies.
       assign w_rd_bad = w_ready_bad | w_data_bad | (i_cmd_start == reg_start_n) |
@@ -322,6 +325,7 @@ module m_ospi_csr_guard #(
     end else begin : gen_no_rd_check
       // The parity build has no check of the read path.
       assign w_rd_bad = 1'b0;
+      assign w_rd_inj = 1'b0;
     end
   endgenerate
 
@@ -334,7 +338,7 @@ module m_ospi_csr_guard #(
     end else begin
       reg_bad <= (w_bad & ~w_sel) ^ {{(LPARA_REGS-32'd1){1'b0}}, i_inject};
       reg_rd_bad <= w_rd_bad;
-      reg_bad_inj <= i_inject;
+      reg_bad_inj <= i_inject | w_rd_inj;
     end
   end
 

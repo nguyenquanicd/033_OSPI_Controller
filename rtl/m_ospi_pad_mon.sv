@@ -6,7 +6,7 @@
  * Date         : 2026-12-26
  * Description  : Monitor of the serial outputs (SM-14). It rebuilds SCLK, chip select, data and
  *                output enable from the engine flops and compares them with the signals behind the
- *                multiplexers while a command runs.
+ *                multiplexers while a command runs, and without the data in idle too.
  */
 `timescale 1ns/1ps
 
@@ -21,7 +21,8 @@ module m_ospi_pad_mon #(
   parameter logic [31:0] PARA_IO_W = 32'd8,
   localparam logic [31:0] LPARA_ENG_W = PARA_NUM_CS + 32'd17,
   localparam logic [31:0] LPARA_PADS_W = PARA_NUM_CS + 32'd1 + 32'd2 * PARA_IO_W,
-  localparam logic [31:0] LPARA_SEL_W = 32'd3
+  localparam logic [31:0] LPARA_SEL_W = 32'd3,
+  localparam logic [31:0] LPARA_INJ_W = 32'd3
 ) (
   // Controller clock and reset
   input  wire                    i_clk_serial,
@@ -45,6 +46,7 @@ module m_ospi_pad_mon #(
   input  wire                    i_busy,
   input  wire                    i_fail,
   input  wire                    i_inject,
+  input  wire                    i_inject_idle,
 
   // Result: every mismatch, and a mismatch that was not injected
   output logic                   o_alarm,
@@ -64,6 +66,7 @@ module m_ospi_pad_mon #(
   logic reg_idle_d2;
   logic reg_idle_bad;
   logic [LPARA_SEL_W-1:0] reg_sel_d;
+  logic [LPARA_INJ_W-1:0] reg_inj_idle_d;
 
   // Expected data and output enables of the pads that exist.
   assign w_exp_io = i_ddr_sel ? i_ddr_pads[8 +: PARA_IO_W] : i_sdr_pads[8 +: PARA_IO_W];
@@ -104,17 +107,20 @@ module m_ospi_pad_mon #(
       reg_idle_d2 <= 1'b0;
       reg_idle_bad <= 1'b0;
       reg_sel_d <= '0;
+      reg_inj_idle_d <= '0;
     end else begin
       reg_idle_en <= ~i_busy & ~i_fail;
-      reg_idle_d1 <= reg_idle_en & w_idle_diff;
+      reg_idle_d1 <= reg_idle_en & (w_idle_diff ^ i_inject_idle);
       reg_idle_d2 <= reg_idle_d1;
       reg_idle_bad <= reg_idle_d2 & ~i_tgt_sel & ~(|reg_sel_d);
       reg_sel_d <= {reg_sel_d[LPARA_SEL_W-2:0], i_tgt_sel};
+      reg_inj_idle_d <= {reg_inj_idle_d[LPARA_INJ_W-2:0], i_inject_idle};
     end
   end
 
   // Mismatch, and mismatch without an injected error.
   assign o_alarm = reg_bad | reg_idle_bad;
-  assign o_fatal = (reg_bad & ~reg_bad_inj) | reg_idle_bad;
+  assign o_fatal = (reg_bad & ~reg_bad_inj) |
+                   (reg_idle_bad & ~reg_inj_idle_d[LPARA_INJ_W-1]);
 
 endmodule

@@ -2482,10 +2482,11 @@ Test matrix (default configuration, reduced random part):
 **Remaining risks**
 
 - The held APB address of value 2 (`reg_apb_paddr`) is compared with the bus address since 2026-12-29 (REC-16). The comparison detects a fault but does not correct the access.
-- The clock monitor, the reset monitor and the LBIST are outside the IP. REC-17 to REC-20 changed value 2 on 2026-12-29 (`safety/RTL_CHANGE_REC17_REC20_2026-12-29.md`). With the duties of section 18.3 done by the SoC, value 2 reaches 99.04 % for permanent and 99.58 % for transient faults; the ASIL D limit is 99 %. **The margin for permanent faults is only 0.04 points:** without the SoC part the value is 98.68 %, and with 97 % instead of 99 % coverage of the lockstep it is also below the limit. The failure rates are placeholders, so this is an estimate and not evidence for certification.
-- Failure rates are placeholders. Diagnostic coverages are assumed values, corrected with the fault injection where it was worse.
-- The RTL of value 2 after REC-17 to REC-20 passed the 534 specification tests and the nine timing builds (`syn/SYN_REPORT_2026-12-30.md`). The commit of the shared FIFO in `rtl/filelist.f` was updated on 2026-12-31; the FIFO RTL is identical. This run has no engineer approval yet.
-- Code coverage was measured for one build of nine, before REC-17 to REC-20. No gate-level simulation with delays, formal proof or sign-off tool was run. Nguyen Quan approved the test results of `verification/docs/VERIFICATION_REPORT_2026-12-29.md` on 2026-12-29.
+- The clock monitor, the reset monitor and the LBIST are outside the IP. REC-22 and REC-23 changed value 2 on 2026-12-31 (`safety/RTL_CHANGE_REC22_REC23_2026-12-31.md`). With the duties of section 18.3 done by the SoC, value 2 reaches 99.43 % for permanent and 99.71 % for transient faults; the ASIL D limit is 99 %. A careful count over the last two campaigns gives 99.28 %, and 98.92 % without the SoC part, which is below the limit. This is an FMEDA estimate and not evidence for certification.
+- Failure rates are assumptions with a source, not foundry data. Diagnostic coverages are assumed values, corrected with the fault injection where it was worse.
+- The RTL of value 2 after REC-17 to REC-20 passed the 534 specification tests and the nine timing builds (`syn/SYN_REPORT_2026-12-30.md`). The commit of the shared FIFO in `rtl/filelist.f` was updated on 2026-12-31; the FIFO RTL is identical. Nguyen Quan approved it on 2026-12-31.
+- The RTL of value 2 after REC-22 and REC-23 passed 546 of 546 specification tests and the nine timing builds (`syn/SYN_REPORT_2026-12-31.md`). Nguyen Quan approved this run on 2027-01-01.
+- Code coverage was measured for one build of nine (`verification/docs/COVERAGE_REPORT_2026-12-31.md`). No gate-level simulation with delays, formal proof or sign-off tool was run. Nguyen Quan approved the test results of `verification/docs/VERIFICATION_REPORT_2026-12-29.md` on 2026-12-29.
 
 Completion: all items of plan version 2 are implemented, except the depth part of the timing goal.
 

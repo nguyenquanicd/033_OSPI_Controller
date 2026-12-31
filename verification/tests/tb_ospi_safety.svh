@@ -1,4 +1,4 @@
-// Safety tests TEST-021 and TEST-023..TEST-031 (PARA_ASIL_TARGET); TEST-022 is TEST-001..TEST-020 with
+// Safety tests TEST-021 and TEST-023..TEST-032 (PARA_ASIL_TARGET); TEST-022 is TEST-001..TEST-020 with
 // the values 1 and 2, where any alarm is a failure. SAFE is defined for the values 1 and 2, SAFE_D for 2.
   localparam [15:0] A_SCAP = 16'h44, A_ALM = 16'h48, A_KEY = 16'h4C, A_SEL = 16'h50, A_INJS = 16'h54, A_WAXI = 16'h58, A_WAPB = 16'h5C;
   localparam integer B_TX = 0, B_RX = 1, B_XIP = 2, B_CMD = 3, B_REQ = 4, B_CFG = 5, B_CTL = 6, B_RSP = 7, B_DSER = 8, B_DAXI = 9, B_DAPB = 10,
@@ -512,13 +512,37 @@
 
   // ---------------------------------------------------------------- helpers of TEST-031
   task inject(input integer d); begin wr(A_KEY, 32'hA55C); wr(A_SEL, 1 << d); #(6.0 * (Tapb + Taxi + Tser)); end endtask   // the request takes some cycles of the clock of the checker to arrive
+  task inject2(input integer d); begin wr(A_KEY, 32'h5AA3); wr(A_SEL, 1 << d); #(6.0 * (Tapb + Taxi + Tser)); end endtask  // the second check behind the same alarm bit
+  localparam [17:0] SECOND = (ASIL == 2) ? 18'h22407 : 18'h0;   // FIFO pointers (0, 1, 2), event crossing (10), register read (13), pads in idle (17)
+`ifdef SAFE_D
+  // Stuck values of combinational signals. Icarus Verilog accepts a force on them outside of a task only.
+  reg [11:0] flt_on = 0;
+  always @(flt_on[0]) if (flt_on[0]) force dut.u_ctrl_tx_fifo.o_full = 1'b1; else release dut.u_ctrl_tx_fifo.o_full;
+  always @(flt_on[1]) if (flt_on[1]) force dut.u_ctrl_tx_fifo.o_wr_thr = 1'b1; else release dut.u_ctrl_tx_fifo.o_wr_thr;
+  always @(flt_on[2]) if (flt_on[2]) force dut.u_ctrl_tx_fifo.o_empty = 1'b0; else release dut.u_ctrl_tx_fifo.o_empty;
+  always @(flt_on[3]) if (flt_on[3]) force dut.u_ctrl_rx_fifo.o_full = 1'b1; else release dut.u_ctrl_rx_fifo.o_full;
+  always @(flt_on[4]) if (flt_on[4]) force dut.u_ctrl_rx_fifo.o_empty = 1'b0; else release dut.u_ctrl_rx_fifo.o_empty;
+  always @(flt_on[5]) if (flt_on[5]) force dut.u_ctrl_rx_fifo.o_rd_full = 1'b1; else release dut.u_ctrl_rx_fifo.o_rd_full;
+  always @(flt_on[6]) if (flt_on[6]) force dut.u_cdc.u_xip_rsp_fifo.o_full = 1'b1; else release dut.u_cdc.u_xip_rsp_fifo.o_full;
+  always @(flt_on[7]) if (flt_on[7]) force dut.u_cdc.u_xip_rsp_fifo.o_wr_thr = 1'b1; else release dut.u_cdc.u_xip_rsp_fifo.o_wr_thr;
+  always @(flt_on[8]) if (flt_on[8]) force dut.u_ctrl_rx_fifo.o_empty = 1'b1; else release dut.u_ctrl_rx_fifo.o_empty;
+  always @(flt_on[9]) if (flt_on[9]) force `DAL.u_dcls_apb.u_event_chk.w_main_any = 3'd1; else release `DAL.u_dcls_apb.u_event_chk.w_main_any;
+  always @(flt_on[10]) if (flt_on[10]) force `DAL.u_dcls_apb.u_event_chk.w_main_any = 3'd2; else release `DAL.u_dcls_apb.u_event_chk.w_main_any;
+  always @(flt_on[11]) if (flt_on[11]) force `DAL.u_dcls_apb.u_event_chk.w_main_any = 3'd4; else release `DAL.u_dcls_apb.u_event_chk.w_main_any;
+  // One dead check must stop the report of the self-test; the request stays pending and reports when the check works again.
+  `define DEAD(sig, val, d, what) begin fresh; #(40.0 * (Tapb + Tser)); alarm_ok = 0; #1; force sig = val; inject2(d); #(800.0 * Tapb); rd_chk(A_ALM, 0, {"self-test with a dead check, ", what}); rd_chk(A_INJS, 1, {"request with a dead check, ", what}); \
+    alarm_ok = 1; release sig; #(800.0 * Tapb); alarm_is(1 << (d), 0, 0, {"self-test after the repair, ", what}); alarm_clear(0, what); end
+  `define DEADN(n_flt, d, what) begin fresh; #(40.0 * (Tapb + Tser)); alarm_ok = 0; #1; flt_on[n_flt] = 1; inject2(d); #(800.0 * Tapb); rd_chk(A_ALM, 0, {"self-test with a dead check, ", what}); rd_chk(A_INJS, 1, {"request with a dead check, ", what}); \
+    alarm_ok = 1; flt_on = 0; #(800.0 * Tapb); alarm_is(1 << (d), 0, 0, {"self-test after the repair, ", what}); alarm_clear(0, what); end
+`endif
   // ---------------------------------------------------------------- TEST-031 Software injection
   // Priority   : medium: test of the checkers at run time
   // Purpose    : each checker can be tested once by software and nothing else changes
   // Requirement: REQ-SAFE-010, REQ-SAFE-011; section 18
   // Config     : all; target 1 and 2; start: idle
   // Flow       : write the key and the select; run the access that uses the checker; read ALM_STS; clear; run traffic
-  // Stimulus   : all 18 selects; no key, wrong key, two selects, busy, missing checker, second request
+  // Stimulus   : all 18 selects with both keys; no key, wrong key, two selects, busy, missing checker, second request;
+  //              dead pointer and event checks with force on DUT flops, allowed for this test only
   // Checks     : C1 each illegal request is refused and shows its status
   //              C2 key and select read 0 after a request
   //              C3 one alarm of the selected checker, no fail-stop
@@ -526,12 +550,22 @@
   //              C5 one shot: no second alarm
   //              C6 data and later traffic are right
   //              C7 a second request cancels a pending one
+  //              C8 target 2: the second key gives C3 to C6 for the second check of bits 0, 1, 2, 10, 13 and 17 and is
+  //                 refused for the other bits; target 1 refuses it always
+  //              C9 target 2: one dead pointer check or event bit stops the report
   // Outcome    : each checker of the build answers
   // Defect     : injection without the key; injected fault stays active
   // Oracle     : constants from the specification and independent flash model (MDL-01) and reference image (MDL-03)
   // Replay     : run_req_tests.sh -m 2 -a 1 -c def -t 31; the log prints the seed
   // Waveform   : N/A, not one of the ten highest risks
   // Evidence   : verification/docs/regression_m*.txt, one line per configuration
+  // The event check compares at the end of a slot of 256 APB cycles only. The slot start makes the time
+  // of its alarm known: a request made here is still pending some cycles later.
+  task slot_start; begin
+`ifdef SAFE_D
+    @(posedge clk_apb); while (`DAL.u_dcls_apb.u_event_chk.reg_slot != 8'd4) @(posedge clk_apb);
+`endif
+  end endtask
   task test_031;
     integer d, k; reg [31:0] v; begin
       for (d = 0; d < 18; d = d + 1) begin
@@ -564,7 +598,76 @@
           // A second request cancels a pending one.
           if (d == B_RX || d == B_PAD || d == B_CMD) begin inject(d); rd_chk(A_INJS, 1, "armed again"); wr(A_SEL, 1); rd_chk(A_INJS, 2, "cancelled"); ind_read(R_DONE, "command after a cancelled request"); rd_chk(A_ALM, 0, "status after a cancelled request"); end
         end
+        // The second key: refused where no second check exists, one alarm of the same bit where it does.
+        fresh; #(40.0 * (Tapb + Tser)); alarm_ok = 0; #1; wr(A_KEY, 32'h5AA3); wr(A_SEL, (1 << d) | (1 << ((d + 1) % 18))); rd_chk(A_INJS, 2, "second key with two checkers");
+        if (!SECOND[d]) begin inject2(d); rd_chk(A_INJS, 2, "second key for a missing check"); #(600.0 * Tapb); xip_all(0, "XIP read"); ind_read(R_DONE, "command"); rd_chk(A_ALM, 0, "status"); end
+        else begin
+          cmd(8'h0B, 0, 1, 3, 32'h100, 8, 4); inject2(d); rd_chk(A_INJS, 2, "second key while busy"); wait_idle; wr(A_RAW, 15); apb(0, A_RXF, 0, 0); rd_chk(A_ALM, 0, "status after a refused second key");
+          alarm_ok = 1; if (d == B_DAPB) slot_start; inject2(d); if (d == B_DAPB) begin rd_chk(A_INJS, 1, "armed, second check"); rd_chk(A_ALM, 0, "no event alarm before the end of the slot"); #(270.0 * Tapb); end if (d == B_CSR) rd(A_LEN, v);
+          alarm_is(1 << d, 0, 0, "injected error of the second check"); rd_chk(A_INJS, 0, "one shot, second check"); alarm_clear(0, "injected error of the second check"); alarm_ok = 0; #1;
+          #(800.0 * Tapb); for (k = 0; k < 2; k = k + 1) begin xip_all(0, "XIP read after the second injected error"); ind_read(R_DONE, "command after the second injected error"); end push(32'h1); cmd(8'h02, 0, 0, 3, 32'h40, 0, 4); finish_op(R_DONE, "write"); rd_chk(A_ALM, 0, "status at the end, second check");
+          if (d == B_DAPB) begin slot_start; inject2(d); wr(A_SEL, 1); rd_chk(A_INJS, 2, "cancelled, second check"); #(800.0 * Tapb); rd_chk(A_ALM, 0, "status after a cancelled second request"); end
+        end
       end
+`ifdef SAFE_D
+      `DEAD(dut.u_ctrl_tx_fifo.gen_ptr_check.u_ptr_chk_wr.reg_bad, 1'b0, B_RX, "TX write pointer") `DEAD(dut.u_ctrl_rx_fifo.gen_ptr_check.u_ptr_chk_rd.reg_bad, 1'b0, B_RX, "RX read pointer")
+      `DEAD(dut.u_ctrl_tx_fifo.gen_ptr_check.u_ptr_chk_rd.reg_bad, 1'b0, B_TX, "TX read pointer") `DEAD(dut.u_ctrl_rx_fifo.gen_ptr_check.u_ptr_chk_wr.reg_bad, 1'b0, B_TX, "RX write pointer")
+      `DEAD(dut.u_cdc.u_xip_rsp_fifo.gen_ptr_check.u_ptr_chk_wr.reg_bad, 1'b0, B_TX, "XIP write pointer") `DEAD(dut.u_cdc.u_xip_rsp_fifo.gen_ptr_check.u_ptr_chk_rd.reg_bad, 1'b0, B_XIP, "XIP read pointer")
+      `DEADN(9, B_DAPB, "event 0") `DEADN(10, B_DAPB, "event 1") `DEADN(11, B_DAPB, "event 2")
+`endif
     end
   endtask
+
+  // ---------------------------------------------------------------- TEST-032 FIFO pointer and flag faults
+  // Priority   : high: a FIFO that stops gives no wrong word, so the word check cannot see it
+  // Purpose    : a fault of a pointer or of a flag of a controller FIFO is reported, also when no word moves
+  // Requirement: REQ-SAFE-002; section 18.2
+  // Config     : all with XIP; target 2; start: after reset for each case
+  // Flow       : change one pointer bit or hold one flag; read ALM_STS; the same during XIP bursts; reset; run again
+  // Stimulus   : every pointer bit and every flag of the TX, RX and XIP FIFO on both sides; 24 bursts with a flip of a
+  //              crossing pointer at a random time; fault injection with force on DUT flops, allowed for this test only
+  // Checks     : C1 the alarm bit of the FIFO words of the clock domain
+  //              C2 no alarm bit other than the three FIFO bits: the other side can read a word that was not written
+  //              C3 no fail-stop, both rails change
+  //              C4 a beat with OKAY has the right data
+  //              C5 reads and commands are right after a reset
+  // Outcome    : each fault is reported by the pointer checks of SM-04
+  // Defect     : no check of a stopped FIFO: the software sees only the watchdog, or nothing
+  // Oracle     : constants from section 18 and independent flash model (MDL-01) and reference image (MDL-03)
+  // Replay     : run_req_tests.sh -m 2 -a 2 -c def -t 32; the log prints the seed
+  // Waveform   : N/A, not one of the ten highest risks
+  // Evidence   : verification/docs/regression_m*.txt, one line per configuration
+`ifdef SAFE_D
+  // A wrong pointer lets the other side read an entry that was never written. Silicon has a value there, not X.
+  localparam [17:0] FIFOS = (1 << B_TX) | (1 << B_RX) | (1 << B_XIP); integer n_m;
+  task mem_fill; begin for (n_m = 0; n_m < DEPTH; n_m = n_m + 1) begin `TXM.reg_mem[n_m] = {rnd32(0), rnd32(0)}; `RXM.reg_mem[n_m] = {rnd32(0), rnd32(0)}; `XPM.reg_mem[n_m] = {rnd32(0), rnd32(0)}; end end endtask
+  `define PTF(sig, msk, d, what) begin fresh; mem_fill; #(20.0 * (Tapb + Taxi + Tser)); `SEU(sig, msk) alarm_is(1 << (d), FIFOS, 0, what); end
+  `define FLG(n_flt, d, what) begin fresh; mem_fill; #(20.0 * (Tapb + Taxi + Tser)); flt_on[n_flt] = 1; #(10.0 * (Tapb + Taxi + Tser)); alarm_is(1 << (d), FIFOS, 0, what); flt_on = 0; end
+  task test_032; integer n, q, bad; begin
+    for (n = 0; n <= $clog2(DEPTH); n = n + 1) begin
+      `PTF(dut.u_ctrl_tx_fifo.u_afifo_wr.reg_wgray, bitm(n), B_RX, "TX write pointer") `PTF(dut.u_ctrl_tx_fifo.u_afifo_rd.reg_rgray, bitm(n), B_TX, "TX read pointer")
+      `PTF(dut.u_ctrl_rx_fifo.u_afifo_wr.reg_wgray, bitm(n), B_TX, "RX write pointer") `PTF(dut.u_ctrl_rx_fifo.u_afifo_rd.reg_rgray, bitm(n), B_RX, "RX read pointer")
+      `PTF(dut.u_cdc.u_xip_rsp_fifo.u_afifo_wr.reg_wgray, bitm(n), B_TX, "XIP write pointer") `PTF(dut.u_cdc.u_xip_rsp_fifo.u_afifo_rd.reg_rgray, bitm(n), B_XIP, "XIP read pointer")
+    end
+    `FLG(0, B_RX, "TX full") `FLG(1, B_RX, "TX not empty") `FLG(2, B_TX, "TX empty")
+    `FLG(3, B_TX, "RX full") `FLG(4, B_RX, "RX empty") `FLG(5, B_RX, "RX full on the read side")
+    `FLG(6, B_TX, "XIP full") `FLG(7, B_TX, "XIP almost full")
+    // A word that the reader never sees: the software finds the FIFO empty.
+    fresh; flt_on[8] = 1; cmd(8'h0B, 0, 1, 3, 32'h100, 8, 4); wait_idle; alarm_is(1 << B_RX, 0, 0, "RX empty stays 1"); flt_on = 0;
+    // Flips of a crossing pointer while a burst runs.
+    if (MAXB >= 4) for (n = 0; n < 24; n = n + 1) begin
+      fresh; mem_fill; bad = 0;
+      fork
+        axi_rd(XBASE + 256, 3, 2, 1, 0, 100, 0);
+        begin wait (dut.w_xip_rsp_push_serial === 1); #(rnd(1, 60) * Tser); if (n % 2) begin @(posedge clk_ser); #0.1; `SEU(dut.u_cdc.u_xip_rsp_fifo.u_afifo_wr.reg_wgray, bitm(rnd(0, $clog2(DEPTH)))) end
+          else begin @(posedge clk_axi); #0.1; `SEU(dut.u_cdc.u_xip_rsp_fifo.u_afifo_rd.reg_rgray, bitm(rnd(0, $clog2(DEPTH)))) end end
+      join
+      for (q = 0; q < rn; q = q + 1) if (rs[q] == 0) `CHK(rq[q][8 * ((4 * q) % BB) +: 32], {mdl.refm[259 + 4 * q], mdl.refm[258 + 4 * q], mdl.refm[257 + 4 * q], mdl.refm[256 + 4 * q]}, "beat with OKAY after a pointer flip");
+      alarm_is((n % 2) ? (1 << B_TX) : (1 << B_XIP), FIFOS, 0, "pointer flip in a burst");
+    end
+    fresh; xip_all(0, "XIP read after reset"); ind_read(R_DONE, "command after reset");
+  end endtask
+`else
+  task test_032; errors = errors; endtask
+`endif
 `endif

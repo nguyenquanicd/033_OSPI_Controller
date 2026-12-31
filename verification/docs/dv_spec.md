@@ -4,12 +4,12 @@
 |---|---|
 | Document | `verification/docs/dv_spec.md` |
 | IP | OSPI Controller and Target, top module `m_ospi`, folder `033_OSPI_Controller` |
-| Version | 1.1 |
+| Version | 1.2 |
 | Issue | as-built |
 | Date | 2026-12-31 |
 | Status | Draft for engineering review. No part of this document is a sign-off. |
 | Author | Claude Opus 5.6 (AI agent) |
-| Companion documents | [model_register.json](model_register.json), [COVERAGE_REPORT_2026-12-29.md](COVERAGE_REPORT_2026-12-29.md), the regression records `regression_m*.txt`, [the bug report](../../bug_report/vlsit_ospi_controller_verification.md) |
+| Companion documents | [model_register.json](model_register.json), [COVERAGE_REPORT_2026-12-31.md](COVERAGE_REPORT_2026-12-31.md), the regression records `regression_m*.txt`, [the bug report](../../bug_report/vlsit_ospi_controller_verification.md) |
 | Diagram source | `figures/dv_env.drawio` |
 
 **How to read this document.** Every number comes from a file named next to it. Paths are relative to the IP root, and `path:line` gives the line on the date above. Where no file shows a fact, the text says "unknown", "not measured" or "not implemented". Sections 1 to 8 describe the environment and the method, 9 to 11 give the tests and their results, 12 and 13 list the gaps. "Target" with a number means the value of `PARA_ASIL_TARGET`; "target role" means that the IP is the SPI target.
@@ -27,8 +27,8 @@ This document lets an engineer who has not seen the bench judge if a passing run
 In scope:
 
 - RTL of `rtl/filelist.f`, top module `m_ospi`, `PARA_SPI_MODE` 0 to 2 and `PARA_ASIL_TARGET` 0 to 2, five configurations.
-- Specification tests TEST-001 to TEST-031, tests of earlier defects, structure checks.
-- Results of the regressions dated 2026-12-29, and of 2026-12-30 for target 2 (specification 1.7).
+- Specification tests TEST-001 to TEST-032, tests of earlier defects, structure checks.
+- Results of the regressions dated 2026-12-29, and of 2026-12-31 for target 2 (specification 1.8).
 
 Out of scope:
 
@@ -120,7 +120,7 @@ Out of scope:
 | Registers and events | - | TEST-009, 021 | MDL-03 | `apb_checker` | Measured |
 | Role and arbitration | - | TEST-008, 011 | MDL-03 | SVA-002 | Measured |
 | Clock crossings | FIFO contract | Four clock sets, `cdc_jitter_cells` | - | All checkers | Measured in simulation; no CDC tool run |
-| Safety mechanisms | - | TEST-022 to 031 | MDL-05 | Alarm monitor | Measured with directed faults and with the fault campaign |
+| Safety mechanisms | - | TEST-022 to 032 | MDL-05 | Alarm monitor | Measured with directed faults and with the fault campaign |
 
 ### 2.5 Goals that drive the environment
 
@@ -131,7 +131,7 @@ Out of scope:
 | Vertical reuse | Checkers use pins only and can run in a SoC bench | Section 6.2 |
 | Horizontal reuse | Checkers and models are parameterized; no other IP uses them today | Section 6.2 |
 | Configurations to cover | Nine builds, five configurations | `verification/tests/run_req_tests.sh:41` |
-| Expected number of testcases | 31 specification tests and 40 simulated tests of earlier defects | Section 9 |
+| Expected number of testcases | 32 specification tests and 41 simulated tests of earlier defects | Section 9 |
 | Tools and licenses available | Icarus Verilog, Verilator, Yosys, OpenSTA; no commercial simulator | Regression records |
 | Schedule and team skill | Unknown: no file states them | - |
 
@@ -141,45 +141,45 @@ Made from section 19 of the HDS and the test headers. This IP has no `vplan.csv`
 
 | Requirement | Testcases | Checks | Coverage group | Latest result |
 |---|---|---|---|---|
-| REQ-MODE-001 | TEST-005, TC_WRITE_MODES | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-002 | TEST-006, TC_TGT_PARTIAL, TC_TGT_EVENTS, TC_TOP_TGT_EVENTS | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-003 | TEST-007 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-004 | TEST-007, TC_WRITE_MODES | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-005 | TEST-007, TEST-008 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-006 | TEST-005, TEST-006, TC_PHASE_EDGE, TC_WORD_LEN, TC_IDLE_CPOL | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-007 | TEST-005, TEST-006, TC_WORD_LEN | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-ARCH-001 | TEST-008, TEST-016, TC_TOP_XIP_TGTCS | SVA-002, checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-ARCH-002 | TEST-008, TC_TGT_EVENTS, TC_TOP_ROLE_VETO, TC_TOP_CTRL_CDC, TC_TOP_TGT_EVENTS | SVA-002, checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-ARCH-003 | TEST-011, TC_TOP_FLUSH, TC_TOP_CMD_ORDER | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-IF-001 | TEST-009, TC_TOP_ID, TC_TOP_IRQ_INJ, TC_TOP_APB_RST | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-IF-002 | TEST-001, TEST-002, TC_RX_STALL, TC_TOP_XIP_EVENTS, TC_TOP_XIP_STALL, TC_TOP_XIP_CFG | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-IF-003 | TEST-003, TEST-004, TEST-010, TC_TX_UNDERFLOW, TC_RX_OVERFLOW, TC_UNDERFLOW_EDGE, TC_TOP_ERR_CLASS | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-IF-004 | TEST-012, TC_TOP_AXI_RST | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-FUNC-001 | TEST-001, TEST-002, TC_INVALID_CMD | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-FUNC-002 | TEST-003, TEST-004, TC_CMD_ONLY | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-008 | TEST-013, TC_TOP_TGT_CLKSEL, TC_TOP_CMD_ORDER | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-009 | TEST-014, TC_TOP_TGT_ERR | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-010 | TEST-010, TC_PHASE_EDGE, TC_CS_GLITCH | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-011 | TEST-016, TC_TGT_TX_ORDER, TC_TGT_FALSE_TXERR, TC_TGT_PARTIAL, TC_TOP_HEAD_RACE | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-IF-005 | TEST-015 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-CFG-001 | TEST-020, TC_INVALID_CMD, TC_ILLEGAL_ENC | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-012 | TEST-017 | checks C1 to Cn in the headers | COV-003 | PASS, 2026-12-30 |
-| REQ-MODE-013 | TEST-017, TEST-018, TEST-020 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-014 | TEST-018 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-015 | TEST-018, TEST-019, TEST-020 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-MODE-016 | TEST-020 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-001 | TEST-001 to TEST-021 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-002 | TEST-023 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-003 | TEST-024 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-004 | TEST-025 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-005 | TEST-026 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-006 | TEST-027 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-007 | TEST-028 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-008 | TEST-029 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-009 | TEST-030 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-010 | TEST-023 to TEST-031 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-011 | TEST-031 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
-| REQ-SAFE-012 | TEST-022 | checks C1 to Cn in the headers | - | PASS, 2026-12-30 |
+| REQ-MODE-001 | TEST-005, TC_WRITE_MODES | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-002 | TEST-006, TC_TGT_PARTIAL, TC_TGT_EVENTS, TC_TOP_TGT_EVENTS | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-003 | TEST-007 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-004 | TEST-007, TC_WRITE_MODES | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-005 | TEST-007, TEST-008 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-006 | TEST-005, TEST-006, TC_PHASE_EDGE, TC_WORD_LEN, TC_IDLE_CPOL | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-007 | TEST-005, TEST-006, TC_WORD_LEN | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-ARCH-001 | TEST-008, TEST-016, TC_TOP_XIP_TGTCS | SVA-002, checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-ARCH-002 | TEST-008, TC_TGT_EVENTS, TC_TOP_ROLE_VETO, TC_TOP_CTRL_CDC, TC_TOP_TGT_EVENTS | SVA-002, checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-ARCH-003 | TEST-011, TC_TOP_FLUSH, TC_TOP_CMD_ORDER | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-IF-001 | TEST-009, TC_TOP_ID, TC_TOP_IRQ_INJ, TC_TOP_APB_RST | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-IF-002 | TEST-001, TEST-002, TC_RX_STALL, TC_TOP_XIP_EVENTS, TC_TOP_XIP_STALL, TC_TOP_XIP_CFG | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-IF-003 | TEST-003, TEST-004, TEST-010, TC_TX_UNDERFLOW, TC_RX_OVERFLOW, TC_UNDERFLOW_EDGE, TC_TOP_ERR_CLASS | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-IF-004 | TEST-012, TC_TOP_AXI_RST | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-FUNC-001 | TEST-001, TEST-002, TC_INVALID_CMD | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-FUNC-002 | TEST-003, TEST-004, TC_CMD_ONLY | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-008 | TEST-013, TC_TOP_TGT_CLKSEL, TC_TOP_CMD_ORDER | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-009 | TEST-014, TC_TOP_TGT_ERR | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-010 | TEST-010, TC_PHASE_EDGE, TC_CS_GLITCH | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-011 | TEST-016, TC_TGT_TX_ORDER, TC_TGT_FALSE_TXERR, TC_TGT_PARTIAL, TC_TOP_HEAD_RACE | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-IF-005 | TEST-015 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-CFG-001 | TEST-020, TC_INVALID_CMD, TC_ILLEGAL_ENC | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-012 | TEST-017 | checks C1 to Cn in the headers | COV-003 | PASS, 2026-12-31 |
+| REQ-MODE-013 | TEST-017, TEST-018, TEST-020 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-014 | TEST-018 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-015 | TEST-018, TEST-019, TEST-020 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-MODE-016 | TEST-020 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-001 | TEST-001 to TEST-021 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-002 | TEST-023, TEST-032, TC_FIFO_PTR | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-003 | TEST-024 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-004 | TEST-025 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-005 | TEST-026 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-006 | TEST-027 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-007 | TEST-028 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-008 | TEST-029 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-009 | TEST-030 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-010 | TEST-023 to TEST-032 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-011 | TEST-031 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
+| REQ-SAFE-012 | TEST-022 | checks C1 to Cn in the headers | - | PASS, 2026-12-31 |
 
 These commands list the source rows of the table, from the IP root:
 
@@ -281,7 +281,7 @@ One run executes one test in one configuration. The flash model and the generic 
 
 | File | Lines | Role |
 |---|---|---|
-| `verification/env/tb_ospi_env.svh` | 434 | Clocks, reset, DUT instance, pads, APB and AXI tasks, pin timing, coverage |
+| `verification/env/tb_ospi_env.svh` | 441 | Clocks, reset, DUT instance, pads, APB and AXI tasks, pin timing, coverage |
 | `verification/env/ospi_checkers.sv` | 132 | `axi_checker`, `apb_checker`, `pad_checker` |
 | `verification/env/ospi_dev_bfm.sv` | 73 | Generic serial device |
 | `verification/env/ospi_bus_code.sv` | 11 | CRC-8 of the bus ports |
@@ -289,18 +289,19 @@ One run executes one test in one configuration. The flash model and the generic 
 | `verification/models/ospi_ref_model.sv` | 59 | Expected flash image, register map, pad role |
 | `verification/models/ospi_host_bfm.svh` | 36 | External SPI controller |
 | `verification/tests/tb_ospi.sv` | 1173 | Top module, TEST-001 to TEST-020, run control and verdict |
-| `verification/tests/tb_ospi_safety.svh` | 570 | TEST-021 and TEST-023 to TEST-031 |
+| `verification/tests/tb_ospi_safety.svh` | 673 | TEST-021 and TEST-023 to TEST-032 |
 | `verification/tests/tb_ospi_ctrl_engine_bugs.sv` | 627 | 12 unit tests of the controller engine |
 | `verification/tests/tb_ospi_tgt_engine_bugs.sv` | 276 | 4 unit tests of the target engine |
 | `verification/tests/tb_ospi_top_bugs.sv` | 1036 | 23 tests of earlier defects on the full design |
 | `verification/tests/tb_ospi_afifo_contract.sv` | 185 | Contract test of the shared FIFO |
+| `verification/tests/tb_ospi_fifo_ptr.sv` | 91 | Unit test of the second FIFO pointers |
 | `verification/tests/cdc_jitter_cells.sv` | 25 | Synchronizer model with random delay |
 | `verification/tests/dcls_check.py` | 66 | Lockstep structure in the netlist |
 | `verification/tests/scan_check.py` | 42 | Scan control of clocks and resets in the netlist |
 | `verification/tests/sdc_check.tcl` | 100 | SDC syntax and periods |
 | `verification/tests/wave_dump.sv` | 51 | Waveform windows, second top module |
 | `verification/tests/run_req_tests.sh` | 94 | Runs the specification tests |
-| `verification/tests/run_bug_tests.sh` | 230 | Runs the tests of earlier defects and the structure checks |
+| `verification/tests/run_bug_tests.sh` | 238 | Runs the tests of earlier defects and the structure checks |
 | `verification/tests/run_waves.sh` | 27 | Makes the ten waveforms |
 
 Run targets: `run_req_tests.sh` for the specification tests, `run_bug_tests.sh` for the tests of earlier defects and the structure checks, `run_waves.sh` for the waveforms.
@@ -567,7 +568,23 @@ Prerequisites: `iverilog`, `vvp`, `yosys`, Python 3 and a POSIX shell in PATH, a
 
 **Limitations.** One depth.
 
-### 5.14 cdc_jitter_cells: synchronizer with random delay
+### 5.14 tb_ospi_fifo_ptr: unit bench
+
+`verification/tests/tb_ospi_fifo_ptr.sv`
+
+**Purpose.** Checks the second FIFO pointers: no false alarm, the self-test, and each pointer bit and flag as a fault.
+
+**Ports or interface.** Ports of `m_ospi_async_fifo` with the pointer check.
+
+**Behaviour.** A random writer and a random reader with two unrelated clocks. The two synchronizers of a side differ by up to one cycle at random.
+
+**API (tasks, functions, knobs).** None.
+
+**Internal diagram.** Not needed: two processes and a queue.
+
+**Limitations.** Five sets of depth and threshold. The alarm path is not in this bench; TEST-032 tests it.
+
+### 5.15 cdc_jitter_cells: synchronizer with random delay
 
 `verification/tests/cdc_jitter_cells.sv`
 
@@ -583,7 +600,7 @@ Prerequisites: `iverilog`, `vvp`, `yosys`, Python 3 and a POSIX shell in PATH, a
 
 **Limitations.** Used by two tests only.
 
-### 5.15 wave_dump: waveform windows
+### 5.16 wave_dump: waveform windows
 
 `verification/tests/wave_dump.sv`
 
@@ -606,7 +623,7 @@ Prerequisites: `iverilog`, `vvp`, `yosys`, Python 3 and a POSIX shell in PATH, a
 ### 6.1 Methodology
 
 - Stimulus layering: bus task, scenario task, test task.
-- Mix: directed cases first, then random cases with values inside the legal ranges, and separate illegal cases. TEST-023 to TEST-031 inject faults.
+- Mix: directed cases first, then random cases with values inside the legal ranges, and separate illegal cases. TEST-023 to TEST-032 inject faults.
 - Reference model coupling: in the same simulation, compared during the run.
 - Formal share: only the equivalence check between two RTL versions. No property is proven.
 - Clocks and resets: four clock sets; resets in the middle of transfers in TEST-010, TEST-013 and TEST-020.
@@ -634,7 +651,7 @@ Reuse targets: a new test changes only the test layer.
 
 | Metric | Kind | Target | Measured by | Merged over |
 |---|---|---|---|---|
-| Line, branch, toggle | code | No target is approved; the engineer decides at the review | Verilator, see [COVERAGE_REPORT_2026-12-29.md](COVERAGE_REPORT_2026-12-29.md) | Two configurations of one build, all specification tests |
+| Line, branch, toggle | code | No target is approved; the engineer decides at the review | Verilator, see [COVERAGE_REPORT_2026-12-31.md](COVERAGE_REPORT_2026-12-31.md) | Two configurations of one build, all specification tests |
 | COV-001, COV-002, COV-003 | functional, counters | Every bin of the build hit | `cov_print` | All configurations of a build |
 | Requirement coverage | requirements with a passing check | 100 percent | Section 2.6 | All builds |
 
@@ -701,7 +718,7 @@ endtask
 
 | Call | Purpose |
 |---|---|
-| `` `CHK(got, expected, text)`` | One check; prints the difference (`verification/env/tb_ospi_env.svh:180`) |
+| `` `CHK(got, expected, text)`` | One check; prints the difference (`verification/env/tb_ospi_env.svh:187`) |
 | `wr`, `rd`, `rd_chk`, `apb` | APB transfers; `apb` also sends illegal ones |
 | `axi_rd`, `axi_err`, `axi_wr` | AXI bursts with stalls, expected errors, writes |
 | `cmd`, `finish_op`, `read_cmd`, `write_cmd` | Indirect commands and their expected events |
@@ -790,7 +807,7 @@ The runner writes `summary.log` and one log per run to `verification/sim`, or to
 | Flash model, device | 7 faulty RTL copies with TEST-017 to TEST-020 | All found, 2026-12-24, `VERIFICATION_REPORT_2026-12-24.md` |
 | Reference model | Role lock removed; wrong reset value | Both found, 2026-12-26, `model_register.json` |
 | External controller, SVA-002 | Role ignored in the pin multiplexer; second lane driven in target role | Both found, 2026-12-26, `model_register.json` |
-| Bus code | TEST-029 changes code bits | Alarm for each, `regression_m2_a2_2026-12-30.txt` |
+| Bus code | TEST-029 changes code bits | Alarm for each, `regression_m2_a2_2026-12-31.txt` |
 | `axi_checker`, `apb_checker` | No fault was injected | not run |
 
 ### 8.3 Allowance rule
@@ -862,37 +879,38 @@ Differences between model and RTL: none is open in `model_register.json`.
 
 | Test (build options) | Defect IDs | Purpose | Checks listed in the header | Requirements | Oracle | Disturbance or injection | Waveform | Result and date |
 |---|---|---|---|---|---|---|---|---|
-| TEST-001 (def, wide, max, min) | - | XIP bursts return the flash bytes in every format, SPI mode and bit order, also when the master stalls | C1 to C7 | REQ-IF-002, REQ-FUNC-001 | independent flash model (MDL-01) and reference image (MDL-03), independent serial device (MDL-02), SVA-001, SVA-002, SVA-003 | none | `waves/TEST-001.vcd.gz` | PASS, 2026-12-30 |
-| TEST-002 (def, wide, max, min) | - | each illegal burst gets SLVERR on every beat and starts no flash command | C1 to C6 | REQ-IF-002, REQ-FUNC-001 | independent flash model (MDL-01) and reference image (MDL-03), chip select counter, SVA-001 | illegal requests | no | PASS, 2026-12-30 |
-| TEST-003 (all) | - | program commands store exactly the pushed bytes at the programmed address | C1 to C7 | REQ-IF-003, REQ-FUNC-002 | independent flash model (MDL-01) and reference image (MDL-03) | none | `waves/TEST-003.vcd.gz` | PASS, 2026-12-30 |
-| TEST-004 (all) | - | erase commands clear exactly the addressed block and busy polling works | C1 to C6 | REQ-IF-003, REQ-FUNC-002 | independent flash model (MDL-01) and reference image (MDL-03) | none | no | PASS, 2026-12-30 |
-| TEST-005 (all) | - | word lengths 4 to 32, four SPI modes and both bit orders give the specified pins and data | C1 to C7 | REQ-MODE-001, REQ-MODE-006, REQ-MODE-007 | independent serial device (MDL-02), pin timing checker | none | no | PASS, 2026-12-30 |
-| TEST-006 (all) | - | the target receives and sends every word length in all modes and bit orders | C1 to C7 | REQ-MODE-002, REQ-MODE-006, REQ-MODE-007 | external controller model (MDL-04) | none | no | PASS, 2026-12-30 |
-| TEST-007 (all) | - | formats 1-1-2, 1-2-2, 1-1-4, 1-4-4 and 4-4-4 use the right lanes in each phase | C1 to C7 | REQ-MODE-003, REQ-MODE-004, REQ-MODE-005 | independent serial device (MDL-02), independent flash model (MDL-01) and reference image (MDL-03), SVA-003 | none | no | PASS, 2026-12-30 |
-| TEST-008 (all) | - | the role changes only while idle and the two engines never drive together | C1 to C8 | REQ-ARCH-001, REQ-ARCH-002, REQ-MODE-005 | independent flash model (MDL-01) and reference image (MDL-03), external controller model (MDL-04), role prediction of MDL-03, SVA-002 | none | `waves/TEST-008.vcd.gz` | PASS, 2026-12-30 |
-| TEST-009 (all) | - | every register resets, reads and writes as the workbook says and bad accesses change nothing | C1 to C8 | REQ-IF-001 | register map of MDL-03, APB checker of MDL-06 | illegal requests | no | PASS, 2026-12-30 |
-| TEST-010 (all depths) | - | no word is lost, repeated or accepted beyond the depth; reset leaves the pins safe | C1 to C7 | REQ-IF-003 | independent serial device (MDL-02), external controller model (MDL-04) | none | no | PASS, 2026-12-30 |
-| TEST-011 (all with XIP) | - | XIP bursts and commands are served in turn and stay separate | C1 to C7 | REQ-ARCH-003 | independent flash model (MDL-01) and reference image (MDL-03), grant rule from the specification, pin-only grant count | none | `waves/TEST-011.vcd.gz` | PASS, 2026-12-30 |
-| TEST-012 (all, noxip included) | - | each AXI write ends with SLVERR and never reaches the flash | C1 to C7 | REQ-IF-004 | independent flash model (MDL-01) and reference image (MDL-03), SVA-001 | illegal requests | no | PASS, 2026-12-30 |
-| TEST-013 (all) | - | settings written during a command apply to the next one only | C1 to C6 | REQ-MODE-008 | independent serial device (MDL-02), external controller model (MDL-04), pin timing checker | none | no | PASS, 2026-12-30 |
-| TEST-014 (all) | - | a word that finds the RX FIFO full is dropped, reported, and sampling goes on | C1 to C6 | REQ-MODE-009 | external controller model (MDL-04) | none | no | PASS, 2026-12-30 |
-| TEST-015 (all with XIP) | - | a misaligned halfword or word read gives SLVERR without a flash command | C1 to C6 | REQ-IF-002, REQ-IF-005 | independent flash model (MDL-01) and reference image (MDL-03), SVA-001 | illegal requests | no | PASS, 2026-12-30 |
-| TEST-016 (all) | - | the target needs exactly the edges of the frame, also when CS rises at once | C1 to C6 | REQ-MODE-011, REQ-MODE-010 | external controller model (MDL-04), edge counters on the two target clocks | none | no | PASS, 2026-12-30 |
-| TEST-017 (all) | - | 1-1-8, 1-8-8 and 8-8-8 work for commands, programs, erase and XIP | C1 to C7 | REQ-MODE-012, REQ-MODE-013 | independent serial device (MDL-02), independent flash model (MDL-01) and reference image (MDL-03), SVA-003 | none | no | PASS, 2026-12-30 |
-| TEST-018 (all) | - | 8D reads and programs are right for each divider, start and end parity | C1 to C7 | REQ-MODE-013, REQ-MODE-014, REQ-MODE-015 | independent flash model (MDL-01) and reference image (MDL-03), transmit eye checker | none | `waves/TEST-018.vcd.gz` | PASS, 2026-12-30 |
-| TEST-019 (all with XIP) | - | 8D XIP bursts survive stalls and parallel commands | C1 to C7 | REQ-MODE-015 | independent flash model (MDL-01) and reference image (MDL-03), transmit eye checker, SVA-001 | none | `waves/TEST-019.vcd.gz` | PASS, 2026-12-30 |
-| TEST-020 (all) | - | a build refuses the formats it lacks, and 8D errors are reported and recovered | C1 to C8 | REQ-CFG-001, REQ-MODE-013, REQ-MODE-015, REQ-MODE-016 | independent flash model (MDL-01) and reference image (MDL-03), chip select counter | illegal requests | `waves/TEST-020.vcd.gz` | PASS, 2026-12-30 |
-| TEST-021 (all) | - | PARA_ASIL_TARGET builds the registers and pins of its set | C1 to C7 | REQ-SAFE-001 | constants from the specification | none | no | PASS, 2026-12-30 |
-| TEST-023 (all) | - | a damaged, lost, repeated or swapped FIFO word is never used as good data | C1 to C6 | REQ-SAFE-002 | code rule of section 18 and independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | `waves/TEST-023.vcd.gz` | PASS, 2026-12-30 |
-| TEST-024 (all) | - | a changed bit in a crossing bundle or configuration copy stops the command before the pads | C1 to C6 | REQ-SAFE-003 | chip select counter and independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | no | PASS, 2026-12-30 |
-| TEST-025 (all) | - | each compared output and state faults in both copies raise the alarm and stop the IP | C1 to C6 | REQ-SAFE-004 | constants from section 18 and independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | `waves/TEST-025.vcd.gz` | PASS, 2026-12-30 |
-| TEST-026 (all) | - | a fault in one of the two captures is reported and strobe delays give no false alarm | C1 to C6 | REQ-SAFE-005 | independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | no | PASS, 2026-12-30 |
-| TEST-027 (all) | - | a lost request ends with an error at the programmed limit and not before | C1 to C6 | REQ-SAFE-006 | time measured by the bench | force on nets or flops | no | PASS, 2026-12-30 |
-| TEST-028 (all) | - | a flip of any writable register bit is found | C1 to C6 | REQ-SAFE-007 | constant expected alarm | force on nets or flops | no | PASS, 2026-12-30 |
-| TEST-029 (all) | - | wrong codes and an upset of the held address are reported, and read codes are right | C1 to C7 | REQ-SAFE-008 | independent CRC (MDL-05) | force on nets or flops | `waves/TEST-029.vcd.gz` | PASS, 2026-12-30 |
-| TEST-030 (all) | - | stuck pads behind the pin multiplexer are found | C1 to C6 | REQ-SAFE-009 | constant expected alarm and independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | no | PASS, 2026-12-30 |
-| TEST-031 (all) | - | each checker can be tested once by software and nothing else changes | C1 to C7 | REQ-SAFE-010, REQ-SAFE-011 | constants from the specification and independent flash model (MDL-01) and reference image (MDL-03) | own injection logic | no | PASS, 2026-12-30 |
-| TEST-022 (targets 1 and 2) | - | TEST-001 to TEST-020 give the same results and no alarm | false alarm check in every run | REQ-SAFE-012 | alarm monitor | none | no | PASS, 2026-12-30 |
+| TEST-001 (def, wide, max, min) | - | XIP bursts return the flash bytes in every format, SPI mode and bit order, also when the master stalls | C1 to C7 | REQ-IF-002, REQ-FUNC-001 | independent flash model (MDL-01) and reference image (MDL-03), independent serial device (MDL-02), SVA-001, SVA-002, SVA-003 | none | `waves/TEST-001.vcd.gz` | PASS, 2026-12-31 |
+| TEST-002 (def, wide, max, min) | - | each illegal burst gets SLVERR on every beat and starts no flash command | C1 to C6 | REQ-IF-002, REQ-FUNC-001 | independent flash model (MDL-01) and reference image (MDL-03), chip select counter, SVA-001 | illegal requests | no | PASS, 2026-12-31 |
+| TEST-003 (all) | - | program commands store exactly the pushed bytes at the programmed address | C1 to C7 | REQ-IF-003, REQ-FUNC-002 | independent flash model (MDL-01) and reference image (MDL-03) | none | `waves/TEST-003.vcd.gz` | PASS, 2026-12-31 |
+| TEST-004 (all) | - | erase commands clear exactly the addressed block and busy polling works | C1 to C6 | REQ-IF-003, REQ-FUNC-002 | independent flash model (MDL-01) and reference image (MDL-03) | none | no | PASS, 2026-12-31 |
+| TEST-005 (all) | - | word lengths 4 to 32, four SPI modes and both bit orders give the specified pins and data | C1 to C7 | REQ-MODE-001, REQ-MODE-006, REQ-MODE-007 | independent serial device (MDL-02), pin timing checker | none | no | PASS, 2026-12-31 |
+| TEST-006 (all) | - | the target receives and sends every word length in all modes and bit orders | C1 to C7 | REQ-MODE-002, REQ-MODE-006, REQ-MODE-007 | external controller model (MDL-04) | none | no | PASS, 2026-12-31 |
+| TEST-007 (all) | - | formats 1-1-2, 1-2-2, 1-1-4, 1-4-4 and 4-4-4 use the right lanes in each phase | C1 to C7 | REQ-MODE-003, REQ-MODE-004, REQ-MODE-005 | independent serial device (MDL-02), independent flash model (MDL-01) and reference image (MDL-03), SVA-003 | none | no | PASS, 2026-12-31 |
+| TEST-008 (all) | - | the role changes only while idle and the two engines never drive together | C1 to C8 | REQ-ARCH-001, REQ-ARCH-002, REQ-MODE-005 | independent flash model (MDL-01) and reference image (MDL-03), external controller model (MDL-04), role prediction of MDL-03, SVA-002 | none | `waves/TEST-008.vcd.gz` | PASS, 2026-12-31 |
+| TEST-009 (all) | - | every register resets, reads and writes as the workbook says and bad accesses change nothing | C1 to C8 | REQ-IF-001 | register map of MDL-03, APB checker of MDL-06 | illegal requests | no | PASS, 2026-12-31 |
+| TEST-010 (all depths) | - | no word is lost, repeated or accepted beyond the depth; reset leaves the pins safe | C1 to C7 | REQ-IF-003 | independent serial device (MDL-02), external controller model (MDL-04) | none | no | PASS, 2026-12-31 |
+| TEST-011 (all with XIP) | - | XIP bursts and commands are served in turn and stay separate | C1 to C7 | REQ-ARCH-003 | independent flash model (MDL-01) and reference image (MDL-03), grant rule from the specification, pin-only grant count | none | `waves/TEST-011.vcd.gz` | PASS, 2026-12-31 |
+| TEST-012 (all, noxip included) | - | each AXI write ends with SLVERR and never reaches the flash | C1 to C7 | REQ-IF-004 | independent flash model (MDL-01) and reference image (MDL-03), SVA-001 | illegal requests | no | PASS, 2026-12-31 |
+| TEST-013 (all) | - | settings written during a command apply to the next one only | C1 to C6 | REQ-MODE-008 | independent serial device (MDL-02), external controller model (MDL-04), pin timing checker | none | no | PASS, 2026-12-31 |
+| TEST-014 (all) | - | a word that finds the RX FIFO full is dropped, reported, and sampling goes on | C1 to C6 | REQ-MODE-009 | external controller model (MDL-04) | none | no | PASS, 2026-12-31 |
+| TEST-015 (all with XIP) | - | a misaligned halfword or word read gives SLVERR without a flash command | C1 to C6 | REQ-IF-002, REQ-IF-005 | independent flash model (MDL-01) and reference image (MDL-03), SVA-001 | illegal requests | no | PASS, 2026-12-31 |
+| TEST-016 (all) | - | the target needs exactly the edges of the frame, also when CS rises at once | C1 to C6 | REQ-MODE-011, REQ-MODE-010 | external controller model (MDL-04), edge counters on the two target clocks | none | no | PASS, 2026-12-31 |
+| TEST-017 (all) | - | 1-1-8, 1-8-8 and 8-8-8 work for commands, programs, erase and XIP | C1 to C7 | REQ-MODE-012, REQ-MODE-013 | independent serial device (MDL-02), independent flash model (MDL-01) and reference image (MDL-03), SVA-003 | none | no | PASS, 2026-12-31 |
+| TEST-018 (all) | - | 8D reads and programs are right for each divider, start and end parity | C1 to C7 | REQ-MODE-013, REQ-MODE-014, REQ-MODE-015 | independent flash model (MDL-01) and reference image (MDL-03), transmit eye checker | none | `waves/TEST-018.vcd.gz` | PASS, 2026-12-31 |
+| TEST-019 (all with XIP) | - | 8D XIP bursts survive stalls and parallel commands | C1 to C7 | REQ-MODE-015 | independent flash model (MDL-01) and reference image (MDL-03), transmit eye checker, SVA-001 | none | `waves/TEST-019.vcd.gz` | PASS, 2026-12-31 |
+| TEST-020 (all) | - | a build refuses the formats it lacks, and 8D errors are reported and recovered | C1 to C8 | REQ-CFG-001, REQ-MODE-013, REQ-MODE-015, REQ-MODE-016 | independent flash model (MDL-01) and reference image (MDL-03), chip select counter | illegal requests | `waves/TEST-020.vcd.gz` | PASS, 2026-12-31 |
+| TEST-021 (all) | - | PARA_ASIL_TARGET builds the registers and pins of its set | C1 to C7 | REQ-SAFE-001 | constants from the specification | none | no | PASS, 2026-12-31 |
+| TEST-023 (all) | - | a damaged, lost, repeated or swapped FIFO word is never used as good data | C1 to C6 | REQ-SAFE-002 | code rule of section 18 and independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | `waves/TEST-023.vcd.gz` | PASS, 2026-12-31 |
+| TEST-024 (all) | - | a changed bit in a crossing bundle or configuration copy stops the command before the pads | C1 to C6 | REQ-SAFE-003 | chip select counter and independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | no | PASS, 2026-12-31 |
+| TEST-025 (all) | - | each compared output and state faults in both copies raise the alarm and stop the IP | C1 to C6 | REQ-SAFE-004 | constants from section 18 and independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | `waves/TEST-025.vcd.gz` | PASS, 2026-12-31 |
+| TEST-026 (all) | - | a fault in one of the two captures is reported and strobe delays give no false alarm | C1 to C6 | REQ-SAFE-005 | independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | no | PASS, 2026-12-31 |
+| TEST-027 (all) | - | a lost request ends with an error at the programmed limit and not before | C1 to C6 | REQ-SAFE-006 | time measured by the bench | force on nets or flops | no | PASS, 2026-12-31 |
+| TEST-028 (all) | - | a flip of any writable register bit is found | C1 to C6 | REQ-SAFE-007 | constant expected alarm | force on nets or flops | no | PASS, 2026-12-31 |
+| TEST-029 (all) | - | wrong codes and an upset of the held address are reported, and read codes are right | C1 to C7 | REQ-SAFE-008 | independent CRC (MDL-05) | force on nets or flops | `waves/TEST-029.vcd.gz` | PASS, 2026-12-31 |
+| TEST-030 (all) | - | stuck pads behind the pin multiplexer are found | C1 to C6 | REQ-SAFE-009 | constant expected alarm and independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | no | PASS, 2026-12-31 |
+| TEST-031 (all) | - | each checker can be tested once by software and nothing else changes | C1 to C8 | REQ-SAFE-010, REQ-SAFE-011 | constants from the specification and independent flash model (MDL-01) and reference image (MDL-03) | own injection logic | no | PASS, 2026-12-31 |
+| TEST-032 (all with XIP) | - | a fault of a pointer or of a flag of a controller FIFO is reported, also when no word moves | C1 to C5 | REQ-SAFE-002 | constants from section 18 and independent flash model (MDL-01) and reference image (MDL-03) | force on nets or flops | no | PASS, 2026-12-31 |
+| TEST-022 (targets 1 and 2) | - | TEST-001 to TEST-020 give the same results and no alarm | false alarm check in every run | REQ-SAFE-012 | alarm monitor | none | no | PASS, 2026-12-31 |
 | TC_INVALID_CMD (def) | BUG-001 | a rejected command after a valid one has no effect on the pins | C1 to C6 | REQ-FUNC-001, REQ-CFG-001 | expected values written from the specification | none | no | PASS, 9 of 9 builds |
 | TC_CMD_ONLY (def) | BUG-002 | a command without data ends once and keeps the CS hold time | C1 to C6 | REQ-FUNC-002 | serial stream taken from the pins, expected bytes from the specification | none | no | PASS, 9 of 9 builds |
 | TC_WRITE_MODES (def) | BUG-003 | the serial stream of a write equals the FIFO bytes | C1 to C6 | REQ-MODE-001, REQ-MODE-004 | serial stream taken from the pins, expected bytes from the specification | none | no | PASS, 9 of 9 builds |
@@ -933,11 +951,12 @@ Differences between model and RTL: none is open in `model_register.json`.
 | TC_TOP_AXI_RST (def) | OBUG-001 (BUG-053) | AXI requests right after the reset are answered | C1 to C5 | REQ-IF-002, REQ-IF-004 | expected values written from the specification | none | no | PASS, 9 of 9 builds |
 | TC_TOP_APB_RST (def) | OBUG-002 (BUG-054) | APB transfers right after the reset end and take effect | C1 to C6 | REQ-IF-001, REQ-IF-003 | expected values written from the specification | none | no | PASS, 9 of 9 builds |
 | TC_AFIFO_CONTRACT (def) | BUG-037 | the shared FIFO behaves as each user of it expects | C1 to C6 | REQ-IF-003 | queue in the bench | none | no | PASS, 9 of 9 builds |
+| TC_FIFO_PTR (def) | - | a pointer or flag fault is reported, and traffic of any kind is not | C1 to C6 | REQ-SAFE-002 | queue in the bench | none | no | PASS, 15 of 15 builds |
 | TC_TOP_PARAM (structure) | - | illegal parameter values stop the elaboration | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_CDC_SYNC_CELLS (structure) | - | only library synchronizers | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_NO_LATCH (structure) | - | no latch | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_SDC_PERIODS (structure) | - | clock periods and syntax of the SDC | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
-| TC_AFIFO_PIN (structure) | - | pinned commit of the shared FIFO | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds; target 2 after the pin update |
+| TC_AFIFO_PIN (structure) | - | pinned commit of the shared FIFO | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_FILELIST (structure) | - | the file list elaborates alone | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_SCAN_CONTROL (structure) | - | scan control of each flop | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_TIMING_600 (structure) | - | 600 MHz and at most 17 cells per path | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 27 of 27 builds, run apart with `syn/run_syn.sh` |
@@ -953,19 +972,19 @@ Differences between model and RTL: none is open in `model_register.json`.
 |---|---|---|---|---|---|---|---|
 | mode 2, target 0 | PASS | 141 | 0 | 951171 | 949 of 949 | 2026-12-28 | `regression_m2_2026-12-29.txt` |
 | mode 2, target 1 | PASS | 185 | 0 | 1048458 | 949 of 949 | 2026-12-28 | `regression_m2_a1_2026-12-29.txt` |
-| mode 2, target 2 | PASS | 189 | 0 | 1008705 | 949 of 949 | 2026-12-30 | `regression_m2_a2_2026-12-30.txt` |
+| mode 2, target 2 | PASS | 193 | 0 | 1022287 | 949 of 949 | 2026-12-31 | `regression_m2_a2_2026-12-31.txt` |
 | mode 1, target 0 | PASS | 127 | 0 | 722344 | 875 of 875 | 2026-12-28 | `regression_m1_2026-12-29.txt` |
 | mode 1, target 1 | PASS | 171 | 0 | 805586 | 875 of 875 | 2026-12-28 | `regression_m1_a1_2026-12-29.txt` |
-| mode 1, target 2 | PASS | 175 | 0 | 785425 | 875 of 875 | 2026-12-30 | `regression_m1_a2_2026-12-30.txt` |
+| mode 1, target 2 | PASS | 179 | 0 | 799007 | 875 of 875 | 2026-12-31 | `regression_m1_a2_2026-12-31.txt` |
 | mode 0, target 0 | PASS | 122 | 0 | 654347 | 755 of 755 | 2026-12-29 | `regression_m0_2026-12-29.txt` |
 | mode 0, target 1 | PASS | 166 | 0 | 737991 | 755 of 755 | 2026-12-29 | `regression_m0_a1_2026-12-29.txt` |
-| mode 0, target 2 | PASS | 170 | 0 | 721352 | 755 of 755 | 2026-12-31 | `regression_m0_a2_2026-12-30.txt` |
+| mode 0, target 2 | PASS | 174 | 0 | 734934 | 755 of 755 | 2026-12-31 | `regression_m0_a2_2026-12-31.txt` |
 
-Tests of earlier defects and structure checks: 429 of 429 passed over the nine builds. Runs not evidenced: 0.
+Tests of earlier defects and structure checks: 432 of 432 passed over the nine builds. Runs not evidenced: 0.
 
 ### 10.2 Failing tests
 
-None on the present files. In the regression run `TC_AFIFO_PIN` failed, because `001_AsyncGrayFIFO` had moved from commit `68f6a48` to `2bac439` with identical RTL files. The pin in `rtl/filelist.f` was updated on 2026-12-31 after `TC_AFIFO_CONTRACT` and the regression had passed; the test then passed in the three modes.
+None: no test failed in the last regression.
 
 ---
 
@@ -974,13 +993,13 @@ None on the present files. In the regression run `TC_AFIFO_PIN` failed, because 
 | Item | Status | Source |
 |---|---|---|
 | Functional coverage | Every bin of every build is hit | regression logs |
-| Line coverage | 98.8 %, by module | `COVERAGE_REPORT_2026-12-29.md` |
-| Expression coverage | 92.2 %, by module | same |
-| Toggle coverage | 83.2 %, by module | same |
+| Line coverage | 98.8 %, by module | `COVERAGE_REPORT_2026-12-31.md` |
+| Expression coverage | 92.7 %, by module | same |
+| Toggle coverage | 83.0 %, by module | same |
 | Assertions and checkers | No violation in the final regression | regression logs |
-| Fault injection | Value 1: 94.4 % of permanent faults are safe or seen; value 2: 0.44 % of permanent faults are residual in the logic with the mechanisms | `safety/FAULT_INJECTION_REPORT_2026-12-29.md`, `safety/RTL_CHANGE_REC17_REC20_2026-12-29.md` |
+| Fault injection | Value 1: 94.4 % of permanent faults are safe or seen; value 2: 0.11 % of permanent faults are residual in the logic with the mechanisms | `safety/FAULT_INJECTION_REPORT_2026-12-29.md`, `safety/RTL_CHANGE_REC22_REC23_2026-12-31.md` |
 
-Code coverage is measured for mode 2, target 2 and two configurations only, on the RTL of specification 1.6. It was not measured on the RTL of version 1.7. The decision on this level is open: no engineer has recorded one.
+Code coverage is measured for mode 2, target 2 and two configurations only, on the RTL of specification 1.8. The decision on this level is open: no engineer has recorded one.
 
 ---
 
@@ -1022,7 +1041,7 @@ None found in the documents that changed on 2026-12-29 and 2026-12-31. A compari
 
 | Issue | Version | Reviewer (name, role) | Date | Disposition | Comments |
 |---|---|---|---|---|---|
-| as-built | 1.1 | Open | Open | Open | The approval of 2026-12-29 is for the earlier test results, not for this document. Test sources and waveforms are not reviewed yet. |
+| as-built | 1.2 | Open | Open | Open | The approval of 2026-12-29 is for the earlier test results, not for this document. Test sources and waveforms are not reviewed yet. |
 
 ---
 

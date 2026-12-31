@@ -1,6 +1,6 @@
 # RTL change for REC-17 to REC-20 and repeated fault injection, 2026-12-29
 
-Status: the RTL change is complete. Specification 1.7 and the safety analysis 0.5 describe this RTL. The full specification regression passed on 2026-12-31; code coverage on this RTL is still open. This note is not a safety verdict and not a sign-off.
+Status: the RTL change is complete. Specification 1.7 and the safety analysis 0.5 describe this RTL. The full specification regression passed on 2026-12-31; code coverage on this RTL is still open. Specification 1.8 changed value 2 again: see `RTL_CHANGE_REC22_REC23_2026-12-31.md`. This note is not a safety verdict and not a sign-off.
 
 The change exists only in builds with `PARA_ASIL_TARGET = 2`. `FAULT_INJECTION_REPORT_2026-12-29.md` and the verification and coverage reports describe the RTL before this change.
 

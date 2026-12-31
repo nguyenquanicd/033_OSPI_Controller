@@ -38,6 +38,10 @@ module m_ospi_cdc #(
   // Parameter values: 0 without codes; default is 0.
   // Parameter unit: bit
   parameter logic [31:0] PARA_WORD_CODE_W = 32'd0,
+  // Parameter Description: second pointers of the XIP response FIFO (SM-04).
+  // Parameter values: 0 without, 1 with; default is 0.
+  // Parameter unit: none
+  parameter logic [31:0] PARA_PTR_CHECK = 32'd0,
   localparam logic [31:0] LPARA_CMD_DATA_W = 32'd147 + PARA_CMD_CODE_W,
   localparam logic [31:0] LPARA_RSP_DATA_W = 32'd2 + PARA_STS_CODE_W,
   localparam logic [31:0] LPARA_XIP_CMD_W = 32'd147,
@@ -85,7 +89,13 @@ module m_ospi_cdc #(
   output logic                            o_xip_rsp_afull_serial,
   input  wire                             i_xip_rsp_pop_axi,
   output logic [LPARA_XIP_RSP_DATA_W-1:0] o_xip_rsp_data_axi,
-  output logic                            o_xip_rsp_empty_axi
+  output logic                            o_xip_rsp_empty_axi,
+
+  // Pointer checks of the XIP response FIFO with their self-test
+  input  wire                             i_ptr_inject_serial,
+  output logic                            o_ptr_bad_serial,
+  input  wire                             i_ptr_inject_axi,
+  output logic                            o_ptr_bad_axi
 );
 
   // APB indirect-command request bundle crosses into the serial domain atomically.
@@ -140,7 +150,8 @@ module m_ospi_cdc #(
   m_ospi_async_fifo #(
     .PARA_FIFO_DEPTH (PARA_FIFO_DEPTH),
     .PARA_FIFO_DATA_W(LPARA_XIP_RSP_DATA_W),
-    .PARA_WR_THR     (PARA_FIFO_DEPTH - 32'd1)
+    .PARA_WR_THR     (PARA_FIFO_DEPTH - 32'd1),
+    .PARA_PTR_CHECK  (PARA_PTR_CHECK)
   ) u_xip_rsp_fifo (
     .i_clk_wr   (i_clk_serial),
     .i_rst_n_wr (i_rst_n_serial),
@@ -149,13 +160,17 @@ module m_ospi_cdc #(
     .o_full     (o_xip_rsp_full_serial),
     .o_overflow (),
     .o_wr_thr   (o_xip_rsp_afull_serial),
+    .i_inject_wr  (i_ptr_inject_serial),
+    .o_ptr_bad_wr (o_ptr_bad_serial),
     .i_clk_rd   (i_clk_axi),
     .i_rst_n_rd (i_rst_n_axi),
     .i_rd_en    (i_xip_rsp_pop_axi),
     .o_rd_data  (o_xip_rsp_data_axi),
     .o_empty    (o_xip_rsp_empty_axi),
     .o_underflow(),
-    .o_rd_full  ()
+    .o_rd_full  (),
+    .i_inject_rd  (i_ptr_inject_axi),
+    .o_ptr_bad_rd (o_ptr_bad_axi)
   );
 
 endmodule

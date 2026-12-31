@@ -92,6 +92,13 @@
   end
   always @(posedge clk_axi) if (rst_n && ASIL == 2 && rvalid && axr_code !== axr_exp) begin n_code = n_code + 1; if (n_code < 4) $display("  CHECK FAIL %0t: AXI read code", $time); end
 `endif
+`ifdef SAFE_D
+  // The pointer checks of SM-04 rest on this rule: no user takes or gives FIFO words in two cycles in a row.
+  `define GAP(clk, en, stop, nm) always @(posedge clk) begin : gap_``nm reg last; if (!rst_n) last = 0; else begin if (last && en === 1'b1 && stop === 1'b0) begin n_code = n_code + 1; if (n_code < 4) $display("  CHECK FAIL %0t: FIFO accesses in two cycles in a row, nm", $time); end last = (en === 1'b1) && (stop === 1'b0); end end
+  `GAP(clk_apb, dut.u_ctrl_tx_fifo.i_wr_en, dut.u_ctrl_tx_fifo.o_full, tx_wr) `GAP(clk_ser, dut.u_ctrl_tx_fifo.i_rd_en, dut.u_ctrl_tx_fifo.o_empty, tx_rd)
+  `GAP(clk_ser, dut.u_ctrl_rx_fifo.i_wr_en, dut.u_ctrl_rx_fifo.o_full, rx_wr) `GAP(clk_apb, dut.u_ctrl_rx_fifo.i_rd_en, dut.u_ctrl_rx_fifo.o_empty, rx_rd)
+  `GAP(clk_ser, dut.u_cdc.u_xip_rsp_fifo.i_wr_en, dut.u_cdc.u_xip_rsp_fifo.o_full, xip_wr) `GAP(clk_axi, dut.u_cdc.u_xip_rsp_fifo.i_rd_en, dut.u_cdc.u_xip_rsp_fifo.o_empty, xip_rd)
+`endif
 `ifdef MITER
   // The RTL of version 1.0 with the same inputs: every output is equal in every cycle. The version
   // field of the identification register is the only difference. PRDATA keeps the last value read until

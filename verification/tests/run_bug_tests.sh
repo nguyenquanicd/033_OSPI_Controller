@@ -53,6 +53,7 @@ STRUCT_TCS="TC_CDC_SYNC_CELLS TC_NO_LATCH TC_SDC_PERIODS TC_AFIFO_PIN TC_FILELIS
  TC_TIMING_600"
 FIFO_TCS="TC_AFIFO_CONTRACT"
 SDC=$HERE/../../sdc/m_ospi.sdc
+[ "$ASIL" = 2 ] && FIFO_TCS="$FIFO_TCS TC_FIFO_PTR"
 [ "$ASIL" = 0 ] || STRUCT_TCS="$STRUCT_TCS TC_DCLS_STRUCT"
 [ -z "$TCS" ] && TCS="$ENG_TCS $TGT_TCS $TOP_TCS $FIFO_TCS $STRUCT_TCS"
 [ -n "$SDC_ARG" ] && SDC=$SDC_ARG
@@ -82,7 +83,7 @@ for TC in $TCS; do
   LOG="$OUT/$TC.log"; rm -f "$LOG"
   case " $TGT_TCS " in *" $TC "*) BENCH=tgt ;; *)
     case " $TOP_TCS " in *" $TC "*) BENCH=top ;; *)
-      case " $FIFO_TCS " in *" $TC "*) BENCH=fifo ;; *) BENCH=eng ;; esac ;; esac ;; esac
+      case " $FIFO_TCS " in *" $TC "*) BENCH=fifo ;; *) BENCH=eng ;; esac ;; esac ;; esac; [ $TC = TC_FIFO_PTR ] && BENCH=ptr
   if [ "$TC" = "TC_CDC_SYNC_CELLS" ]; then
     # BUG-033: every clock-domain synchroniser is a VLSIT_CELL_SYNC_* library cell; a flop chain
     # written as "<name>_sync_1 <= <signal>" in RTL is reported.
@@ -209,6 +210,13 @@ Y
                -o "$OUT/$TC.vvp" "$HERE/tb_ospi_afifo_contract.sv" $AFIFO \
                $(ls "$RTL"/m_ospi_async_fifo.sv "$RTL"/m_ospi_fifo_mem.sv 2>/dev/null) >> "$LOG" 2>&1
              [ $D = 16 ] || vvp -n "$OUT/$TC.vvp" +TC=$TC.D$D >> "$LOG" 2>&1
+           done ;;
+      ptr) # Each threshold of the IP (1, and the depth minus 1) at the smallest, default and largest depth.
+           for D in 2:1 4:3 64:63 16:15 16:1; do
+             iverilog -g2012 -P tb_ospi_fifo_ptr.DEPTH=${D%:*} -P tb_ospi_fifo_ptr.THR=${D#*:} -s tb_ospi_fifo_ptr \
+               -o "$OUT/$TC.vvp" "$HERE/tb_ospi_fifo_ptr.sv" $AFIFO "$RTL"/m_ospi_async_fifo.sv "$RTL"/m_ospi_fifo_mem.sv \
+               "$RTL"/m_ospi_fifo_ptr_chk.sv >> "$LOG" 2>&1
+             [ $D = 16:1 ] || vvp -n "$OUT/$TC.vvp" +TC=$TC.D${D%:*} >> "$LOG" 2>&1
            done ;;
       tgt) iverilog -g2012 $DEF -s tb_ospi_tgt_engine_bugs -o "$OUT/$TC.vvp" "$HERE/tb_ospi_tgt_engine_bugs.sv" \
              $AFIFO $WS/000_Common/rtl_cells/VLSIT_CELL_SYNC_2FF_SN.sv \

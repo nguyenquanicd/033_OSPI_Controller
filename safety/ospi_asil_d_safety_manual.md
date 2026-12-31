@@ -4,12 +4,12 @@ For the integrator of this element. The analysis behind it is in the safety spec
 
 | Item | Value |
 |---|---|
-| Version / date | 0.5 / 2026-12-29 |
+| Version / date | 0.6 / 2026-12-31 |
 | Capability | ASIL D |
 | Development | Safety Element out of Context (SEooC) |
 | Configuration | CFG-4 ASIL D set |
 | Result | PASS (estimate, not for sign-off) |
-| PMHF of the weakest goal | 0.0288 FIT |
+| PMHF of the weakest goal | 0.0187 FIT |
 | Share of the item target used as budget | 10.00 % |
 | Operating hours | 10000 |
 | Multiple-point fault detection interval | NOT STATED |
@@ -42,7 +42,7 @@ The capability above is valid only when every row is confirmed for the target sy
 | AOU-12 | Scan | i_scan_mode is tied to 0 in the mission mode by logic that a single fault cannot switch without an alarm. | NOT STATED | open |
 | AOU-13 | Budget | The IP may use 10 % of the item target, and the lifetime is 10 000 operating hours. | NOT STATED | open |
 
-These mechanisms are outside the element, but the result counts them. Without them the element has the result FAIL.
+These mechanisms are outside the element, but the result counts them. Without them the element has the result PASS.
 
 | ID | Mechanism to provide | Coverage needed | Detection and reaction (ms) | Assumption of Use |
 |---|---|---|---|---|
@@ -81,17 +81,17 @@ Collector: u_fault in the IP; SoC fault manager for SM-15 to SM-17. Output: o_sa
 | SM-01 | DQS timeout | - | - | - | - | - | - |
 | SM-02 | XIP short read check | - | - | - | - | - | - |
 | SM-03 | Command legality check | - | - | - | - | - | - |
-| SM-04 | Word EDC with sequence | - | - | ospi_err_inj, bit of edc_tx, edc_rx, edc_xip | alm_edc_*, SLVERR or PSLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
+| SM-04 | Word EDC with sequence | - | - | ospi_err_inj, bit of edc_tx, edc_rx, edc_xip; second check: the same bit with the second key 0x5AA3 | alm_edc_*, SLVERR or PSLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
 | SM-05 | Command and configuration CRC | - | - | ospi_err_inj, bit of crc_cmd, crc_req, crc_cfg, crc_ctrl, crc_rsp | alm_crc_*, command refused and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
 | SM-06 | Serial domain lockstep (DCLS) | - | - | ospi_err_inj, bit of dcls_ser | alm_dcls_ser, fail-stop: chip select high, outputs off and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
 | SM-07 | Transaction watchdogs | - | - | ospi_err_inj, bit of wdt_axi, wdt_apb | alm_wdt_*, SLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
-| SM-09 | CSR shadow copy | - | - | ospi_err_inj, bit of csr | alm_csr and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
+| SM-09 | CSR shadow copy | - | - | ospi_err_inj, bit of csr; second check: the same bit with the second key 0x5AA3 | alm_csr and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
 | SM-10A | AXI domain lockstep (DCLS) | - | - | ospi_err_inj, bit of dcls_axi | alm_dcls_axi, SLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
-| SM-10B | APB domain lockstep (DCLS) | - | - | ospi_err_inj, bit of dcls_apb | alm_dcls_apb, PSLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
+| SM-10B | APB domain lockstep (DCLS) | - | - | ospi_err_inj, bit of dcls_apb; second check: the same bit with the second key 0x5AA3 | alm_dcls_apb, PSLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
 | SM-11 | Bus EDC | - | - | ospi_err_inj, bit of bus_edc | alm_bus_edc and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
 | SM-12 | Alarm collector with self-test | - | - | ospi_err_inj, every bit, one after the other | o_safety_alarm_p/n | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
 | SM-13 | Duplicate capture | - | - | ospi_err_inj, bit of capture | alm_capture, SLVERR and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
-| SM-14 | Pad output monitor | - | - | ospi_err_inj, bit of pad | alm_pad and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
+| SM-14 | Pad output monitor | - | - | ospi_err_inj, bit of pad; second check: the same bit with the second key 0x5AA3 | alm_pad and its bit in the alarm status | the bit clears itself; software clears the status and runs a good transfer | reset value off, one shot; accepted only after the key is written and while no transfer runs; ospi_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) |
 
 For each row with an error injection: bring the element into the state that the guard requires, clear the status, activate the control, wait for the expected reaction, return to normal and check that no alarm is left. Treat a missing reaction as a failure of the mechanism.
 
@@ -99,13 +99,13 @@ For each row with an error injection: bring the element into the state that the 
 
 | Config | Mechanisms | Result | Area | PMHF (FIT) | Note |
 |---|---|---|---|---|---|
-| CFG-0 | none | FAIL | 0.00 % | 2.6154 | reference point |
-| CFG-1 | SM-01, SM-02, SM-03 | FAIL | 0.00 % | 2.5256 | comparable to PARA_ASIL_TARGET = 0, on the hardware of this build |
-| CFG-2 | SM-01, SM-02, SM-03, SM-04, SM-05, SM-07, SM-08, SM-12, SM-15, SM-16, SM-17 | FAIL | 23.94 % | 0.9996 | comparison only; shows what the serial lockstep and the duplicate capture buy |
-| CFG-3 | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-12, SM-13, SM-15, SM-16, SM-17 | FAIL | 53.37 % | 0.2482 | comparison; PARA_ASIL_TARGET = 1, reported in the other file, with the external monitors and LBIST of the SoC |
-| CFG-4 (this manual) | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14, SM-15, SM-16, SM-17 | PASS | 91.41 % | 0.0288 | PARA_ASIL_TARGET = 2, with the external monitors and LBIST of the SoC |
-| CFG-3N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-12, SM-13 | FAIL | 53.37 % | 0.2492 | PARA_ASIL_TARGET = 1 when the integrator leaves out SM-15, SM-16 and SM-17 |
-| CFG-4N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14 | FAIL | 91.41 % | 0.0298 | PARA_ASIL_TARGET = 2 when the integrator leaves out SM-15, SM-16 and SM-17 |
+| CFG-0 | none | FAIL | 0.00 % | 2.2790 | reference point |
+| CFG-1 | SM-01, SM-02, SM-03 | FAIL | 0.00 % | 2.2019 | comparable to PARA_ASIL_TARGET = 0, on the hardware of this build |
+| CFG-2 | SM-01, SM-02, SM-03, SM-04, SM-05, SM-07, SM-08, SM-12, SM-15, SM-16, SM-17 | FAIL | 25.55 % | 0.8813 | comparison only; shows what the serial lockstep and the duplicate capture buy |
+| CFG-3 | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-12, SM-13, SM-15, SM-16, SM-17 | FAIL | 55.00 % | 0.2154 | comparison; PARA_ASIL_TARGET = 1, reported in the other file, with the external monitors and LBIST of the SoC |
+| CFG-4 (this manual) | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14, SM-15, SM-16, SM-17 | PASS | 93.06 % | 0.0187 | PARA_ASIL_TARGET = 2, with the external monitors and LBIST of the SoC |
+| CFG-3N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-12, SM-13 | FAIL | 55.00 % | 0.2178 | PARA_ASIL_TARGET = 1 when the integrator leaves out SM-15, SM-16 and SM-17 |
+| CFG-4N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14 | PASS | 93.06 % | 0.0211 | PARA_ASIL_TARGET = 2 when the integrator leaves out SM-15, SM-16 and SM-17 |
 
 ## 6. Failure modes at the boundary
 
@@ -123,10 +123,10 @@ NOT STATED.
 | Soft error conditions | NOT STATED |
 | Package | NOT STATED |
 | Scaling to the target conditions | NOT STATED |
-| logic_permanent_per_mgate = 2 FIT | placeholder; replace with foundry data (assumed) |
-| memory_permanent_per_mbit = 1 FIT | placeholder; replace with foundry data (assumed) |
-| flop_transient_per_mflop = 500 FIT | placeholder; replace with foundry data (assumed) |
-| memory_transient_per_mbit = 700 FIT | placeholder; replace with foundry data (assumed) |
+| logic_permanent_per_mgate = 5 FIT | IEC TR 62380 die model for MOS digital logic: 3.4e-6 FIT per transistor-group unit and 1.7 FIT base, 4 million transistors for 1 Mgate, 10 years of process maturity, motor-control mission profile, junction 15 K above ambient, divided by the on-time ratio 0.058: 4.57 FIT per operating hour, rounded up. Coefficients taken second-hand (github.com/evan-rw/IECTR62380), not checked against the standard; profile from TI SLOA294A (assumed) |
+| memory_permanent_per_mbit = 1 FIT | engineering assumption; no effect on the result, because the IP has no memory macro (assumed) |
+| flop_transient_per_mflop = 400 FIT | AMD UG116 revision 10.22, 45 nm configuration cell: 177 FIT/Mb measured, New York City, neutrons only; doubled for alpha particles (assumed) and rounded up. A flop is taken like this cell (assumed) (assumed) |
+| memory_transient_per_mbit = 750 FIT | AMD UG116 revision 10.22, 45 nm block RAM: 370 FIT/Mb measured, New York City, neutrons only; doubled for alpha particles (assumed) and rounded up (assumed) |
 
 The integrator scales the rates when the mission profile, the package or the technology differs.
 

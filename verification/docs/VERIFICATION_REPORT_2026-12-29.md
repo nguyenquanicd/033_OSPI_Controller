@@ -47,7 +47,7 @@ After the results above, one module of value 2 changed (`m_ospi_bus_code_apb`, c
 - TEST-029 has new checks for this function. They fail on the RTL before the change and pass on the present RTL.
 - Timing: PASS in the nine builds of value 2, see [the synthesis report](../../syn/SYN_REPORT_2026-12-29.md).
 
-This update has no engineer review yet.
+Nguyen Quan approved the results of this update on 2026-12-31.
 
 ## Update: specification 1.7
 
@@ -64,7 +64,25 @@ Value 2 changed again for REC-17 to REC-20 (commit `532a142`, [description](../.
 - Timing: PASS in the nine builds of value 2, see [the synthesis report](../../syn/SYN_REPORT_2026-12-30.md).
 - Code coverage was not measured on this RTL.
 
-This update has no engineer review yet.
+Nguyen Quan approved the results of this update on 2026-12-31.
+
+## Update: specification 1.8
+
+Value 2 changed for REC-22 and REC-23 ([description](../../safety/RTL_CHANGE_REC22_REC23_2026-12-31.md)). Values 0 and 1 are formally equivalent to version 1.7, so their results stay valid. The builds of value 2 were run again with one new test, TEST-032, and more checks in TEST-031:
+
+| Mode | Value | Runs | Failed | Checks | Coverage bins hit | AXI read beats | APB transfers | SPI commands |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 2 | 193 | 0 | 1 022 287 | 949 of 949 | 22 822 | 433 274 | 10 747 |
+| 1 | 2 | 179 | 0 | 799 007 | 875 of 875 | 18 844 | 327 155 | 7 364 |
+| 0 | 2 | 174 | 0 | 734 934 | 755 of 755 | 15 876 | 298 729 | 6 259 |
+
+- Specification tests: PASS, 546 runs, 0 failed, no empty coverage bin, no checker violation, no false alarm. Logs: `regression_m<mode>_a2_2026-12-31.txt`.
+- Tests of the inherited fixes and structure checks: PASS, 49 of 49 in each mode. New: `TC_FIFO_PTR`.
+- Six RTL copies with one dead check or one dead self-test each are found by TEST-031 or TEST-032.
+- Timing: PASS in the nine builds of value 2, see [the synthesis report](../../syn/SYN_REPORT_2026-12-31.md).
+- Code coverage of mode 2 with value 2 was measured on this RTL: line 98.8 %, expression 92.7 %, toggle 83.0 %, see [the coverage report](COVERAGE_REPORT_2026-12-31.md).
+
+Nguyen Quan approved the results of this update on 2027-01-01.
 
 ## Engineer review
 
@@ -73,12 +91,15 @@ This update has no engineer review yet.
 | Test results of this report | Approved | Nguyen Quan | 2026-12-29 |
 | BUG-051 to BUG-054, RTL defects | Confirmed, `Fix RTL`, closed | Nguyen Quan | 2026-12-29 |
 | BUG-055 to BUG-058, bench defects | Confirmed, `Fix setup`, closed | Nguyen Quan | 2026-12-29 |
+| Test results of the update for specification 1.6 | Approved | Nguyen Quan | 2026-12-31 |
+| Test results of the update for specification 1.7 | Approved | Nguyen Quan | 2026-12-31 |
+| Test results of the update for specification 1.8 | Approved | Nguyen Quan | 2027-01-01 |
 
-The approval is for the results of the first table. A review of each test source is not recorded. The ten [waveforms](../waves/README.md) were made after the approval and have no engineer review. The bugs are in [the bug report](../../bug_report/vlsit_ospi_controller_verification.md).
+The approvals are for the results of the four tables. They do not set a code coverage target. A review of each test source is not recorded. The ten [waveforms](../waves/README.md) were made after the approval and have no engineer review. The bugs are in [the bug report](../../bug_report/vlsit_ospi_controller_verification.md).
 
 ## Not covered
 
-- Commercial simulator, code coverage of the builds other than mode 2 with value 2 ([report](COVERAGE_REPORT_2026-12-29.md)), gate-level simulation with delays, formal property proofs, commercial CDC and RDC tools, sign-off STA.
+- Commercial simulator, code coverage of the builds other than mode 2 with value 2 ([report](COVERAGE_REPORT_2026-12-31.md)), gate-level simulation with delays, formal property proofs, commercial CDC and RDC tools, sign-off STA.
 - Vendor flash model or real flash. The flash model was written for this bench from the format rules of the specification.
 - Fault injection for the diagnostic coverage was done on the netlist, outside this bench: [report](../../safety/FAULT_INJECTION_REPORT_2026-12-29.md).
 - The clock monitor, the reset monitor and the LBIST: they are outside the IP and belong to the SoC.

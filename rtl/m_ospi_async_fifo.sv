@@ -22,6 +22,10 @@ module m_ospi_async_fifo #(
   // Parameter values: 1 through PARA_FIFO_DEPTH; default is 1 (write-side not-empty).
   // Parameter unit: count
   parameter logic [31:0] PARA_WR_THR = 32'd1,
+  // Parameter Description: second pointers with a compare on both sides (SM-04).
+  // Parameter values: 0 without, 1 with; default is 0.
+  // Parameter unit: none
+  parameter logic [31:0] PARA_PTR_CHECK = 32'd0,
   localparam logic [31:0] LPARA_AFIFO_SYNC_CELL = 32'd2,
   localparam logic [31:0] LPARA_ADDR_W = $clog2(PARA_FIFO_DEPTH),
   localparam logic [31:0] LPARA_PTR_W = LPARA_ADDR_W + 32'd1,
@@ -37,6 +41,8 @@ module m_ospi_async_fifo #(
   output logic                        o_full,
   output logic                        o_overflow,
   output logic                        o_wr_thr,
+  input  wire                         i_inject_wr,
+  output logic                        o_ptr_bad_wr,
 
   // Read clock and reset
   input  wire                         i_clk_rd,
@@ -47,7 +53,9 @@ module m_ospi_async_fifo #(
   output logic [PARA_FIFO_DATA_W-1:0] o_rd_data,
   output logic                        o_empty,
   output logic                        o_underflow,
-  output logic                        o_rd_full
+  output logic                        o_rd_full,
+  input  wire                         i_inject_rd,
+  output logic                        o_ptr_bad_rd
 );
 
   logic w_rd_acc;
@@ -204,5 +212,47 @@ module m_ospi_async_fifo #(
   );
 
   assign o_rd_full = (w_wr_gray_sync == (w_rd_gray ^ LPARA_FULL_MSK[LPARA_PTR_W-1:0]));
+
+  // Second pointers. Each check has the clock of its side and gets the other pointer from the
+  // second synchronizer of that side, which the pointer modules do not use.
+  generate
+    if (PARA_PTR_CHECK == 32'd1) begin : gen_ptr_check
+      m_ospi_fifo_ptr_chk #(
+        .PARA_PTR_W   (LPARA_PTR_W),
+        .PARA_RD_SIDE (32'd0),
+        .PARA_WR_THR  (PARA_WR_THR)
+      ) u_ptr_chk_wr (
+        .i_clk_dom    (i_clk_wr),
+        .i_rst_n_dom  (i_rst_n_wr),
+        .i_access     (i_wr_en),
+        .i_stop       (o_full),
+        .i_own_gray   (w_wr_gray),
+        .i_other_gray (w_rd_gray_sync),
+        .i_level_flag (o_wr_thr),
+        .i_inject     (i_inject_wr),
+        .o_bad        (o_ptr_bad_wr)
+      );
+
+      m_ospi_fifo_ptr_chk #(
+        .PARA_PTR_W   (LPARA_PTR_W),
+        .PARA_RD_SIDE (32'd1),
+        .PARA_WR_THR  (32'd1)
+      ) u_ptr_chk_rd (
+        .i_clk_dom    (i_clk_rd),
+        .i_rst_n_dom  (i_rst_n_rd),
+        .i_access     (i_rd_en),
+        .i_stop       (o_empty),
+        .i_own_gray   (w_rd_gray),
+        .i_other_gray (w_wr_gray_sync),
+        .i_level_flag (o_rd_full),
+        .i_inject     (i_inject_rd),
+        .o_bad        (o_ptr_bad_rd)
+      );
+    end else begin : gen_no_ptr_check
+      // No second pointers.
+      assign o_ptr_bad_wr = 1'b0;
+      assign o_ptr_bad_rd = 1'b0;
+    end
+  endgenerate
 
 endmodule

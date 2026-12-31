@@ -4,12 +4,12 @@ For the integrator of this element. The analysis behind it is in the safety spec
 
 | Item | Value |
 |---|---|
-| Version / date | 0.5 / 2026-12-29 |
+| Version / date | 0.6 / 2026-12-31 |
 | Capability | ASIL B |
 | Development | Safety Element out of Context (SEooC) |
 | Configuration | CFG-3 ASIL B set |
 | Result | PASS (estimate, not for sign-off) |
-| PMHF of the weakest goal | 0.2134 FIT |
+| PMHF of the weakest goal | 0.1998 FIT |
 | Share of the item target used as budget | 10.00 % |
 | Operating hours | 10000 |
 | Multiple-point fault detection interval | NOT STATED |
@@ -91,13 +91,13 @@ For each row with an error injection: bring the element into the state that the 
 
 | Config | Mechanisms | Result | Area | PMHF (FIT) | Note |
 |---|---|---|---|---|---|
-| CFG-0 | none | FAIL | 0.00 % | 2.3956 | reference point |
-| CFG-1 | SM-01, SM-02, SM-03 | FAIL | 0.00 % | 2.3121 | comparable to PARA_ASIL_TARGET = 0, on the hardware of this build |
-| CFG-2 | SM-01, SM-02, SM-03, SM-04, SM-05, SM-07, SM-08, SM-12, SM-15, SM-16, SM-17 | FAIL | 24.46 % | 0.9653 | comparison only; shows what the serial lockstep and the duplicate capture buy |
-| CFG-3 (this manual) | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-12, SM-13, SM-15, SM-16, SM-17 | PASS | 54.50 % | 0.2134 | PARA_ASIL_TARGET = 1, with the external monitors and LBIST of the SoC |
-| CFG-4 | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14, SM-15, SM-16, SM-17 | PASS | 82.87 % | 0.0463 | comparison; PARA_ASIL_TARGET = 2, reported in the other file, with the external monitors and LBIST of the SoC |
-| CFG-3N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-12, SM-13 | PASS | 54.50 % | 0.2142 | PARA_ASIL_TARGET = 1 when the integrator leaves out SM-15, SM-16 and SM-17 |
-| CFG-4N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14 | PASS | 82.87 % | 0.0470 | PARA_ASIL_TARGET = 2 when the integrator leaves out SM-15, SM-16 and SM-17 |
+| CFG-0 | none | FAIL | 0.00 % | 2.1008 | reference point |
+| CFG-1 | SM-01, SM-02, SM-03 | FAIL | 0.00 % | 2.0288 | comparable to PARA_ASIL_TARGET = 0, on the hardware of this build |
+| CFG-2 | SM-01, SM-02, SM-03, SM-04, SM-05, SM-07, SM-08, SM-12, SM-15, SM-16, SM-17 | FAIL | 24.46 % | 0.8583 | comparison only; shows what the serial lockstep and the duplicate capture buy |
+| CFG-3 (this manual) | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-12, SM-13, SM-15, SM-16, SM-17 | PASS | 54.50 % | 0.1998 | PARA_ASIL_TARGET = 1, with the external monitors and LBIST of the SoC |
+| CFG-4 | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14, SM-15, SM-16, SM-17 | PASS | 82.87 % | 0.0468 | comparison; PARA_ASIL_TARGET = 2, reported in the other file, with the external monitors and LBIST of the SoC |
+| CFG-3N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-12, SM-13 | PASS | 54.50 % | 0.2016 | PARA_ASIL_TARGET = 1 when the integrator leaves out SM-15, SM-16 and SM-17 |
+| CFG-4N | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-09, SM-10A, SM-10B, SM-11, SM-12, SM-13, SM-14 | PASS | 82.87 % | 0.0486 | PARA_ASIL_TARGET = 2 when the integrator leaves out SM-15, SM-16 and SM-17 |
 
 ## 6. Failure modes at the boundary
 
@@ -115,10 +115,10 @@ NOT STATED.
 | Soft error conditions | NOT STATED |
 | Package | NOT STATED |
 | Scaling to the target conditions | NOT STATED |
-| logic_permanent_per_mgate = 2 FIT | placeholder; replace with foundry data (assumed) |
-| memory_permanent_per_mbit = 1 FIT | placeholder; replace with foundry data (assumed) |
-| flop_transient_per_mflop = 500 FIT | placeholder; replace with foundry data (assumed) |
-| memory_transient_per_mbit = 700 FIT | placeholder; replace with foundry data (assumed) |
+| logic_permanent_per_mgate = 5 FIT | IEC TR 62380 die model for MOS digital logic: 3.4e-6 FIT per transistor-group unit and 1.7 FIT base, 4 million transistors for 1 Mgate, 10 years of process maturity, motor-control mission profile, junction 15 K above ambient, divided by the on-time ratio 0.058: 4.57 FIT per operating hour, rounded up. Coefficients taken second-hand (github.com/evan-rw/IECTR62380), not checked against the standard; profile from TI SLOA294A (assumed) |
+| memory_permanent_per_mbit = 1 FIT | engineering assumption; no effect on the result, because the IP has no memory macro (assumed) |
+| flop_transient_per_mflop = 400 FIT | AMD UG116 revision 10.22, 45 nm configuration cell: 177 FIT/Mb measured, New York City, neutrons only; doubled for alpha particles (assumed) and rounded up. A flop is taken like this cell (assumed) (assumed) |
+| memory_transient_per_mbit = 750 FIT | AMD UG116 revision 10.22, 45 nm block RAM: 370 FIT/Mb measured, New York City, neutrons only; doubled for alpha particles (assumed) and rounded up (assumed) |
 
 The integrator scales the rates when the mission profile, the package or the technology differs.
 
