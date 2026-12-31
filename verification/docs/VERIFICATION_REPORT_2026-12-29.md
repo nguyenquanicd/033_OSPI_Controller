@@ -60,7 +60,7 @@ Value 2 changed again for REC-17 to REC-20 (commit `532a142`, [description](../.
 | 0 | 2 | 170 | 0 | 721 352 | 755 of 755 | 15 263 | 288 573 | 5 935 |
 
 - Specification tests: PASS, 534 runs, 0 failed, no empty coverage bin, no checker violation, no false alarm. Logs: `regression_m<mode>_a2_2026-12-30.txt`. The computer restarted during the run of mode 2; the 89 finished runs were kept and the other 100 were run after it, with the same RTL, bench and seeds.
-- Tests of the inherited fixes: **47 of 48 pass in each mode.** `TC_AFIFO_PIN` fails in each mode: `rtl/filelist.f` names commit `68f6a48` of `001_AsyncGrayFIFO`, and the workspace has `2bac439` since 2026-12-30. The RTL files of the two commits are identical, so the other results are valid. The pin is not updated yet.
+- Tests of the inherited fixes: PASS, 48 of 48 in each mode. In the regression run `TC_AFIFO_PIN` failed, because `001_AsyncGrayFIFO` had moved from commit `68f6a48` to `2bac439` with identical RTL files. The pin in `rtl/filelist.f` was updated on 2026-12-31 after `TC_AFIFO_CONTRACT` and the regression had passed; the test then passed in the three modes.
 - Timing: PASS in the nine builds of value 2, see [the synthesis report](../../syn/SYN_REPORT_2026-12-30.md).
 - Code coverage was not measured on this RTL.
 

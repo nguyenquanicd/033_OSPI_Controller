@@ -102,7 +102,7 @@ All duties are in specification section 18.3.
 | Item | Result |
 |---|---|
 | Specification tests, nine builds | PASS: 1446 runs, 0 failed, no empty coverage bin, no false alarm. |
-| Tests of the inherited fixes | 426 of 429 pass; `TC_AFIFO_PIN` fails in the three builds of value 2 (see below) |
+| Tests of the inherited fixes | PASS: 429 of 429 |
 | Value 0 against version 1.0 | Equal outputs in 34 830 932 compared cycles |
 | Lint (Verilator) | 0 errors |
 | VLSIT rule check | 0 errors; the top module holds only connections and instances |
@@ -113,7 +113,7 @@ All duties are in specification section 18.3.
 | Code coverage, mode 2 with value 2, RTL of specification 1.6 | Line 98.8 %, expression 92.2 %, toggle 83.2 % |
 | Gate-level simulation with delays, formal property proofs, sign-off tools | Not run |
 
-The failure rates in the safety analysis are placeholders, so its result is not evidence for certification. Nguyen Quan approved the test results of specification 1.5 and confirmed BUG-051 to BUG-058 on 2026-12-29; all eight bugs are closed. The second run of value 2 for specification 1.6 passed and waits for approval. The run of value 2 for specification 1.7 passed all 534 specification tests and waits for approval. **One structure check fails there:** `TC_AFIFO_PIN`, because `rtl/filelist.f` names an older commit of the shared FIFO; the RTL of both commits is identical. Code coverage was not measured on that RTL. Values 0 and 1 are proven equivalent to 1.6.
+The failure rates in the safety analysis are placeholders, so its result is not evidence for certification. Nguyen Quan approved the test results of specification 1.5 and confirmed BUG-051 to BUG-058 on 2026-12-29; all eight bugs are closed. The second run of value 2 for specification 1.6 passed and waits for approval. The run of value 2 for specification 1.7 passed all 534 specification tests and waits for approval. Code coverage was not measured on that RTL. Values 0 and 1 are proven equivalent to 1.6.
 
 ---
 
@@ -174,7 +174,7 @@ Danh sách đầy đủ nằm ở mục 18.3 của đặc tả.
 | Mục | Kết quả |
 |---|---|
 | Test theo đặc tả, chín cấu hình | ĐẠT: 1446 lượt, 0 lỗi, đủ coverage, không có cảnh báo giả. |
-| Test cho các lỗi đã sửa | Đạt 426/429; `TC_AFIFO_PIN` không đạt ở ba cấu hình của giá trị 2 (xem bên dưới) |
+| Test cho các lỗi đã sửa | ĐẠT: 429/429 |
 | Giá trị 0 so với bản 1.0 | Ngõ ra giống nhau trong 34 830 932 chu kỳ đã so sánh |
 | Lint (Verilator) | 0 lỗi |
 | Kiểm tra quy tắc VLSIT | 0 lỗi; module top chỉ còn kết nối và instance |
@@ -185,4 +185,4 @@ Danh sách đầy đủ nằm ở mục 18.3 của đặc tả.
 | Code coverage, mode 2 với giá trị 2, RTL của đặc tả 1.6 | Dòng lệnh 98,8 %, biểu thức 92,2 %, toggle 83,2 % |
 | Mô phỏng mức cổng có trễ, chứng minh thuộc tính formal, công cụ sign-off | Chưa chạy |
 
-Tỉ lệ lỗi trong phân tích safety là số giữ chỗ, nên kết quả chưa phải bằng chứng để chứng nhận. Nguyen Quan đã duyệt kết quả test của đặc tả 1.5 và xác nhận BUG-051 đến BUG-058 ngày 2026-12-29; cả tám lỗi đã đóng. Lượt chạy lại giá trị 2 cho đặc tả 1.6 đã đạt và đang chờ duyệt. Lượt chạy giá trị 2 cho đặc tả 1.7 đạt cả 534 test đặc tả và đang chờ duyệt. **Còn một kiểm tra cấu trúc không đạt:** `TC_AFIFO_PIN`, vì `rtl/filelist.f` ghi commit cũ của FIFO dùng chung; RTL của hai commit giống hệt nhau. Code coverage chưa đo trên RTL đó. Giá trị 0 và 1 đã được chứng minh tương đương bản 1.6.
+Tỉ lệ lỗi trong phân tích safety là số giữ chỗ, nên kết quả chưa phải bằng chứng để chứng nhận. Nguyen Quan đã duyệt kết quả test của đặc tả 1.5 và xác nhận BUG-051 đến BUG-058 ngày 2026-12-29; cả tám lỗi đã đóng. Lượt chạy lại giá trị 2 cho đặc tả 1.6 đã đạt và đang chờ duyệt. Lượt chạy giá trị 2 cho đặc tả 1.7 đạt cả 534 test đặc tả và đang chờ duyệt. Code coverage chưa đo trên RTL đó. Giá trị 0 và 1 đã được chứng minh tương đương bản 1.6.

@@ -58,7 +58,7 @@ What the result means for ASIL D: the limit of the single-point fault metric is 
 | Safety tests TEST-008, 025, 028 and 030, target 2, mode 2, two configurations | 8 of 8 runs pass. The three changed tests fail on the RTL before the change |
 | Lockstep structure, target 2, modes 0, 1 and 2 | pass: one clock for each region, no synchronizer and no latch inside |
 | Specification tests, target 2, modes 0, 1 and 2 | 534 of 534 runs pass, no empty coverage bin, no false alarm |
-| Tests of earlier defects, target 2, modes 0, 1 and 2 | 47 of 48 pass in each mode; `TC_AFIFO_PIN` fails, see `verification/docs/VERIFICATION_REPORT_2026-12-29.md` |
+| Tests of earlier defects, target 2, modes 0, 1 and 2 | 48 of 48 pass in each mode; `TC_AFIFO_PIN` passed after the commit of the shared FIFO was updated, see `verification/docs/VERIFICATION_REPORT_2026-12-29.md` |
 | Timing, target 2, modes 0, 1 and 2, three configurations each | 9 of 9 builds pass: at most 1463 ps of 1667 ps and 17 cells for each path |
 
 The 7 new warnings are inputs of `m_ospi_csr_guard` that only the target 2 check uses: `i_pstrb`, `i_prdata`, `i_sts_regs`, `i_cmd_start`, `i_start_we`, `i_start_data`, `i_irq_set`. The port list is the same for both targets, so the inputs stay open inside a target 1 build. They have no effect on the logic.

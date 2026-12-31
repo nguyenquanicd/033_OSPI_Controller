@@ -937,7 +937,7 @@ Differences between model and RTL: none is open in `model_register.json`.
 | TC_CDC_SYNC_CELLS (structure) | - | only library synchronizers | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_NO_LATCH (structure) | - | no latch | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_SDC_PERIODS (structure) | - | clock periods and syntax of the SDC | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
-| TC_AFIFO_PIN (structure) | - | pinned commit of the shared FIFO | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | FAIL, 6 of 9 builds |
+| TC_AFIFO_PIN (structure) | - | pinned commit of the shared FIFO | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds; target 2 after the pin update |
 | TC_FILELIST (structure) | - | the file list elaborates alone | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_SCAN_CONTROL (structure) | - | scan control of each flop | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 9 of 9 builds |
 | TC_TIMING_600 (structure) | - | 600 MHz and at most 17 cells per path | script verdict | DFT, CDC or timing rules | rule in `run_bug_tests.sh` | none | no | PASS, 27 of 27 builds, run apart with `syn/run_syn.sh` |
@@ -961,11 +961,11 @@ Differences between model and RTL: none is open in `model_register.json`.
 | mode 0, target 1 | PASS | 166 | 0 | 737991 | 755 of 755 | 2026-12-29 | `regression_m0_a1_2026-12-29.txt` |
 | mode 0, target 2 | PASS | 170 | 0 | 721352 | 755 of 755 | 2026-12-31 | `regression_m0_a2_2026-12-30.txt` |
 
-Tests of earlier defects and structure checks: 426 of 429 passed over the nine builds. Runs not evidenced: 0.
+Tests of earlier defects and structure checks: 429 of 429 passed over the nine builds. Runs not evidenced: 0.
 
 ### 10.2 Failing tests
 
-`TC_AFIFO_PIN` fails in each mode: `rtl/filelist.f` names commit `68f6a48` of `001_AsyncGrayFIFO`, and the workspace has `2bac439` since 2026-12-30. The RTL files of the two commits are identical, so the other results are valid. The pin is not updated yet. No specification test failed.
+None on the present files. In the regression run `TC_AFIFO_PIN` failed, because `001_AsyncGrayFIFO` had moved from commit `68f6a48` to `2bac439` with identical RTL files. The pin in `rtl/filelist.f` was updated on 2026-12-31 after `TC_AFIFO_CONTRACT` and the regression had passed; the test then passed in the three modes.
 
 ---
 

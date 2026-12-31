@@ -3,7 +3,7 @@
 // Paths are relative to this file; invoke the simulator from this directory.
 // Shared FIFO version OSPI is verified with (BUG-037): show-ahead read, o_rd_blk output.
 // Changing it needs TC_AFIFO_CONTRACT and the full bug regression to pass before the pin moves.
-// DEPENDENCY 001_AsyncGrayFIFO 68f6a485c0f8bce8aaf8951777a3af653c685568
+// DEPENDENCY 001_AsyncGrayFIFO 2bac4392cb94602ca4c3a3d1eb478b71a13cfb05
 // Synthesis must define VLSIT_SYNTHESIS: it replaces the simulation models of the shared
 // synchronizers (delays, random metastability) by library cells. Simulation leaves it undefined.
 ../../000_Common/rtl_cells/VLSIT_CELL_CKINV.sv
